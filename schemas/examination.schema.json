@@ -1,0 +1,491 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "format": {
+      "const": "critx.examination/1"
+    },
+    "purpose": {
+      "enum": [
+        "audit",
+        "report",
+        "assess",
+        "analyze",
+        "validate",
+        "verify",
+        "test"
+      ]
+    },
+    "basis": {
+      "oneOf": [
+        {
+          "const": "standalone"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "plan": {
+              "$ref": "#/$defs/ref"
+            }
+          },
+          "required": [
+            "plan"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "context": {
+              "$ref": "#/$defs/context"
+            }
+          },
+          "required": [
+            "context"
+          ]
+        }
+      ]
+    },
+    "profile": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/$defs/ref"
+        }
+      ]
+    },
+    "policy": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/$defs/ref"
+        }
+      ]
+    },
+    "checks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "subject": {
+            "$ref": "#/$defs/bytes"
+          },
+          "check": {
+            "$ref": "#/$defs/check"
+          },
+          "inputs": {
+            "$ref": "#/$defs/ref"
+          }
+        },
+        "required": [
+          "subject",
+          "check",
+          "inputs"
+        ]
+      }
+    },
+    "subjects": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/bytes"
+      }
+    },
+    "inventory": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/$defs/ref"
+        }
+      ]
+    },
+    "expected": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "binding": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/$defs/bytes"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "binding"
+        ]
+      }
+    },
+    "options": {
+      "type": "object",
+      "properties": {
+        "assurance_case_check": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["reader", "limits"],
+          "properties": {
+            "reader": { "const": "critx.assurance-case/2" },
+            "limits": {
+              "type": "object",
+              "required": ["max_case_bytes", "max_single_container_entries", "max_bindings", "max_output_bytes"],
+              "additionalProperties": { "type": "integer", "minimum": 1 }
+            }
+          }
+        },
+        "gsn": {
+          "type": "object",
+          "required": ["selector", "reader", "status"],
+          "properties": {
+            "selector": { "$ref": "#/$defs/gsnId" },
+            "reader": { "enum": ["critx.assurance-case/2", "critx.assurance-set/1"] },
+            "status": { "enum": ["examined", "unexamined"] },
+            "reason": { "type": "string" },
+            "case": { "type": "string" },
+            "root": { "$ref": "#/$defs/gsnId" },
+            "dependencies": { "type": "array", "items": { "$ref": "#/$defs/gsnId" } },
+            "affected": { "type": "array", "items": { "$ref": "#/$defs/gsnId" } },
+            "items": {
+              "type": "object",
+              "propertyNames": { "$ref": "#/$defs/gsnId" },
+              "additionalProperties": {
+                "type": "object",
+                "required": ["kind"],
+                "properties": {
+                  "kind": { "type": "string" },
+                  "from": { "$ref": "#/$defs/gsnId" },
+                  "to": { "$ref": "#/$defs/gsnId" },
+                  "reference": { "$ref": "#/$defs/gsnId" },
+                  "statement": { "type": "string" },
+                  "structural_support": { "enum": ["available", "unavailable", "unexamined"] },
+                  "challenge_status": { "enum": ["open", "defeating", "defeated"] },
+                  "effective_defeat": { "type": "boolean" },
+                  "bindings": { "type": "array", "items": {
+                    "type": "object",
+                    "required": ["path", "key", "declared_sha256", "observed_sha256", "status"]
+                  } }
+                },
+                "oneOf": [
+                  { "required": ["structural_support"] },
+                  { "required": ["challenge_status", "from", "to"] }
+                ]
+              }
+            }
+          },
+          "if": { "properties": { "status": { "const": "examined" } } },
+          "then": { "required": ["case", "root", "dependencies", "affected", "items"] },
+          "else": { "required": ["reason"], "not": { "required": ["items"] } }
+        }
+      }
+    },
+    "readers": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/reader"
+      }
+    },
+    "checker": {
+      "type": "string"
+    },
+    "obligations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "criterion": {
+            "type": "string",
+            "minLength": 1
+          },
+          "check": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "integer",
+                "minimum": 0
+              }
+            ]
+          },
+          "target": {
+            "type": "string",
+            "minLength": 1
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "outcome": {
+            "enum": [
+              "pass",
+              "fail",
+              "unknown",
+              "not_checked"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1
+          },
+          "judged": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "unit": { "type": "string", "minLength": 1 },
+              "user": { "type": "string", "minLength": 1 }
+            },
+            "required": ["unit", "user"]
+          },
+          "finding": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "unit": { "type": ["string", "null"] },
+              "cites": { "type": "array", "items": { "type": "string" } },
+              "origin": { "type": "string" },
+              "severity": { "enum": ["blocking", "major", "minor", "info"] },
+              "text": { "type": "string" },
+              "disposition": { "type": "string" },
+              "closed": { "type": "boolean" },
+              "orphaned": { "type": "boolean" },
+              "rejecting_actor": { "type": ["string", "null"] },
+              "entitled": { "type": "boolean" }
+            },
+            "required": ["unit", "cites", "origin", "severity", "text", "disposition", "closed", "orphaned", "rejecting_actor", "entitled"]
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/bytes"
+            }
+          }
+        },
+        "dependentSchemas": {
+          "judged": {
+            "not": { "required": ["finding"] },
+            "properties": {
+              "criterion": { "const": "packet-review" },
+              "outcome": { "const": "pass" },
+              "reason": { "const": "current_clean_judgement" },
+              "evidence": { "minItems": 2, "maxItems": 2, "uniqueItems": true }
+            }
+          }
+        },
+        "required": [
+          "criterion",
+          "check",
+          "target",
+          "required",
+          "outcome",
+          "reason",
+          "evidence"
+        ]
+      }
+    }
+  },
+  "required": [
+    "format",
+    "purpose",
+    "basis",
+    "profile",
+    "policy",
+    "checks",
+    "subjects",
+    "inventory",
+    "expected",
+    "options",
+    "readers",
+    "checker",
+    "obligations"
+  ],
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "critx.examination/1",
+  "$defs": {
+    "gsnId": {
+      "type": "string",
+      "pattern": "^([A-Za-z][A-Za-z0-9_-]{0,63}:)?[A-Za-z0-9_-]{1,64}$"
+    },
+    "bytes": {
+      "additionalProperties": false,
+      "properties": {
+        "byte_len": {
+          "maximum": 18446744073709551615,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "key": {
+          "$ref": "#/$defs/key"
+        },
+        "sha256": {
+          "pattern": "^[a-f0-9]{64}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "byte_len",
+        "key",
+        "sha256"
+      ],
+      "type": "object"
+    },
+    "key": {
+      "pattern": "^(?![A-Za-z]:)(?!.*(?:^|/)\\.{1,2}(?:/|$))[^/\\\\\\u0000-\\u001f\\u007f-\\u009f]+(?:/[^/\\\\\\u0000-\\u001f\\u007f-\\u009f]+)*$",
+      "type": "string"
+    },
+    "ref": {
+      "additionalProperties": false,
+      "properties": {
+        "byte_len": {
+          "maximum": 18446744073709551615,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "format": {
+          "minLength": 1,
+          "pattern": "^(?!.*[\\s\\u0000-\\u001f\\u007f-\\u009f])(?:critx\\.(?:native-test\\.lab-enrollment/1|[a-z][a-z0-9]*(?:-[a-z0-9]+)*/[1-9][0-9]*)|(?!critx\\.).+)$",
+          "type": "string"
+        },
+        "key": {
+          "$ref": "#/$defs/key"
+        },
+        "sha256": {
+          "pattern": "^[a-f0-9]{64}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "byte_len",
+        "key",
+        "sha256",
+        "format"
+      ],
+      "type": "object"
+    },
+    "context": {
+      "additionalProperties": false,
+      "properties": {
+        "catalog": {
+          "items": {
+            "$ref": "#/$defs/bytes"
+          },
+          "type": "array"
+        },
+        "guidelines": {
+          "$ref": "#/$defs/bytes"
+        },
+        "profile": {
+          "$ref": "#/$defs/ref"
+        },
+        "release_type": {
+          "enum": [
+            "development",
+            "candidate",
+            "release"
+          ]
+        },
+        "rigor": {
+          "enum": [
+            "exploratory",
+            "scope_limited",
+            "prototype",
+            "engineered",
+            "release_grade",
+            "critical"
+          ]
+        },
+        "risk_class": {
+          "enum": [
+            "routine",
+            "consequential",
+            "severe"
+          ]
+        },
+        "rules": {
+          "items": {
+            "$ref": "#/$defs/bytes"
+          },
+          "type": "array"
+        },
+        "triggers": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "profile",
+        "guidelines",
+        "rules",
+        "catalog",
+        "risk_class",
+        "rigor",
+        "release_type",
+        "triggers"
+      ],
+      "type": "object"
+    },
+    "reader": {
+      "additionalProperties": false,
+      "properties": {
+        "build": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "version",
+        "build"
+      ],
+      "type": "object"
+    },
+    "check": {
+      "additionalProperties": false,
+      "properties": {
+        "definition": {
+          "$ref": "#/$defs/bytes"
+        },
+        "id": {
+          "type": "string"
+        },
+        "mapping": {
+          "$ref": "#/$defs/bytes"
+        },
+        "policy": {
+          "$ref": "#/$defs/ref"
+        },
+        "predicate": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "definition",
+        "policy",
+        "predicate"
+      ],
+      "type": "object"
+    }
+  }
+}

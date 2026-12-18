@@ -1,0 +1,1 @@
+fn prop() -> bool {true}

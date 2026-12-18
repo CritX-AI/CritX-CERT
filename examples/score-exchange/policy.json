@@ -1,0 +1,44 @@
+{
+  "format": "critx-wire.assurance-plan/1",
+  "id": "receiver.transfer",
+  "work_id": "persistency",
+  "classes": [
+    {
+      "class": "authored",
+      "kinds": [
+        "source",
+        "requirement"
+      ],
+      "reviewed": true,
+      "floor": true,
+      "admits": [
+        "carried"
+      ]
+    }
+  ],
+  "rules": [
+    {
+      "id": "packaging-declaration",
+      "statement": "verdict",
+      "subject": {
+        "kinds": [
+          "requirement"
+        ]
+      },
+      "result": "approve",
+      "role": "packer",
+      "min_signers": 1,
+      "verified": false,
+      "person": false,
+      "apart": []
+    }
+  ],
+  "disclosure": {
+    "default": "public",
+    "minimum": []
+  },
+  "experimental": {
+    "sampled": [],
+    "units": false
+  }
+}

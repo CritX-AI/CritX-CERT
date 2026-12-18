@@ -1,0 +1,265 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<REQ-IF xmlns="http://www.omg.org/spec/ReqIF/20110401/reqif.xsd" xmlns:xhtml="http://www.w3.org/1999/xhtml">
+  <THE-HEADER>
+    <REQ-IF-HEADER IDENTIFIER="header">
+      <CREATION-TIME>2026-12-12T00:00:00Z</CREATION-TIME>
+      <REQ-IF-TOOL-ID>regen</REQ-IF-TOOL-ID>
+      <REQ-IF-VERSION>1.0</REQ-IF-VERSION>
+      <SOURCE-TOOL-ID>ReGen</SOURCE-TOOL-ID>
+      <TITLE>Default value lookup</TITLE>
+    </REQ-IF-HEADER>
+  </THE-HEADER>
+  <CORE-CONTENT>
+    <REQ-IF-CONTENT>
+      <DATATYPES>
+        <DATATYPE-DEFINITION-STRING IDENTIFIER="dt.string" LAST-CHANGE="2026-12-12T00:00:00Z" MAX-LENGTH="4000"/>
+        <DATATYPE-DEFINITION-XHTML IDENTIFIER="dt.xhtml" LAST-CHANGE="2026-12-12T00:00:00Z"/>
+      </DATATYPES>
+      <SPEC-TYPES>
+        <SPEC-OBJECT-TYPE IDENTIFIER="ot.feat_req" LONG-NAME="feat_req" LAST-CHANGE="2026-12-12T00:00:00Z">
+          <SPEC-ATTRIBUTES>
+            <ATTRIBUTE-DEFINITION-STRING IDENTIFIER="ad.feat_req.ReqIF.ForeignID" LONG-NAME="ReqIF.ForeignID" LAST-CHANGE="2026-12-12T00:00:00Z">
+              <TYPE>
+                <DATATYPE-DEFINITION-STRING-REF>dt.string</DATATYPE-DEFINITION-STRING-REF>
+              </TYPE>
+            </ATTRIBUTE-DEFINITION-STRING>
+            <ATTRIBUTE-DEFINITION-XHTML IDENTIFIER="ad.feat_req.ReqIF.Name" LONG-NAME="ReqIF.Name" LAST-CHANGE="2026-12-12T00:00:00Z">
+              <TYPE>
+                <DATATYPE-DEFINITION-XHTML-REF>dt.xhtml</DATATYPE-DEFINITION-XHTML-REF>
+              </TYPE>
+            </ATTRIBUTE-DEFINITION-XHTML>
+            <ATTRIBUTE-DEFINITION-XHTML IDENTIFIER="ad.feat_req.ReqIF.Text" LONG-NAME="ReqIF.Text" LAST-CHANGE="2026-12-12T00:00:00Z">
+              <TYPE>
+                <DATATYPE-DEFINITION-XHTML-REF>dt.xhtml</DATATYPE-DEFINITION-XHTML-REF>
+              </TYPE>
+            </ATTRIBUTE-DEFINITION-XHTML>
+            <ATTRIBUTE-DEFINITION-STRING IDENTIFIER="ad.feat_req.reqtype" LONG-NAME="reqtype" LAST-CHANGE="2026-12-12T00:00:00Z">
+              <TYPE>
+                <DATATYPE-DEFINITION-STRING-REF>dt.string</DATATYPE-DEFINITION-STRING-REF>
+              </TYPE>
+            </ATTRIBUTE-DEFINITION-STRING>
+            <ATTRIBUTE-DEFINITION-STRING IDENTIFIER="ad.feat_req.security" LONG-NAME="security" LAST-CHANGE="2026-12-12T00:00:00Z">
+              <TYPE>
+                <DATATYPE-DEFINITION-STRING-REF>dt.string</DATATYPE-DEFINITION-STRING-REF>
+              </TYPE>
+            </ATTRIBUTE-DEFINITION-STRING>
+            <ATTRIBUTE-DEFINITION-STRING IDENTIFIER="ad.feat_req.safety" LONG-NAME="safety" LAST-CHANGE="2026-12-12T00:00:00Z">
+              <TYPE>
+                <DATATYPE-DEFINITION-STRING-REF>dt.string</DATATYPE-DEFINITION-STRING-REF>
+              </TYPE>
+            </ATTRIBUTE-DEFINITION-STRING>
+            <ATTRIBUTE-DEFINITION-STRING IDENTIFIER="ad.feat_req.derived_from" LONG-NAME="derived_from" LAST-CHANGE="2026-12-12T00:00:00Z">
+              <TYPE>
+                <DATATYPE-DEFINITION-STRING-REF>dt.string</DATATYPE-DEFINITION-STRING-REF>
+              </TYPE>
+            </ATTRIBUTE-DEFINITION-STRING>
+            <ATTRIBUTE-DEFINITION-STRING IDENTIFIER="ad.feat_req.satisfied_by" LONG-NAME="satisfied_by" LAST-CHANGE="2026-12-12T00:00:00Z">
+              <TYPE>
+                <DATATYPE-DEFINITION-STRING-REF>dt.string</DATATYPE-DEFINITION-STRING-REF>
+              </TYPE>
+            </ATTRIBUTE-DEFINITION-STRING>
+            <ATTRIBUTE-DEFINITION-STRING IDENTIFIER="ad.feat_req.status" LONG-NAME="status" LAST-CHANGE="2026-12-12T00:00:00Z">
+              <TYPE>
+                <DATATYPE-DEFINITION-STRING-REF>dt.string</DATATYPE-DEFINITION-STRING-REF>
+              </TYPE>
+            </ATTRIBUTE-DEFINITION-STRING>
+            <ATTRIBUTE-DEFINITION-STRING IDENTIFIER="ad.feat_req.version" LONG-NAME="version" LAST-CHANGE="2026-12-12T00:00:00Z">
+              <TYPE>
+                <DATATYPE-DEFINITION-STRING-REF>dt.string</DATATYPE-DEFINITION-STRING-REF>
+              </TYPE>
+            </ATTRIBUTE-DEFINITION-STRING>
+            <ATTRIBUTE-DEFINITION-STRING IDENTIFIER="ad.feat_req.valid_from" LONG-NAME="valid_from" LAST-CHANGE="2026-12-12T00:00:00Z">
+              <TYPE>
+                <DATATYPE-DEFINITION-STRING-REF>dt.string</DATATYPE-DEFINITION-STRING-REF>
+              </TYPE>
+            </ATTRIBUTE-DEFINITION-STRING>
+          </SPEC-ATTRIBUTES>
+        </SPEC-OBJECT-TYPE>
+        <SPECIFICATION-TYPE IDENTIFIER="st.specification" LONG-NAME="specification" LAST-CHANGE="2026-12-12T00:00:00Z"/>
+      </SPEC-TYPES>
+      <SPEC-OBJECTS>
+        <SPEC-OBJECT IDENTIFIER="feat_req__persistency__default_values" LAST-CHANGE="2026-12-12T00:00:00Z">
+          <VALUES>
+            <ATTRIBUTE-VALUE-STRING THE-VALUE="feat_req__persistency__default_values">
+              <DEFINITION>
+                <ATTRIBUTE-DEFINITION-STRING-REF>ad.feat_req.ReqIF.ForeignID</ATTRIBUTE-DEFINITION-STRING-REF>
+              </DEFINITION>
+            </ATTRIBUTE-VALUE-STRING>
+            <ATTRIBUTE-VALUE-XHTML>
+              <THE-VALUE><xhtml:div>Default values</xhtml:div></THE-VALUE>
+              <DEFINITION>
+                <ATTRIBUTE-DEFINITION-XHTML-REF>ad.feat_req.ReqIF.Name</ATTRIBUTE-DEFINITION-XHTML-REF>
+              </DEFINITION>
+            </ATTRIBUTE-VALUE-XHTML>
+            <ATTRIBUTE-VALUE-XHTML>
+              <THE-VALUE><xhtml:div>The Persistency shall support predefined default values for keys.</xhtml:div></THE-VALUE>
+              <DEFINITION>
+                <ATTRIBUTE-DEFINITION-XHTML-REF>ad.feat_req.ReqIF.Text</ATTRIBUTE-DEFINITION-XHTML-REF>
+              </DEFINITION>
+            </ATTRIBUTE-VALUE-XHTML>
+            <ATTRIBUTE-VALUE-STRING THE-VALUE="Functional">
+              <DEFINITION>
+                <ATTRIBUTE-DEFINITION-STRING-REF>ad.feat_req.reqtype</ATTRIBUTE-DEFINITION-STRING-REF>
+              </DEFINITION>
+            </ATTRIBUTE-VALUE-STRING>
+            <ATTRIBUTE-VALUE-STRING THE-VALUE="NO">
+              <DEFINITION>
+                <ATTRIBUTE-DEFINITION-STRING-REF>ad.feat_req.security</ATTRIBUTE-DEFINITION-STRING-REF>
+              </DEFINITION>
+            </ATTRIBUTE-VALUE-STRING>
+            <ATTRIBUTE-VALUE-STRING THE-VALUE="ASIL_B">
+              <DEFINITION>
+                <ATTRIBUTE-DEFINITION-STRING-REF>ad.feat_req.safety</ATTRIBUTE-DEFINITION-STRING-REF>
+              </DEFINITION>
+            </ATTRIBUTE-VALUE-STRING>
+            <ATTRIBUTE-VALUE-STRING THE-VALUE="stkh_req__storage__key_value_store[version==1], stkh_req__storage__safe[version==1]">
+              <DEFINITION>
+                <ATTRIBUTE-DEFINITION-STRING-REF>ad.feat_req.derived_from</ATTRIBUTE-DEFINITION-STRING-REF>
+              </DEFINITION>
+            </ATTRIBUTE-VALUE-STRING>
+            <ATTRIBUTE-VALUE-STRING THE-VALUE="feat__persistency[version==1]">
+              <DEFINITION>
+                <ATTRIBUTE-DEFINITION-STRING-REF>ad.feat_req.satisfied_by</ATTRIBUTE-DEFINITION-STRING-REF>
+              </DEFINITION>
+            </ATTRIBUTE-VALUE-STRING>
+            <ATTRIBUTE-VALUE-STRING THE-VALUE="valid">
+              <DEFINITION>
+                <ATTRIBUTE-DEFINITION-STRING-REF>ad.feat_req.status</ATTRIBUTE-DEFINITION-STRING-REF>
+              </DEFINITION>
+            </ATTRIBUTE-VALUE-STRING>
+            <ATTRIBUTE-VALUE-STRING THE-VALUE="1">
+              <DEFINITION>
+                <ATTRIBUTE-DEFINITION-STRING-REF>ad.feat_req.version</ATTRIBUTE-DEFINITION-STRING-REF>
+              </DEFINITION>
+            </ATTRIBUTE-VALUE-STRING>
+            <ATTRIBUTE-VALUE-STRING THE-VALUE="v1.0.0">
+              <DEFINITION>
+                <ATTRIBUTE-DEFINITION-STRING-REF>ad.feat_req.valid_from</ATTRIBUTE-DEFINITION-STRING-REF>
+              </DEFINITION>
+            </ATTRIBUTE-VALUE-STRING>
+          </VALUES>
+          <TYPE>
+            <SPEC-OBJECT-TYPE-REF>ot.feat_req</SPEC-OBJECT-TYPE-REF>
+          </TYPE>
+        </SPEC-OBJECT>
+        <SPEC-OBJECT IDENTIFIER="feat_req__persistency__default_value_get" LAST-CHANGE="2026-12-12T00:00:00Z">
+          <VALUES>
+            <ATTRIBUTE-VALUE-STRING THE-VALUE="feat_req__persistency__default_value_get">
+              <DEFINITION>
+                <ATTRIBUTE-DEFINITION-STRING-REF>ad.feat_req.ReqIF.ForeignID</ATTRIBUTE-DEFINITION-STRING-REF>
+              </DEFINITION>
+            </ATTRIBUTE-VALUE-STRING>
+            <ATTRIBUTE-VALUE-XHTML>
+              <THE-VALUE><xhtml:div>Retrieval of default values</xhtml:div></THE-VALUE>
+              <DEFINITION>
+                <ATTRIBUTE-DEFINITION-XHTML-REF>ad.feat_req.ReqIF.Name</ATTRIBUTE-DEFINITION-XHTML-REF>
+              </DEFINITION>
+            </ATTRIBUTE-VALUE-XHTML>
+            <ATTRIBUTE-VALUE-XHTML>
+              <THE-VALUE><xhtml:div>The Persistency shall support retrieval of the default value associated with a key.</xhtml:div></THE-VALUE>
+              <DEFINITION>
+                <ATTRIBUTE-DEFINITION-XHTML-REF>ad.feat_req.ReqIF.Text</ATTRIBUTE-DEFINITION-XHTML-REF>
+              </DEFINITION>
+            </ATTRIBUTE-VALUE-XHTML>
+            <ATTRIBUTE-VALUE-STRING THE-VALUE="Functional">
+              <DEFINITION>
+                <ATTRIBUTE-DEFINITION-STRING-REF>ad.feat_req.reqtype</ATTRIBUTE-DEFINITION-STRING-REF>
+              </DEFINITION>
+            </ATTRIBUTE-VALUE-STRING>
+            <ATTRIBUTE-VALUE-STRING THE-VALUE="NO">
+              <DEFINITION>
+                <ATTRIBUTE-DEFINITION-STRING-REF>ad.feat_req.security</ATTRIBUTE-DEFINITION-STRING-REF>
+              </DEFINITION>
+            </ATTRIBUTE-VALUE-STRING>
+            <ATTRIBUTE-VALUE-STRING THE-VALUE="ASIL_B">
+              <DEFINITION>
+                <ATTRIBUTE-DEFINITION-STRING-REF>ad.feat_req.safety</ATTRIBUTE-DEFINITION-STRING-REF>
+              </DEFINITION>
+            </ATTRIBUTE-VALUE-STRING>
+            <ATTRIBUTE-VALUE-STRING THE-VALUE="stkh_req__storage__key_value_store[version==1], stkh_req__storage__safe[version==1]">
+              <DEFINITION>
+                <ATTRIBUTE-DEFINITION-STRING-REF>ad.feat_req.derived_from</ATTRIBUTE-DEFINITION-STRING-REF>
+              </DEFINITION>
+            </ATTRIBUTE-VALUE-STRING>
+            <ATTRIBUTE-VALUE-STRING THE-VALUE="feat__persistency[version==1]">
+              <DEFINITION>
+                <ATTRIBUTE-DEFINITION-STRING-REF>ad.feat_req.satisfied_by</ATTRIBUTE-DEFINITION-STRING-REF>
+              </DEFINITION>
+            </ATTRIBUTE-VALUE-STRING>
+            <ATTRIBUTE-VALUE-STRING THE-VALUE="valid">
+              <DEFINITION>
+                <ATTRIBUTE-DEFINITION-STRING-REF>ad.feat_req.status</ATTRIBUTE-DEFINITION-STRING-REF>
+              </DEFINITION>
+            </ATTRIBUTE-VALUE-STRING>
+            <ATTRIBUTE-VALUE-STRING THE-VALUE="1">
+              <DEFINITION>
+                <ATTRIBUTE-DEFINITION-STRING-REF>ad.feat_req.version</ATTRIBUTE-DEFINITION-STRING-REF>
+              </DEFINITION>
+            </ATTRIBUTE-VALUE-STRING>
+            <ATTRIBUTE-VALUE-STRING THE-VALUE="v1.0.0">
+              <DEFINITION>
+                <ATTRIBUTE-DEFINITION-STRING-REF>ad.feat_req.valid_from</ATTRIBUTE-DEFINITION-STRING-REF>
+              </DEFINITION>
+            </ATTRIBUTE-VALUE-STRING>
+          </VALUES>
+          <TYPE>
+            <SPEC-OBJECT-TYPE-REF>ot.feat_req</SPEC-OBJECT-TYPE-REF>
+          </TYPE>
+        </SPEC-OBJECT>
+        <SPEC-OBJECT IDENTIFIER="SUP_DEFAULT" LAST-CHANGE="2026-12-12T00:00:00Z">
+          <VALUES>
+            <ATTRIBUTE-VALUE-STRING THE-VALUE="SUP_DEFAULT">
+              <DEFINITION>
+                <ATTRIBUTE-DEFINITION-STRING-REF>ad.feat_req.ReqIF.ForeignID</ATTRIBUTE-DEFINITION-STRING-REF>
+              </DEFINITION>
+            </ATTRIBUTE-VALUE-STRING>
+            <ATTRIBUTE-VALUE-XHTML>
+              <THE-VALUE><xhtml:div>Read a setting</xhtml:div></THE-VALUE>
+              <DEFINITION>
+                <ATTRIBUTE-DEFINITION-XHTML-REF>ad.feat_req.ReqIF.Name</ATTRIBUTE-DEFINITION-XHTML-REF>
+              </DEFINITION>
+            </ATTRIBUTE-VALUE-XHTML>
+            <ATTRIBUTE-VALUE-XHTML>
+              <THE-VALUE><xhtml:div>The adapter shall return the written value when present, otherwise the predefined default or, if neither exists, no value.</xhtml:div></THE-VALUE>
+              <DEFINITION>
+                <ATTRIBUTE-DEFINITION-XHTML-REF>ad.feat_req.ReqIF.Text</ATTRIBUTE-DEFINITION-XHTML-REF>
+              </DEFINITION>
+            </ATTRIBUTE-VALUE-XHTML>
+            <ATTRIBUTE-VALUE-STRING THE-VALUE="feat_req__persistency__default_value_get">
+              <DEFINITION>
+                <ATTRIBUTE-DEFINITION-STRING-REF>ad.feat_req.derived_from</ATTRIBUTE-DEFINITION-STRING-REF>
+              </DEFINITION>
+            </ATTRIBUTE-VALUE-STRING>
+          </VALUES>
+          <TYPE>
+            <SPEC-OBJECT-TYPE-REF>ot.feat_req</SPEC-OBJECT-TYPE-REF>
+          </TYPE>
+        </SPEC-OBJECT>
+      </SPEC-OBJECTS>
+      <SPECIFICATIONS>
+        <SPECIFICATION IDENTIFIER="DEFAULTS" LONG-NAME="Default value lookup" LAST-CHANGE="2026-12-12T00:00:00Z">
+          <CHILDREN>
+            <SPEC-HIERARCHY IDENTIFIER="DEFAULTS.n.0" LAST-CHANGE="2026-12-12T00:00:00Z">
+              <OBJECT>
+                <SPEC-OBJECT-REF>feat_req__persistency__default_values</SPEC-OBJECT-REF>
+              </OBJECT>
+            </SPEC-HIERARCHY>
+            <SPEC-HIERARCHY IDENTIFIER="DEFAULTS.n.1" LAST-CHANGE="2026-12-12T00:00:00Z">
+              <OBJECT>
+                <SPEC-OBJECT-REF>feat_req__persistency__default_value_get</SPEC-OBJECT-REF>
+              </OBJECT>
+            </SPEC-HIERARCHY>
+            <SPEC-HIERARCHY IDENTIFIER="DEFAULTS.n.2" LAST-CHANGE="2026-12-12T00:00:00Z">
+              <OBJECT>
+                <SPEC-OBJECT-REF>SUP_DEFAULT</SPEC-OBJECT-REF>
+              </OBJECT>
+            </SPEC-HIERARCHY>
+          </CHILDREN>
+          <TYPE>
+            <SPECIFICATION-TYPE-REF>st.specification</SPECIFICATION-TYPE-REF>
+          </TYPE>
+        </SPECIFICATION>
+      </SPECIFICATIONS>
+    </REQ-IF-CONTENT>
+  </CORE-CONTENT>
+</REQ-IF>

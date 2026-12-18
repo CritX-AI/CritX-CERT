@@ -1,0 +1,33 @@
+{
+  "calls": [
+    {
+      "equals": "audit",
+      "arguments": {
+        "operation": "audit",
+        "entry": "examples/assurance-case/inventory.json"
+      }
+    },
+    {
+      "equals": "assurance-case-check",
+      "arguments": {
+        "operation": "analyze",
+        "entry": "case.json",
+        "options": {
+          "input": "examples/assurance-case/inventory.json",
+          "assurance_case_check": true
+        }
+      }
+    },
+    {
+      "equals": "assess",
+      "arguments": {
+        "operation": "assess",
+        "entry": "case.json",
+        "options": {
+          "input": "examples/assurance-case/inventory.json",
+          "policy": "policy.json"
+        }
+      }
+    }
+  ]
+}

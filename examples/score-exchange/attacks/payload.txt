@@ -1,0 +1,1 @@
+<script>document.title = "Not a test receipt";</script>

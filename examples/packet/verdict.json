@@ -1,0 +1,17 @@
+{
+  "format": "critx-wire.attestation/1",
+  "id": "example.verdict",
+  "statement": "verdict",
+  "signer": {
+    "id": "route:critic",
+    "class": "tool"
+  },
+  "subjects": [
+    {
+      "occurrence": "contract",
+      "sha256": "sha256:1f7a86e5470625ba8c20c6f14908b8e936e3fb52a043ef66b5afa2bef03b2d80"
+    }
+  ],
+  "result": "approve",
+  "not_before": "2026-11-17T10:00:00Z"
+}

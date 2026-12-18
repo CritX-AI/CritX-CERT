@@ -1,0 +1,1 @@
+{"checks":["trace"],"defaults":{"release_type":"candidate","rigor":"release_grade","risk_class":"severe"},"format":"critx.profile/1","name":"release","steps":{"authorize":true,"critic":true,"decide":true,"plan":true,"requirements":false,"review":true,"run":true},"version":"1.0.0"}

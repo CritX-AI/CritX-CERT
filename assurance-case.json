@@ -1,0 +1,178 @@
+{
+  "format": "critx.assurance-case/2",
+  "case": {
+    "id": "critx-cert",
+    "title": "CritX CERT: read-only evidence examination",
+    "subject": "CritX CERT 0.2.0: inventories, packet dependencies and attestations, saved reviews, run comparisons, JUnit and SARIF reports, optional tar and transformation receipt readers, and evidence for frozen checks",
+    "root_goal": "G1",
+    "revision": {"number": 4, "predecessor_sha256": "sha256:88721207b193c9e45292419bc0f74d1f4964e1aa2ad29c5d0f7008c92aeb38ef"},
+    "modules": []
+  },
+  "authority_boundary": {"domain_acceptance": false, "external_authority": false},
+  "nodes": [
+    {
+      "id": "G1", "kind": "goal", "claim_kind": "design_goal",
+      "statement": "An assessor can use CERT offline to find missing, failed or conflicting results for required targets without running the producers or counting those results as passes.",
+      "status": "in_progress", "undeveloped": false, "uninstantiated": false
+    },
+    {
+      "id": "C1", "kind": "context",
+      "statement": "An inventory binds listed files within a baseline, attempt or delivery. Packet closure covers declared dependencies. Required results can include exact output matches across attempts. The assessor judges whether the evidence suffices.",
+      "status": "supported", "undeveloped": false, "uninstantiated": false
+    },
+    {
+      "id": "A1", "kind": "assumption",
+      "statement": "On a trusted host with stable originals, the assessor selects the purpose, inventories, readers, policy and required targets independently of the reports. For each attempt comparison, the assessor chooses the relation that matches the requirement.",
+      "status": "challenged", "undeveloped": false, "uninstantiated": false
+    },
+    {
+      "id": "S1", "kind": "strategy",
+      "statement": "Limit reads to the selected originals. Credit a target only if all required results for the same check and inputs are present and pass. Test both rules on the delivered binaries.",
+      "status": "in_progress", "undeveloped": false, "uninstantiated": false
+    },
+    {
+      "id": "J1", "kind": "justification",
+      "statement": "The CLI and MCP share one examiner. The 26 bounded Kani harnesses in proofs/results.md ran on Linux x86_64 only: attestation (unwind 4), promotion (6), logical errors (22 for negation) and a test-only admission model, not readers or signature verification.",
+      "status": "supported", "undeveloped": false, "uninstantiated": false
+    },
+    {
+      "id": "G2", "kind": "goal", "claim_kind": "design_goal",
+      "statement": "The tar reader applies size and count limits and hashes regular members in memory without extracting files or following links.",
+      "status": "supported", "undeveloped": false, "uninstantiated": false
+    },
+    {
+      "id": "Sn1", "kind": "solution",
+      "statement": "inspect_archive limits raw and decoded bytes, checks member types and sizes, and hashes each body from the supplied buffer.",
+      "status": "supported", "undeveloped": false, "uninstantiated": false,
+      "evidence": {
+        "path": "src/archive.rs",
+        "sha256": "sha256:c5253720ac2e504a1202bb3a052506c357ead0667970fbcc9770ff21b136e561",
+        "kind": "design", "dimension": "evidence_linked", "class": "design_record"
+      }
+    },
+    {
+      "id": "Sn2", "kind": "solution",
+      "statement": "Archive tests specify refusal of links and conflicting keys. A member without an expected binding stays unchecked; a digest mismatch fails.",
+      "status": "supported", "undeveloped": false, "uninstantiated": false,
+      "evidence": {
+        "path": "tests/archive.rs",
+        "sha256": "sha256:58b264f67f313ecf8350c0c53d53d77f8ee638a49ace61ac3413c04e5d33deb4",
+        "kind": "design", "dimension": "evidence_linked", "class": "design_record"
+      }
+    },
+    {
+      "id": "G3", "kind": "goal", "claim_kind": "design_goal",
+      "statement": "The JUnit reader retains a failure alongside a passing retry. A SARIF artifact list alone does not establish which files the tool analyzed.",
+      "status": "supported", "undeveloped": false, "uninstantiated": false
+    },
+    {
+      "id": "Sn3", "kind": "solution",
+      "statement": "Reader tests specify both retry outcomes, locate malformed XML, distinguish listed artifacts from completed subjects and reject external SARIF results.",
+      "status": "supported", "undeveloped": false, "uninstantiated": false,
+      "evidence": {
+        "path": "tests/tool_reports.rs",
+        "sha256": "sha256:abb8281082902c9727fcf23105bef3ee4aace23264d0941f23c030103da324f0",
+        "kind": "design", "dimension": "evidence_linked", "class": "design_record"
+      }
+    },
+    {
+      "id": "G4", "kind": "goal", "claim_kind": "design_goal",
+      "statement": "For the same criterion and frozen check, a duplicate pass cannot cover another target. Conflicting required results for one target block credit for that target.",
+      "status": "supported", "undeveloped": false, "uninstantiated": false
+    },
+    {
+      "id": "Sn4", "kind": "solution",
+      "statement": "In the synthetic AC-1 examination, A passes and cites report.json. B has no evidence and stays unknown.",
+      "status": "supported", "undeveloped": false, "uninstantiated": false,
+      "evidence": {
+        "path": "tests/fixtures/examination-check.json",
+        "sha256": "sha256:8db292708a1588344b781f598b1b3a424c972dbcccbb3fa4109f3403f45dedf8",
+        "kind": "design", "dimension": "evidence_linked", "class": "design_record"
+      }
+    },
+    {
+      "id": "Sn5", "kind": "solution",
+      "statement": "The support test uses that same fixture. It rejects a duplicate A in place of B, a changed predicate and conflicting results for A.",
+      "status": "supported", "undeveloped": false, "uninstantiated": false,
+      "evidence": {
+        "path": "tests/examination.rs",
+        "sha256": "sha256:01736f3bd2ae9a364498fbf299b71b852bd17b0ad422454f938a796adcb202ac",
+        "kind": "design", "dimension": "evidence_linked", "class": "design_record"
+      }
+    },
+    {
+      "id": "G9", "kind": "goal", "claim_kind": "observed",
+      "statement": "On the selected builds, the assessor can distinguish evidence for the required result from an intact but incomplete handoff.",
+      "status": "in_progress", "undeveloped": false, "uninstantiated": false
+    },
+    {
+      "id": "G5", "kind": "goal", "claim_kind": "observed",
+      "statement": "On each selected platform, native CLI and MCP runs report the same missing targets and refuse malformed inputs identically. Both match expected rows and refusal details derived independently of CERT. Neither reads outside the supplied set or starts a producer.",
+      "status": "not_run", "undeveloped": true, "uninstantiated": false
+    },
+    {
+      "id": "G6", "kind": "goal", "claim_kind": "observed",
+      "statement": "An independent evaluation on the intended toolchain detects omitted results and stale bindings in representative handoffs, including a review of a replaced file. It identifies a missing independent observation even when a packet meets its signer threshold.",
+      "status": "planned", "undeveloped": true, "uninstantiated": false
+    },
+    {
+      "id": "G7", "kind": "goal", "claim_kind": "observed",
+      "statement": "Even when every delivery file matches its inventory, validation refuses a missing baseline original and packet analysis flags a missing declared dependency.",
+      "status": "planned", "undeveloped": true, "uninstantiated": false
+    },
+    {
+      "id": "G8", "kind": "goal", "claim_kind": "observed",
+      "statement": "Even when the transformation receipt passes, the assessor identifies failed or missing comparisons in the provider and host results under options.verified_report.",
+      "status": "planned", "undeveloped": true, "uninstantiated": false
+    },
+    {
+      "id": "XPopulation", "kind": "goal", "claim_kind": "hypothesis",
+      "statement": "Discovery and the report may share a filter that drops binary B. Both then agree on A while the plan still requires B.",
+      "status": "unknown", "undeveloped": true, "uninstantiated": false
+    },
+    {
+      "id": "XMembers", "kind": "goal", "claim_kind": "hypothesis",
+      "statement": "An assessor could credit a tar containing only A when the delivery requires A and B. A passes its member comparison and no row reports the missing B.",
+      "status": "unknown", "undeveloped": true, "uninstantiated": false
+    },
+    {
+      "id": "XRelation", "kind": "goal", "claim_kind": "hypothesis",
+      "statement": "For an exact copy, the assessor might accept a saved member-outcomes pass in place of exact-bytes. Adding a newline to the second JUnit report makes only exact-bytes fail.",
+      "status": "unknown", "undeveloped": true, "uninstantiated": false
+    },
+    {
+      "id": "XReceipt", "kind": "goal", "claim_kind": "hypothesis",
+      "statement": "The assessor could credit two required properties from a passing receipt row alone even when structural preservation failed and input isolation has no verdict.",
+      "status": "unknown", "undeveloped": true, "uninstantiated": false
+    },
+    {
+      "id": "XIndependence", "kind": "goal", "claim_kind": "hypothesis",
+      "statement": "The evaluator could count two verdicts as independent observations when two pinned signers meet the packet rule for the current subject digest but rely on one comparison.",
+      "status": "unknown", "undeveloped": true, "uninstantiated": false
+    }
+  ],
+  "links": [
+    {"id": "L1", "kind": "in_context_of", "from": "G1", "to": "C1"},
+    {"id": "L2", "kind": "supported_by", "from": "G1", "to": "S1"},
+    {"id": "L3", "kind": "in_context_of", "from": "S1", "to": "A1"},
+    {"id": "L4", "kind": "in_context_of", "from": "G5", "to": "J1"},
+    {"id": "L5", "kind": "supported_by", "from": "S1", "to": "G2"},
+    {"id": "L6", "kind": "supported_by", "from": "S1", "to": "G3"},
+    {"id": "L7", "kind": "supported_by", "from": "S1", "to": "G4"},
+    {"id": "L15", "kind": "supported_by", "from": "S1", "to": "G9"},
+    {"id": "L10", "kind": "supported_by", "from": "G2", "to": "Sn1"},
+    {"id": "L11", "kind": "supported_by", "from": "G2", "to": "Sn2"},
+    {"id": "L12", "kind": "supported_by", "from": "G3", "to": "Sn3"},
+    {"id": "L13", "kind": "supported_by", "from": "G4", "to": "Sn4"},
+    {"id": "L14", "kind": "supported_by", "from": "G4", "to": "Sn5"},
+    {"id": "L8", "kind": "supported_by", "from": "G9", "to": "G5"},
+    {"id": "L9", "kind": "supported_by", "from": "G9", "to": "G6"},
+    {"id": "L16", "kind": "supported_by", "from": "G9", "to": "G7"},
+    {"id": "L17", "kind": "supported_by", "from": "G9", "to": "G8"},
+    {"id": "L-Population", "kind": "challenges", "from": "XPopulation", "to": "A1"},
+    {"id": "L-Members", "kind": "challenges", "from": "XMembers", "to": "S1"},
+    {"id": "L-Relation", "kind": "challenges", "from": "XRelation", "to": "L3"},
+    {"id": "L-Receipt", "kind": "challenges", "from": "XReceipt", "to": "S1"},
+    {"id": "L-Independence", "kind": "challenges", "from": "XIndependence", "to": "G6"}
+  ]
+}

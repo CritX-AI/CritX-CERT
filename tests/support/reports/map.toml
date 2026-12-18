@@ -1,0 +1,8 @@
+source="json"
+dialect="sarif@2.1.0"
+rows="$.findings"
+completion="$.done:boolean"
+completed_subjects="$.completed[*]:string"
+[fields]
+rule="rule:string"
+level="level:string"

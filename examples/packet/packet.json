@@ -1,0 +1,122 @@
+{
+  "format": "critx-wire.packet/1",
+  "id": "cert-example",
+  "occurrences": [
+    {
+      "id": "spec",
+      "kind": "requirement",
+      "role": "specification",
+      "path": "spec.md",
+      "bytes": 85,
+      "sha256": "sha256:452aef098a8e700491b2c6aab332629cb81b69aad45b84e93d5445a4bf9e3b4a",
+      "disclosure": "public",
+      "reader": {
+        "reader_id": "declared",
+        "names": []
+      }
+    },
+    {
+      "id": "kernel",
+      "kind": "source",
+      "role": "kernel",
+      "path": "src/kernel.rs",
+      "bytes": 128,
+      "sha256": "sha256:d55d9a30ba9aa3be07ffea8a54f09907916b5c043e4e74e9c556aa5301f7fadc",
+      "disclosure": "public",
+      "reader": {
+        "reader_id": "declared",
+        "names": []
+      }
+    },
+    {
+      "id": "run",
+      "kind": "evidence",
+      "role": "test-run",
+      "path": "runs/kernel.txt",
+      "bytes": 91,
+      "sha256": "sha256:c7fd3be890ecbbadf7d82a6efc7429a140278eb48da9a5271027a34cd465357f",
+      "disclosure": "public",
+      "reader": {
+        "reader_id": "declared",
+        "names": []
+      }
+    },
+    {
+      "id": "plan",
+      "kind": "policy",
+      "role": "assurance-plan",
+      "path": "plan.json",
+      "bytes": 770,
+      "sha256": "sha256:d29b715b5e2606e10561004f4d5bc19c1a1711297e06231eaac46fbbe918d19a",
+      "disclosure": "public",
+      "format": "critx-wire.assurance-plan/1",
+      "reader": {
+        "reader_id": "declared",
+        "names": []
+      }
+    },
+    {
+      "id": "contract",
+      "kind": "contract",
+      "role": "mission-contract",
+      "path": "contract.yaml",
+      "bytes": 144,
+      "sha256": "sha256:1f7a86e5470625ba8c20c6f14908b8e936e3fb52a043ef66b5afa2bef03b2d80",
+      "disclosure": "public",
+      "reader": {
+        "reader_id": "critx-wire.digest-mention/1",
+        "names": []
+      }
+    },
+    {
+      "id": "verdict",
+      "kind": "attestation",
+      "role": "critic-verdict",
+      "path": "verdict.json",
+      "bytes": 379,
+      "sha256": "sha256:0d4e724833b6ac10d266e75c5f18d851d6b67fa3e2ba6a6a76c841c0971d41d6",
+      "disclosure": "public",
+      "format": "critx-wire.attestation/1",
+      "reader": {
+        "reader_id": "critx-wire.binder/1",
+        "names": []
+      }
+    }
+  ],
+  "roots": [
+    "contract",
+    "run",
+    "verdict"
+  ],
+  "relations": [
+    {
+      "id": "r-satisfies",
+      "carrier": "kernel",
+      "source": "kernel",
+      "relation": "satisfies",
+      "target": "spec"
+    },
+    {
+      "id": "r-verifies",
+      "carrier": "run",
+      "source": "run",
+      "relation": "verifies",
+      "target": "kernel"
+    },
+    {
+      "id": "r-binds",
+      "carrier": "contract",
+      "source": "contract",
+      "relation": "binds",
+      "target": "plan"
+    },
+    {
+      "id": "r-reviews",
+      "carrier": "verdict",
+      "source": "verdict",
+      "relation": "reviews",
+      "target": "contract"
+    }
+  ],
+  "plan": "plan"
+}

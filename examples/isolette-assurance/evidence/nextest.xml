@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="nextest-run" tests="10" skipped="0" failures="0" errors="0" uuid="e3960b26-3882-4f6f-a9f3-9055a49a5388" timestamp="2026-12-12T06:48:29.398+01:00" time="0.005">
+    <testsuite name="isolette-decisions" tests="10" skipped="0" errors="0" failures="0">
+        <testcase name="tests::req_ma_5" classname="isolette-decisions" timestamp="2026-12-12T06:48:29.398+01:00" time="0.004"/>
+        <testcase name="tests::req_mhs_3" classname="isolette-decisions" timestamp="2026-12-12T06:48:29.398+01:00" time="0.004"/>
+        <testcase name="tests::req_ma_3" classname="isolette-decisions" timestamp="2026-12-12T06:48:29.398+01:00" time="0.004"/>
+        <testcase name="tests::req_ma_4" classname="isolette-decisions" timestamp="2026-12-12T06:48:29.398+01:00" time="0.004"/>
+        <testcase name="tests::req_mhs_5" classname="isolette-decisions" timestamp="2026-12-12T06:48:29.398+01:00" time="0.004"/>
+        <testcase name="tests::req_mhs_2" classname="isolette-decisions" timestamp="2026-12-12T06:48:29.398+01:00" time="0.004"/>
+        <testcase name="tests::req_mhs_4" classname="isolette-decisions" timestamp="2026-12-12T06:48:29.398+01:00" time="0.004"/>
+        <testcase name="tests::req_ma_1" classname="isolette-decisions" timestamp="2026-12-12T06:48:29.398+01:00" time="0.004"/>
+        <testcase name="tests::req_ma_2" classname="isolette-decisions" timestamp="2026-12-12T06:48:29.398+01:00" time="0.004"/>
+        <testcase name="tests::req_mhs_1" classname="isolette-decisions" timestamp="2026-12-12T06:48:29.398+01:00" time="0.004"/>
+    </testsuite>
+</testsuites>

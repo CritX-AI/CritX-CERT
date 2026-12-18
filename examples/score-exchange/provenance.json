@@ -1,0 +1,92 @@
+[
+  {
+    "upstream": "https://github.com/eclipse-score/score",
+    "commit": "f6eda5f7342cc927f6f5fbd41a80fc9aef7609dd",
+    "path": "LICENSE",
+    "lines": "1-177",
+    "sha256": "0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594",
+    "licence": "Apache-2.0",
+    "read_on": "2026-12-12",
+    "use": "excerpt"
+  },
+  {
+    "upstream": "https://github.com/eclipse-score/score",
+    "commit": "f6eda5f7342cc927f6f5fbd41a80fc9aef7609dd",
+    "path": "NOTICE",
+    "lines": "1-59",
+    "sha256": "1ddb2c43f8c29f8bae60c3d6bd38b844e68cf842815cbe4629cc909c04d95fe2",
+    "licence": "Apache-2.0",
+    "read_on": "2026-12-12",
+    "use": "excerpt"
+  },
+  {
+    "upstream": "https://github.com/eclipse-score/score",
+    "commit": "f6eda5f7342cc927f6f5fbd41a80fc9aef7609dd",
+    "path": "docs/features/persistency/requirements/index.rst",
+    "lines": "1-576",
+    "sha256": "693361eb51a907c84717e020276ceb8e7beb1094aab8d0bdb1a346383289b50a",
+    "licence": "Apache-2.0",
+    "read_on": "2026-12-12",
+    "use": "excerpt"
+  },
+  {
+    "upstream": "https://github.com/eclipse-score/score",
+    "commit": "f6eda5f7342cc927f6f5fbd41a80fc9aef7609dd",
+    "path": "docs/features/persistency/architecture/index.rst",
+    "lines": "1-50",
+    "sha256": "93792eebb5247d72b0ab9515004f1f78077f4e10580c60969d02b5162086c0c0",
+    "licence": "Apache-2.0",
+    "read_on": "2026-12-12",
+    "use": "excerpt"
+  },
+  {
+    "upstream": "https://github.com/eclipse-score/persistency",
+    "commit": "6392041115ee7cbc98e5ef40fb45cbe476e1b780",
+    "path": "LICENSE",
+    "lines": "1-177",
+    "sha256": "0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594",
+    "licence": "Apache-2.0",
+    "read_on": "2026-12-12",
+    "use": "excerpt"
+  },
+  {
+    "upstream": "https://github.com/eclipse-score/persistency",
+    "commit": "6392041115ee7cbc98e5ef40fb45cbe476e1b780",
+    "path": "NOTICE",
+    "lines": "1-32",
+    "sha256": "32803fc594989782008a20d853b634f5e4bd47afeb15aaf898f521481e33b177",
+    "licence": "Apache-2.0",
+    "read_on": "2026-12-12",
+    "use": "excerpt"
+  },
+  {
+    "upstream": "https://github.com/eclipse-score/persistency",
+    "commit": "6392041115ee7cbc98e5ef40fb45cbe476e1b780",
+    "path": "score/kvs/kvs.h",
+    "lines": "1-345",
+    "sha256": "10593b708bd233e2d6f6e0d2aa501e4800799ce4912bee603e06572bea50531d",
+    "licence": "Apache-2.0",
+    "read_on": "2026-12-12",
+    "use": "excerpt"
+  },
+  {
+    "upstream": "https://github.com/eclipse-score/persistency",
+    "commit": "6392041115ee7cbc98e5ef40fb45cbe476e1b780",
+    "path": "score/kvs/rust_kvs/lib.rs",
+    "lines": "1-163",
+    "sha256": "f70ddc078d84f2d541bb3f214743e28428d3406427ef9a9b3a7c3e192e593b60",
+    "licence": "Apache-2.0",
+    "read_on": "2026-12-12",
+    "use": "excerpt"
+  },
+  {
+    "upstream": "https://github.com/eclipse-score/persistency",
+    "commit": "6392041115ee7cbc98e5ef40fb45cbe476e1b780",
+    "path": "score/kvs/kvs_types.h",
+    "lines": "1-142",
+    "sha256": "802be1b90ad2959adb2c658f16b1bae47fed8ffd88ee10c546feeb3b5d84d32b",
+    "licence": "Apache-2.0",
+    "read_on": "2026-12-12",
+    "use": "excerpt"
+  }
+]

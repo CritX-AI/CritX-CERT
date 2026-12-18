@@ -1,0 +1,11 @@
+{
+  "format": "regen.requirements-mapping/1",
+  "identity": "identifier",
+  "reqif": {
+    "timestamp": "2026-12-12T00:00:00Z",
+    "source_tool": "ReGen",
+    "title": "Default value lookup",
+    "string_max_length": 4000,
+    "foreign_id": "write"
+  }
+}

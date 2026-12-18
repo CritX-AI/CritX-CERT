@@ -1,0 +1,75 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "critx-cert-policy/1",
+  "$comment": "Shape only; criteria maxItems is the union ceiling 1024 for explicitly selected DB contexts, while ordinary profile admission remains 256. The maintained reader additionally enforces duplicate-key rejection, 1 MiB raw policy bytes, UTF-8 byte ceilings, nested value populations 256, value depth 32, expression depth 16 and 256 total expression nodes, unique criterion IDs, admitted-context artifact identity and binding-path membership, metric/parameter resolution and numeric range/type semantics. Native table streams have no JSON-pointer document view. No validation grants event truth or authority.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "release", "criteria"],
+  "properties": {
+    "format": {"const": "critx-cert-policy/1"},
+    "release": {"const": "Hephaestus"},
+    "criteria": {"type": "array", "minItems": 1, "maxItems": 1024, "items": {"$ref": "#/$defs/criterion"}},
+    "parameters": {"type": "object", "maxProperties": 256, "propertyNames": {"$ref": "#/$defs/token"}, "additionalProperties": {"$ref": "#/$defs/jsonValue"}},
+    "metrics": {"type": "object", "maxProperties": 256, "propertyNames": {"allOf": [{"$ref": "#/$defs/token"}, {"not": {"pattern": "^cert\\."}}]}, "additionalProperties": {"$ref": "#/$defs/metricSource"}}
+  },
+  "$defs": {
+    "token": {"type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"},
+    "expressionName": {"$ref": "#/$defs/token", "maxLength": 96},
+    "artifactIdentity": {
+      "$comment": "Exact occurrence identity in the admitted input context. Native ArtifactRef IDs allow slash; criterion IDs, parameter names and metric names retain their existing token domain. Context membership is mandatory; no aliasing or rekeying.",
+      "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]*$"
+    },
+    "path": {
+      "$comment": "Selected portable relative binding key, with additional native platform/path-prefix/alias checks in the reader.",
+      "type": "string", "minLength": 1, "maxLength": 1024,
+      "pattern": "^(?!.*(?:^|/)\\.{1,2}(?:/|$))[^/\\\\:\\u0000-\\u001f\\u007f-\\uffff]+(?:/[^/\\\\:\\u0000-\\u001f\\u007f-\\uffff]+)*$"
+    },
+    "pointer": {"type": "string", "maxLength": 2048, "pattern": "^(?:/(?:[^~\\u0000-\\u001f\\u007f-\\u009f]|~[01])*)*$"},
+    "jsonValue": {
+      "oneOf": [
+        {"type": ["null", "boolean", "number"]},
+        {"type": "string", "maxLength": 16384},
+        {"type": "array", "maxItems": 256, "items": {"$ref": "#/$defs/jsonValue"}},
+        {"type": "object", "maxProperties": 256, "propertyNames": {"maxLength": 16384}, "additionalProperties": {"$ref": "#/$defs/jsonValue"}}
+      ]
+    },
+    "metricSource": {
+      "oneOf": [
+        {"type": "object", "additionalProperties": false, "required": ["source", "path", "pointer"], "properties": {"source": {"const": "binding"}, "path": {"$ref": "#/$defs/path"}, "pointer": {"$ref": "#/$defs/pointer"}}},
+        {"type": "object", "additionalProperties": false, "required": ["source", "artifact_id", "pointer"], "properties": {"source": {"const": "artifact"}, "artifact_id": {"$ref": "#/$defs/artifactIdentity"}, "pointer": {"$ref": "#/$defs/pointer"}}}
+      ]
+    },
+    "operand": {
+      "oneOf": [
+        {"type": "object", "additionalProperties": false, "required": ["literal"], "properties": {"literal": {"$ref": "#/$defs/jsonValue"}}},
+        {"type": "object", "additionalProperties": false, "required": ["parameter"], "properties": {"parameter": {"$ref": "#/$defs/expressionName"}}}
+      ]
+    },
+    "numericOperand": {
+      "oneOf": [
+        {"type": "object", "additionalProperties": false, "required": ["literal"], "properties": {"literal": {"type": "number"}}},
+        {"type": "object", "additionalProperties": false, "required": ["parameter"], "properties": {"parameter": {"$ref": "#/$defs/expressionName"}}}
+      ]
+    },
+    "expression": {
+      "oneOf": [
+        {"type": "object", "additionalProperties": false, "required": ["all"], "properties": {"all": {"type": "array", "minItems": 1, "maxItems": 256, "items": {"$ref": "#/$defs/expression"}}}},
+        {"type": "object", "additionalProperties": false, "required": ["any"], "properties": {"any": {"type": "array", "minItems": 1, "maxItems": 256, "items": {"$ref": "#/$defs/expression"}}}},
+        {"type": "object", "additionalProperties": false, "required": ["not"], "properties": {"not": {"$ref": "#/$defs/expression"}}},
+        {"type": "object", "additionalProperties": false, "required": ["metric", "op", "value"], "properties": {"metric": {"$ref": "#/$defs/expressionName"}, "op": {"enum": ["eq", "ne", "contains", "not_contains"]}, "value": {"$ref": "#/$defs/operand"}}},
+        {"type": "object", "additionalProperties": false, "required": ["metric", "op", "value"], "properties": {"metric": {"$ref": "#/$defs/expressionName"}, "op": {"enum": ["gt", "gte", "lt", "lte"]}, "value": {"$ref": "#/$defs/numericOperand"}}},
+        {"type": "object", "additionalProperties": false, "required": ["metric", "op", "min", "max"], "properties": {"metric": {"$ref": "#/$defs/expressionName"}, "op": {"const": "between"}, "min": {"$ref": "#/$defs/numericOperand"}, "max": {"$ref": "#/$defs/numericOperand"}, "include_min": {"type": "boolean"}, "include_max": {"type": "boolean"}}}
+      ]
+    },
+    "criterion": {
+      "oneOf": [
+        {"type": "object", "additionalProperties": false, "required": ["id", "check", "artifact_id"], "properties": {"id": {"$ref": "#/$defs/token"}, "check": {"const": "artifact_valid"}, "artifact_id": {"$ref": "#/$defs/artifactIdentity"}}},
+        {"type": "object", "additionalProperties": false, "required": ["id", "check", "path"], "properties": {"id": {"$ref": "#/$defs/token"}, "check": {"const": "binding_matches"}, "path": {"$ref": "#/$defs/path"}}},
+        {"type": "object", "additionalProperties": false, "required": ["id", "check", "path", "pointer", "expected"], "properties": {"id": {"$ref": "#/$defs/token"}, "check": {"const": "binding_field_equals"}, "path": {"$ref": "#/$defs/path"}, "pointer": {"$ref": "#/$defs/pointer"}, "expected": {"$ref": "#/$defs/jsonValue"}}},
+        {"type": "object", "additionalProperties": false, "required": ["id", "check", "artifact_id", "pointer", "expected"], "properties": {"id": {"$ref": "#/$defs/token"}, "check": {"const": "declared_field_equals"}, "artifact_id": {"$ref": "#/$defs/artifactIdentity"}, "pointer": {"$ref": "#/$defs/pointer"}, "expected": {"$ref": "#/$defs/jsonValue"}}},
+        {"type": "object", "additionalProperties": false, "required": ["id", "check", "expression"], "properties": {"id": {"$ref": "#/$defs/token"}, "check": {"const": "metric"}, "expression": {"$ref": "#/$defs/expression"}}},
+        {"type": "object", "additionalProperties": false, "required": ["id", "check", "artifact_id"], "properties": {"id": {"$ref": "#/$defs/token"}, "check": {"enum": ["assurance_case_structure", "assurance_case_evidence_binding", "assurance_case_completeness"]}, "artifact_id": {"$ref": "#/$defs/artifactIdentity"}}}
+      ]
+    }
+  }
+}

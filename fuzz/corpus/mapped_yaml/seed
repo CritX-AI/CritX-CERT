@@ -1,0 +1,3 @@
+findings:
+  - id: rule
+    level: error

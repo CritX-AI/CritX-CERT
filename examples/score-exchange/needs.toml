@@ -1,0 +1,39 @@
+[needs]
+id_regex = "^[a-zA-Z][a-zA-Z0-9_]*$"
+id_required = true
+
+[needs.types.feat_req]
+title = "Feature requirement"
+prefix = "FEAT_REQ_"
+
+[needs.fields.reqtype]
+nullable = true
+schema = { type = "string" }
+
+[needs.fields.security]
+nullable = true
+schema = { type = "string" }
+
+[needs.fields.safety]
+nullable = true
+schema = { type = "string" }
+
+[needs.fields.derived_from]
+nullable = true
+schema = { type = "string" }
+
+[needs.fields.satisfied_by]
+nullable = true
+schema = { type = "string" }
+
+[needs.fields.status]
+nullable = true
+schema = { type = "string" }
+
+[needs.fields.version]
+nullable = true
+schema = { type = "string" }
+
+[needs.fields.valid_from]
+nullable = true
+schema = { type = "string" }

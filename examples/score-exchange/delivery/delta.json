@@ -1,0 +1,39 @@
+{
+  "baseline": "e767925144c4e6d3c63eadf92b684012d8d6e4dda8c2119752a64f931ac0b9aa",
+  "delivery": "7c2e2e715c23495cf2893c75d48c19e45a456c42ca54fcdbfe32c69d0c81ea9a",
+  "changed": "SUP_DEFAULT",
+  "before": {
+    "type": "feat_req",
+    "title": "Read a setting",
+    "text": [
+      {
+        "e": "p",
+        "c": [
+          "The adapter shall return the written value when the key is present."
+        ]
+      }
+    ],
+    "attributes": {
+      "derived_from": "feat_req__persistency__default_value_get"
+    }
+  },
+  "after": {
+    "type": "feat_req",
+    "title": "Read a setting",
+    "text": [
+      {
+        "e": "p",
+        "c": [
+          "The adapter shall return the written value when present, otherwise the predefined default or, if neither exists, no value."
+        ]
+      }
+    ],
+    "attributes": {
+      "derived_from": "feat_req__persistency__default_value_get"
+    }
+  },
+  "unchanged": [
+    "feat_req__persistency__default_values",
+    "feat_req__persistency__default_value_get"
+  ]
+}

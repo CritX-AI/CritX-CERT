@@ -1,0 +1,28 @@
+# CERT requirements
+
+Each design decision (DD) groups the acceptance criteria (AC) cited by CERT tests. The identifiers are stable and need not be consecutive. Acceptance names the Cargo test target and function. `V2` requires examples. A passing test covers the stated case. `ci/check_trace.py` compares these rows with `Verifies:` comments and criterion identifiers in test names. A criterion with no local test is marked “Not traced in this repository”.
+
+### DD-02 — Reviews of original bytes
+
+| ID | Shall | Acceptance | Strength |
+| --- | --- | --- | --- |
+| AC-02-2 | A resolution citing a fix shall be checked against before and after originals for the same logical path. Delivery cannot stand in for the baseline. | `critx-cert::acceptance::ac02_2_originals_support_resolution` checks the endpoints; `critx-cert::parity::ac02_2_analyze_resolution_from_git_originals` examines originals taken from `git show` output; it does not run the documented shell recipe. | ![](ranks/v2.svg) `V2` |
+| AC-02-3 | The examiner shall compare the review to separately selected requirements, report omitted units and give attribution only for current judgments, not for rendering a passage. | `critx-cert::parity::ac02_3_published_requirements_expose_omitted_and_stale_judgements` examines Workflow's published requirements; CERT does not derive them. `critx-cert::acceptance::ac02_3_4_independent_denominator_and_attribution` distinguishes current attribution from independent credit. | ![](ranks/v2.svg) `V2` |
+| AC-02-4 | Independent credit shall bind a judgment to its own admitted dispatch and answer. A separate turn by the same actor earns no credit. Another origin's blocking finding stays open, including when it cites only a deferred finding. With a selected dispatch, the examined review and the requirements shall be those bound by the dispatch host's decision; a supplied inventory row that differs, or a missing binding, is refused. | `critx-cert::acceptance::ac02_4_analyze_packaged_review_in_either_order` checks both publication orders; `critx-cert::acceptance::ac02_4_missing_run_does_not_hide_a_different_turn` and `critx-cert::acceptance::ac02_4_claim_and_wrong_dispatch_do_not_earn_credit` exercise denials. `critx-cert::acceptance::ac02_3_4_independent_denominator_and_attribution` checks unpinned attribution. `critx-cert::parity::decision_bindings_refuse_changes_to_the_examination_input` checks the decision against a re-inventoried package. CERT does not inspect the dispatch journal or authenticate the actor. | ![](ranks/v2.svg) `V2` |
+
+### DD-04 — Original bytes and selected views
+
+| ID | Shall | Acceptance | Strength |
+| --- | --- | --- | --- |
+| AC-04-2 | Auditing a flat inventory shall report bodies by key without opening unselected packet references. | `critx-cert::acceptance::ac04_2_ac11_2_inventory_is_flat` checks a missing key, a changed body and 254 matches including `docs/Review notes.md`. | ![](ranks/v2.svg) `V2` |
+| AC-04-3 | Validation shall distinguish baseline, judged attempt and delivery at the same logical path, refuse missing or mismatched originals, and withhold credit for the wrong required native kind. | `critx-cert::acceptance::ac04_3_views_and_selected_native` checks the foundation validator through CERT with separate views, a wrong native reader and an unsupported record revision. | ![](ranks/v2.svg) `V2` |
+
+### DD-11 — Audit and assessment coverage
+
+| ID | Shall | Acceptance | Strength |
+| --- | --- | --- | --- |
+| AC-11-2 | Audit shall report missing, mismatched and matching bodies together against the caller-selected inventory. | `critx-cert::acceptance::ac04_2_ac11_2_inventory_is_flat` checks individual outcomes on one inventory. | ![](ranks/v2.svg) `V2` |
+| AC-11-4 | A passing model with sampled agreement shall not establish V5 Rust agreement. Passing proof rows shall not replace a required test on the same target. | `critx-cert::parity::report_cases::ac11_4_v5_model_and_duplicate_proof_outputs_do_not_establish_test_credit` compares an empty and a passing JUnit report beside the same two passing proof receipts. | ![](ranks/v2.svg) `V2` |
+| AC-11-5 | A failure and a passing retry on unchanged inputs shall remain divergent. A pass after a source fix shall support only the changed inputs. | `critx-cert::acceptance::ac11_5_all_attempts_on_their_inputs` compares recorded attempts, not a re-execution. | ![](ranks/v2.svg) `V2` |
+
+**Verification strength:** ![](ranks/v2.svg) `V2` — Example-tested.

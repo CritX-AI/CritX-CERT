@@ -1,0 +1,6 @@
+Kani Rust Verifier 0.68.0 (cargo plugin)
+CBMC 6.11.0
+Checking harness lookup_priority...
+ ** 0 of 39 failed
+VERIFICATION:- SUCCESSFUL
+Complete - 1 successfully verified harnesses, 0 failures, 1 total.

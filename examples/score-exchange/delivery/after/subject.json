@@ -1,0 +1,7 @@
+{
+  "requirements.rst": "93e24a04e080a456a1217484682fdbfb0dbb34d7691481d23c123ef18b34c456",
+  "crate/Cargo.toml": "80fb25afa2193218fea3d218ea4cd1567327d573c821efa01269342236790046",
+  "crate/Cargo.lock": "0ec80e5d9a5f59c19f9cf1cf84f134de5f1433c650a6ae791f64b889a311e26f",
+  "crate/rust-toolchain.toml": "7b16a1848c7f6d33fa6f19eb638f590069b46300c8e247c59802b858b4c48cf9",
+  "crate/src/lib.rs": "e5fdec00572b09c9086c4e1f23cdadf3bb13e8f70ba07089bbabb246aad90029"
+}

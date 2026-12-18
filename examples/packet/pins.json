@@ -1,0 +1,16 @@
+{
+  "format": "critx-wire.trust-pins/1",
+  "id": "example.pins",
+  "pins": [
+    {
+      "signer": "route:critic",
+      "role": "critic",
+      "class": "tool"
+    },
+    {
+      "signer": "route:author",
+      "role": "author",
+      "class": "tool"
+    }
+  ]
+}

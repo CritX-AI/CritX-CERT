@@ -1,0 +1,1 @@
+theorem prop : True := True.intro

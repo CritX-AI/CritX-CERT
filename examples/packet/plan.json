@@ -1,0 +1,46 @@
+{
+  "format": "critx-wire.assurance-plan/1",
+  "id": "example.plan",
+  "work_id": "example",
+  "classes": [
+    {
+      "class": "authored",
+      "kinds": [
+        "source",
+        "requirement"
+      ],
+      "reviewed": true,
+      "floor": true,
+      "admits": [
+        "carried"
+      ]
+    }
+  ],
+  "rules": [
+    {
+      "id": "critic-verdict",
+      "statement": "verdict",
+      "subject": {
+        "kinds": [
+          "contract"
+        ]
+      },
+      "result": "approve",
+      "role": "critic",
+      "min_signers": 1,
+      "verified": false,
+      "person": false,
+      "apart": [
+        "author"
+      ]
+    }
+  ],
+  "disclosure": {
+    "default": "public",
+    "minimum": []
+  },
+  "experimental": {
+    "sampled": [],
+    "units": false
+  }
+}

@@ -1,0 +1,5 @@
+{
+  "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+  "clippy": "clippy 0.1.100 (20ddd01716 2026-11-25)",
+  "nextest": "cargo-nextest 0.9.143 (60fa45f63 2026-08-04)"
+}

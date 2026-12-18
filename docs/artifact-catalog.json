@@ -1,0 +1,163 @@
+{
+  "format": "critx-doc-artifacts/1",
+  "artifacts": [
+    {
+      "id": "cert-examination-schema",
+      "label": "Examination schema",
+      "family": "cert",
+      "kind": "schema",
+      "source": "schemas/examination.schema.json",
+      "summary": "Shape of a canonical examination.",
+      "boundary": "Shape, not acceptance."
+    },
+    {
+      "id": "cert-examination-example",
+      "label": "Empty audit",
+      "family": "cert",
+      "kind": "example",
+      "source": "tests/fixtures/empty/examination.json",
+      "schema": "cert-examination-schema",
+      "summary": "No expected members.",
+      "boundary": "No population or authority claim."
+    },
+    {
+      "id": "cert-check-targets",
+      "label": "One check, two required targets",
+      "family": "cert",
+      "kind": "example",
+      "source": "tests/fixtures/examination-check.json",
+      "schema": "cert-examination-schema",
+      "summary": "Compare the AC-1 evidence for A with the missing member B.",
+      "boundary": "Synthetic input to the support tests, not an execution result."
+    },
+    {
+      "id": "cert-product-case",
+      "label": "CERT product argument",
+      "family": "cert",
+      "kind": "model",
+      "source": "assurance-case.json",
+      "summary": "Inspect the goals, open work and source bindings for the examiner.",
+      "boundary": "Design evidence alone cannot establish behavior on a target."
+    },
+    {
+      "id": "isolette-case",
+      "label": "Isolette: full alarm argument",
+      "family": "cert",
+      "kind": "model",
+      "source": "examples/isolette-assurance/case.json",
+      "summary": "Follow S1 to G2 through G6 and inspect the four Solution bindings.",
+      "boundary": "The installed system and clinical response remain undeveloped."
+    },
+    {
+      "id": "isolette-policy",
+      "label": "Isolette: assessment policy",
+      "family": "cert",
+      "kind": "source",
+      "source": "examples/isolette-assurance/policy.json",
+      "summary": "The receiver selects four criteria for the case.",
+      "boundary": "The criteria cover the argument and its bindings, not clinical suitability."
+    },
+    {
+      "id": "isolette-assessment",
+      "label": "Isolette: policy results",
+      "family": "cert",
+      "kind": "result",
+      "source": "examples/isolette-assurance/assess.json",
+      "schema": "cert-examination-schema",
+      "summary": "Compare structure and evidence binding with completeness.",
+      "boundary": "Completeness is unknown."
+    },
+    {
+      "id": "isolette-analysis",
+      "label": "Isolette: unsupported goals",
+      "family": "cert",
+      "kind": "result",
+      "source": "examples/isolette-assurance/analyze.json",
+      "schema": "cert-examination-schema",
+      "summary": "Find the reason for each unsupported goal.",
+      "boundary": "G1 depends on two undeveloped goals."
+    },
+    {
+      "id": "isolette-before",
+      "label": "Isolette: original counterexample",
+      "family": "cert",
+      "kind": "source",
+      "source": "examples/isolette-assurance/evidence/counterexample.txt",
+      "summary": "The alarm cleared at 102 °F.",
+      "boundary": "Earlier edition only."
+    },
+    {
+      "id": "isolette-proof",
+      "label": "Isolette: corrected Kani record",
+      "family": "cert",
+      "kind": "source",
+      "source": "examples/isolette-assurance/evidence/kani.txt",
+      "summary": "Sn1 cites the monitor dispatch harness.",
+      "boundary": "The dispatch proof assumes the supplied sample and mode."
+    },
+    {
+      "id": "isolette-findings",
+      "label": "Isolette: mapped findings",
+      "family": "cert",
+      "kind": "result",
+      "source": "examples/isolette-assurance/evidence/findings.json",
+      "summary": "Test and Clippy events with their report and subject bindings.",
+      "boundary": "Mapping a run does not repeat it."
+    },
+    {
+      "id": "isolette-sources",
+      "label": "Isolette: model references",
+      "family": "cert",
+      "kind": "source",
+      "source": "examples/isolette-assurance/provenance.json",
+      "summary": "Six pinned INSPECTA source references.",
+      "boundary": "The upstream SysML files are not included."
+    },
+    {
+      "id": "score-packet",
+      "label": "S-CORE example: wire packet",
+      "family": "cert",
+      "kind": "example",
+      "source": "examples/score-exchange/packet.json",
+      "summary": "Find delivery.reqif in the two editions and compare occurrence digests.",
+      "boundary": "The receiver chooses the plan and pins independently."
+    },
+    {
+      "id": "score-examination",
+      "label": "S-CORE example: receiver findings",
+      "family": "cert",
+      "kind": "result",
+      "source": "examples/score-exchange/examination.json",
+      "schema": "cert-examination-schema",
+      "summary": "Compare the packaging rule with the signature and plan checks.",
+      "boundary": "No signature receipt or independently selected plan reader."
+    },
+    {
+      "id": "score-delta",
+      "label": "S-CORE example: requirement change",
+      "family": "cert",
+      "kind": "result",
+      "source": "examples/score-exchange/delivery/delta.json",
+      "summary": "Compare SUP_DEFAULT across the two deliveries.",
+      "boundary": "The local rule assumes that the default was loaded."
+    },
+    {
+      "id": "score-variants",
+      "label": "S-CORE example: five transfer faults",
+      "family": "cert",
+      "kind": "example",
+      "source": "examples/score-exchange/attacks/index.json",
+      "summary": "Replacements, expected findings and examination digests.",
+      "boundary": "Synthetic changes to local copies."
+    },
+    {
+      "id": "score-sources",
+      "label": "S-CORE example: source pins",
+      "family": "cert",
+      "kind": "source",
+      "source": "examples/score-exchange/provenance.json",
+      "summary": "Pinned Eclipse requirements, API excerpts and notices.",
+      "boundary": "The adapter is a separate example."
+    }
+  ]
+}

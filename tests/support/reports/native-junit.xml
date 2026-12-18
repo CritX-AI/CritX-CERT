@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="critx-native-tests" tests="2" skipped="0" failures="0" errors="0" uuid="42e90bd6-4d14-43e5-8528-837e02657816" timestamp="2026-11-24T15:29:50.133+00:00" time="6.546">
+  <testsuite name="critx-protocol::check_contracts" tests="2" skipped="0" errors="0" failures="0">
+    <testcase name="native_proof_requires_pinned_header_and_matching_typed_payload" classname="critx-protocol::check_contracts" timestamp="2026-11-24T15:29:50.133+00:00" time="0.006" />
+    <testcase name="proof_receipt_refuses_inverted_times_and_undeclared_assumptions" classname="critx-protocol::check_contracts" timestamp="2026-11-24T15:29:50.139+00:00" time="0.006" />
+  </testsuite>
+</testsuites>

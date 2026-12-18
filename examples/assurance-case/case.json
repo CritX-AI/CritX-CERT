@@ -1,0 +1,225 @@
+{
+  "format": "critx.assurance-case/2",
+  "case": {
+    "id": "release-index",
+    "title": "Release index assurance case",
+    "subject": "The illustrative release-index generator",
+    "root_goal": "G-fit",
+    "revision": {
+      "number": 1,
+      "predecessor_sha256": null
+    },
+    "modules": [
+      {
+        "id": "platform",
+        "title": "Platform argument"
+      }
+    ]
+  },
+  "nodes": [
+    {
+      "id": "G-fit",
+      "kind": "goal",
+      "statement": "The release index generator is fit to publish the index.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false,
+      "claim_kind": "design_goal"
+    },
+    {
+      "id": "C-scope",
+      "kind": "context",
+      "statement": "The generator as built from the immutable repository snapshot.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false
+    },
+    {
+      "id": "S-aspects",
+      "kind": "strategy",
+      "statement": "Argue over structure, observed behaviour and restart safety.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false
+    },
+    {
+      "id": "A-snapshot",
+      "kind": "assumption",
+      "statement": "The snapshot stays representative until the index is published.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false
+    },
+    {
+      "id": "J-aspects",
+      "kind": "justification",
+      "statement": "These three aspects are what a consumer of the index relies on.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false
+    },
+    {
+      "id": "G-structure",
+      "kind": "goal",
+      "statement": "Every generated index conforms to the closed index schema.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false,
+      "claim_kind": "observed"
+    },
+    {
+      "id": "G-behaviour",
+      "kind": "goal",
+      "statement": "A generated index contains the required release entry.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false,
+      "claim_kind": "observed"
+    },
+    {
+      "id": "G-restart",
+      "kind": "goal",
+      "statement": "An interrupted build resumes to an identical index.",
+      "status": "planned",
+      "undeveloped": true,
+      "uninstantiated": false,
+      "claim_kind": "observed",
+      "pcx_claim": "C-restart"
+    },
+    {
+      "id": "Sn-schema",
+      "kind": "solution",
+      "statement": "Schema check of the generated index.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false,
+      "evidence": {
+        "path": "evidence/schema-check.txt",
+        "sha256": "sha256:0ab1fba8e596390a4640d421cb0c86b06cdeb758ef525ed9d6bd3c5002f82b04",
+        "kind": "observed",
+        "dimension": "schema_validated",
+        "class": "technical_check",
+        "property": "Every generated index conforms to the closed index schema."
+      }
+    },
+    {
+      "id": "Sn-run",
+      "kind": "solution",
+      "statement": "Observed index build with the release entry present.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false,
+      "evidence": {
+        "path": "evidence/index-run.txt",
+        "sha256": "sha256:34f11a3ca1640c13622b1fd40ba6436188132e0bf26b3256b20be6f9f75ee31f",
+        "kind": "observed",
+        "dimension": "observed_execution",
+        "class": "technical_check",
+        "property": "A generated index contains the required release entry."
+      }
+    },
+    {
+      "id": "AG-platform",
+      "kind": "away_goal",
+      "statement": "The build platform runs the generator unchanged.",
+      "module": "platform",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false,
+      "away": {
+        "module": "platform",
+        "goal": "G-platform"
+      }
+    },
+    {
+      "id": "M-platform",
+      "kind": "module",
+      "statement": "The platform argument, developed separately.",
+      "module": "platform",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false,
+      "away": {
+        "module": "platform"
+      }
+    }
+  ],
+  "links": [
+    {
+      "id": "L-1",
+      "kind": "supported_by",
+      "from": "G-fit",
+      "to": "S-aspects"
+    },
+    {
+      "id": "L-2",
+      "kind": "in_context_of",
+      "from": "G-fit",
+      "to": "C-scope"
+    },
+    {
+      "id": "L-3",
+      "kind": "in_context_of",
+      "from": "S-aspects",
+      "to": "A-snapshot"
+    },
+    {
+      "id": "L-4",
+      "kind": "in_context_of",
+      "from": "S-aspects",
+      "to": "J-aspects"
+    },
+    {
+      "id": "L-5",
+      "kind": "supported_by",
+      "from": "S-aspects",
+      "to": "G-structure"
+    },
+    {
+      "id": "L-6",
+      "kind": "supported_by",
+      "from": "S-aspects",
+      "to": "G-behaviour"
+    },
+    {
+      "id": "L-7",
+      "kind": "supported_by",
+      "from": "S-aspects",
+      "to": "G-restart"
+    },
+    {
+      "id": "L-8",
+      "kind": "supported_by",
+      "from": "G-structure",
+      "to": "Sn-schema"
+    },
+    {
+      "id": "L-9",
+      "kind": "supported_by",
+      "from": "G-behaviour",
+      "to": "Sn-schema"
+    },
+    {
+      "id": "L-10",
+      "kind": "supported_by",
+      "from": "G-behaviour",
+      "to": "Sn-run"
+    },
+    {
+      "id": "L-11",
+      "kind": "supported_by",
+      "from": "S-aspects",
+      "to": "AG-platform"
+    },
+    {
+      "id": "L-12",
+      "kind": "supported_by",
+      "from": "G-fit",
+      "to": "M-platform"
+    }
+  ],
+  "authority_boundary": {
+    "domain_acceptance": false,
+    "external_authority": false
+  }
+}

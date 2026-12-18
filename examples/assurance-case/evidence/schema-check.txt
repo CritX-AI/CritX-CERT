@@ -1,0 +1,1 @@
+schema check of index.json against index.schema.json: valid (12 entries)
