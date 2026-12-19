@@ -1,0 +1,115 @@
+{
+  "wrong-baseline": {
+    "replace": {
+      "delivery/before/delivery.reqif": "delivery/after/delivery.reqif"
+    },
+    "findings": [
+      {
+        "criterion": "occurrence",
+        "target": "baseline",
+        "outcome": "fail",
+        "reason": "binding mismatch"
+      },
+      {
+        "criterion": "closure",
+        "target": "baseline",
+        "outcome": "fail",
+        "reason": "unverified"
+      }
+    ],
+    "sha256": "5ad109653914b79e4704d230c05b14bdf6c838554560c54347d100f34cb8ed4d"
+  },
+  "incomplete-transfer": {
+    "replace": {
+      "delivery/after/tests.txt": null
+    },
+    "findings": [
+      {
+        "criterion": "occurrence",
+        "target": "tests",
+        "outcome": "unknown",
+        "reason": "missing"
+      },
+      {
+        "criterion": "closure",
+        "target": "tests",
+        "outcome": "fail",
+        "reason": "unverified"
+      }
+    ],
+    "sha256": "8eaa536a3a966aa9d0bc4a5154abc03f959a8bffb403a5b97a9c1da9abc95e90"
+  },
+  "changed-unit": {
+    "replace": {
+      "delivery/after/delivery.reqif": "attacks/changed.reqif"
+    },
+    "findings": [
+      {
+        "criterion": "occurrence",
+        "target": "delivery",
+        "outcome": "fail",
+        "reason": "binding mismatch"
+      },
+      {
+        "criterion": "closure",
+        "target": "declaration",
+        "outcome": "fail",
+        "reason": "unverified"
+      }
+    ],
+    "sha256": "1b9644cd5d7070ae3d1105703bc0d7bfd17a48ff6550f9864e4144885c18c391"
+  },
+  "stale-acceptance": {
+    "replace": {
+      "declaration.json": "attacks/stale.json",
+      "packet.json": "attacks/stale-packet.json"
+    },
+    "findings": [
+      {
+        "criterion": "attestation-binding",
+        "target": "declaration",
+        "outcome": "fail",
+        "reason": "declared subject digests"
+      },
+      {
+        "criterion": "packaging-declaration",
+        "target": "delivery",
+        "outcome": "fail",
+        "reason": "unmet"
+      },
+      {
+        "criterion": "carrier-content",
+        "target": "declaration",
+        "outcome": "fail",
+        "reason": "digest_differs"
+      },
+      {
+        "criterion": "closure",
+        "target": "declaration",
+        "outcome": "fail",
+        "reason": "missing"
+      }
+    ],
+    "sha256": "f0e9e22642b7237a6ac2f82621c10c03a7b798d0c547889941747bf201b22209"
+  },
+  "active-payload": {
+    "replace": {
+      "delivery/after/tests.txt": "attacks/payload.txt"
+    },
+    "findings": [
+      {
+        "criterion": "occurrence",
+        "target": "tests",
+        "outcome": "fail",
+        "reason": "binding mismatch"
+      },
+      {
+        "criterion": "closure",
+        "target": "tests",
+        "outcome": "fail",
+        "reason": "unverified"
+      }
+    ],
+    "sha256": "47302ae8b4a75f0936e199c4a4a91e76519f1656a9a401db3b11bf14c65706fc"
+  }
+}

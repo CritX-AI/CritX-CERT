@@ -1,0 +1,10 @@
+{
+  "format": "critx-cert-policy/1",
+  "release": "Hephaestus",
+  "criteria": [
+    {"id": "case-valid", "check": "artifact_valid", "artifact_id": "case.json"},
+    {"id": "structure", "check": "assurance_case_structure", "artifact_id": "case.json"},
+    {"id": "evidence-binding", "check": "assurance_case_evidence_binding", "artifact_id": "case.json"},
+    {"id": "completeness", "check": "assurance_case_completeness", "artifact_id": "case.json"}
+  ]
+}

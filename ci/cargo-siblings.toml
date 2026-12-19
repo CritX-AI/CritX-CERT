@@ -1,0 +1,9 @@
+[patch.crates-io]
+critx-wire = { path = "../critx-foundation/crates/critx-wire" }
+critx-protocol = { path = "../critx-foundation/crates/critx-protocol" }
+regen-core = { path = "../regen/crates/regen-core" }
+regen-formats = { path = "../regen/crates/regen-formats" }
+regen-db = { path = "../regen/extensions/regen-db" }
+regen-build = { path = "../regen/crates/regen-build" }
+regen-vendor-granit-parser = { path = "../regen/vendor/regen-formats/granit-parser" }
+regen-vendor-serde-saphyr = { path = "../regen/vendor/regen-formats/serde-saphyr" }

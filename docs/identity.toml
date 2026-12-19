@@ -1,0 +1,193 @@
+short_name = "CERT"
+release_name = "Ares⁻¹"
+home_label = "Ares inverse, CERT documentation home"
+nav_title = "CERT documentation"
+slogan = "Exposing theater, demonstrating rigor."
+source_url = "https://github.com/CritX-AI/critx-cert"
+online_url = "https://critx.ai/cert/"
+route_prefix = "/cert"
+logo_label = "Ares inverse: continuous woven net"
+animated_asset = "ares-inverse-animated.svg"
+static_asset = "ares-inverse-static.svg"
+mono_asset = "ares-inverse-mono.svg"
+theme = "ares"
+glossary_page = "glossary"
+
+# Stated once, in the footer of every page. The release name is the identity.
+[[versions]]
+label = "CERT package"
+value = "0.2.0"
+
+[[versions]]
+label = "Supported Workflow release"
+value = "Hephaestus"
+
+[[related]]
+label = "Workflow manual"
+url = "https://critx.ai/workflow/"
+
+[[related]]
+label = "CritX guidelines"
+url = "https://critx.ai/guidelines/"
+
+[[nav_group]]
+id = "understand"
+label = "Start here"
+icon = "carbon-compass"
+pictogram = "carbon-pictogram-flow"
+
+[[nav_group]]
+id = "run"
+label = "Assessment and CI"
+icon = "carbon-download"
+pictogram = "carbon-pictogram-flow"
+
+[[nav_group]]
+id = "features"
+label = "Worked cases"
+icon = "carbon-tools"
+pictogram = "carbon-pictogram-tools"
+
+[[nav_group]]
+id = "lookup"
+label = "Reference"
+icon = "carbon-book"
+pictogram = "carbon-pictogram-data"
+
+[[nav_group]]
+id = "contribute"
+label = "Assess CERT"
+icon = "carbon-collaborate"
+pictogram = "carbon-pictogram-collaboration"
+
+[[nav]]
+id = "overview"
+label = "Overview"
+route = ""
+group = "understand"
+
+[[nav]]
+id = "getting-started"
+label = "Set up an assessment"
+route = "getting-started"
+group = "understand"
+
+[[nav]]
+id = "workflows"
+label = "Choose an examination"
+route = "workflows"
+group = "understand"
+
+[[nav]]
+id = "inputs"
+label = "Select the originals"
+route = "inputs"
+group = "run"
+
+[[nav]]
+id = "examine"
+label = "Check a claim"
+route = "examine"
+group = "run"
+
+[[nav]]
+id = "assurance-cases"
+label = "Check an assurance case"
+route = "assurance-cases"
+group = "run"
+
+[[nav]]
+id = "assessment"
+label = "Choose a policy"
+route = "assessment"
+group = "run"
+
+[[nav]]
+id = "integrate"
+label = "CI scripts and MCP"
+route = "integrate"
+group = "run"
+
+[[nav]]
+id = "integration"
+label = "Interpret findings"
+route = "integration"
+group = "run"
+
+[[nav]]
+id = "assumptions"
+label = "Report what remains open"
+route = "assumptions"
+group = "run"
+
+[[nav]]
+id = "scenarios"
+label = "Reports, runs and reviews"
+route = "scenarios"
+group = "features"
+
+[[nav]]
+id = "examples"
+label = "Assess system changes"
+route = "examples"
+group = "features"
+
+[[nav]]
+id = "integrations"
+label = "Assess open-source projects"
+route = "integrations"
+group = "features"
+
+[[nav]]
+id = "transformation-receipts"
+label = "Transformation receipts"
+route = "transformation-receipts"
+group = "lookup"
+
+[[nav]]
+id = "architecture"
+label = "Architecture and data flow"
+route = "architecture"
+group = "lookup"
+
+[[nav]]
+id = "features"
+label = "Dependencies and features"
+route = "features"
+group = "lookup"
+
+[[nav]]
+id = "reference"
+label = "CLI, purposes and exits"
+route = "reference"
+group = "lookup"
+
+[[nav]]
+id = "library"
+label = "Rust library and readers"
+route = "library"
+group = "lookup"
+
+[[nav]]
+id = "explore"
+label = "Explore artifacts"
+route = "explore"
+group = "lookup"
+
+[[nav]]
+id = "glossary"
+label = "Glossary"
+route = "glossary"
+group = "lookup"
+
+[[nav]]
+id = "product-case"
+label = "CERT assurance case"
+route = "product-case"
+group = "contribute"
+
+[[nav]]
+id = "testing"
+label = "Verification and testing"
+route = "testing"
+group = "contribute"

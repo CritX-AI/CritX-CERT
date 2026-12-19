@@ -1,0 +1,18 @@
+[site]
+title = "CritX.ai"
+base_url = "https://critx.ai/cert"
+default_language = "en"
+
+[[languages]]
+code = "en"
+name = "English"
+
+[build]
+profile = "dev"
+
+[profiles.dev]
+review = false
+
+[profiles.offline]
+extends = "dev"
+review = false

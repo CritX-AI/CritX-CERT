@@ -1,0 +1,19 @@
+[package]
+name = "cert-fuzz"
+version = "0.0.0"
+edition = "2024"
+publish = false
+license = "SUL-1.0"
+
+[workspace]
+
+[dependencies]
+critx-cert = { path = "..", default-features = false, features = ["archive", "review-graph", "db-snapshots", "transformation-receipts"] }
+critx-wire = "=0.3.0"
+serde_json = "1"
+
+[profile.release]
+opt-level = 1
+debug = 0
+lto = "off"
+panic = "abort"

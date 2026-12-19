@@ -1,0 +1,25 @@
+{
+  "rust-suites": {
+    "critx-protocol::check_contracts": {
+      "binary-id": "critx-protocol::check_contracts",
+      "status": "listed",
+      "testcases": {
+        "native_proof_requires_pinned_header_and_matching_typed_payload": {
+          "filter-match": {
+            "status": "matches"
+          },
+          "ignored": false,
+          "kind": "test"
+        },
+        "proof_receipt_refuses_inverted_times_and_undeclared_assumptions": {
+          "filter-match": {
+            "status": "matches"
+          },
+          "ignored": false,
+          "kind": "test"
+        }
+      }
+    }
+  },
+  "test-count": 2
+}

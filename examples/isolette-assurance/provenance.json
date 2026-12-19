@@ -1,0 +1,62 @@
+[
+  {
+    "upstream": "https://github.com/loonwerks/INSPECTA-models",
+    "commit": "f5d1f5560fa76877fef2e687f0bd7c7214fbff4e",
+    "path": "isolette/sysml/Isolette.sysml",
+    "lines": "20-21",
+    "sha256": "c7d5a096a08bc7f5180e938b942c56c26c255c41e5178e423433a4e7ea0043e8",
+    "licence": "BSD-3-Clause (repository)",
+    "read_on": "2026-12-01",
+    "use": "reference"
+  },
+  {
+    "upstream": "https://github.com/loonwerks/INSPECTA-models",
+    "commit": "f5d1f5560fa76877fef2e687f0bd7c7214fbff4e",
+    "path": "isolette/sysml/Thermostat.sysml",
+    "lines": "15-44,65-70",
+    "sha256": "140221bf87b073362f01b0073e893e04f924e52ba961a3c255ecc4a52cd55d02",
+    "licence": "BSD-3-Clause (repository)",
+    "read_on": "2026-12-01",
+    "use": "reference"
+  },
+  {
+    "upstream": "https://github.com/loonwerks/INSPECTA-models",
+    "commit": "f5d1f5560fa76877fef2e687f0bd7c7214fbff4e",
+    "path": "isolette/sysml/Isolette_Data_Model.sysml",
+    "lines": "7-26,60-72",
+    "sha256": "1bf00d6e14a6a4487a662f90f2a88e10420970ddddbc1fcc5898092801959a35",
+    "licence": "BSD-3-Clause (repository)",
+    "read_on": "2026-12-01",
+    "use": "reference"
+  },
+  {
+    "upstream": "https://github.com/loonwerks/INSPECTA-models",
+    "commit": "f5d1f5560fa76877fef2e687f0bd7c7214fbff4e",
+    "path": "isolette/sysml/GUMBO_Library.sysml",
+    "lines": "7-22",
+    "sha256": "c159234e8f21ba8f4f4e0dcfa740d347019d9409390b44269013cdc44f45878b",
+    "licence": "BSD-3-Clause (repository)",
+    "read_on": "2026-12-01",
+    "use": "reference"
+  },
+  {
+    "upstream": "https://github.com/loonwerks/INSPECTA-models",
+    "commit": "f5d1f5560fa76877fef2e687f0bd7c7214fbff4e",
+    "path": "isolette/sysml/Monitor.sysml",
+    "lines": "415-432,439-461,465-520",
+    "sha256": "dff6076d3789f7a3833340f6cac187d667590467b77cc4284d8e73831253eee6",
+    "licence": "BSD-3-Clause (repository)",
+    "read_on": "2026-12-01",
+    "use": "reference"
+  },
+  {
+    "upstream": "https://github.com/loonwerks/INSPECTA-models",
+    "commit": "f5d1f5560fa76877fef2e687f0bd7c7214fbff4e",
+    "path": "isolette/sysml/Regulate.sysml",
+    "lines": "430-448,452-466,470-504",
+    "sha256": "344648d070a0f21032c28b661845591ab2e0df89f2dfeee319cb431dc12f2690",
+    "licence": "BSD-3-Clause (repository)",
+    "read_on": "2026-12-01",
+    "use": "reference"
+  }
+]

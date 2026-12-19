@@ -1,0 +1,6 @@
+/target/
+/proofs/kani/.cargo/
+# Device-local agent host configuration is never source.
+.omp/
+**/__pycache__/
+*.py[cod]

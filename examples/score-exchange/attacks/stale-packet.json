@@ -1,0 +1,520 @@
+{
+  "format": "critx-wire.packet/1",
+  "id": "persistency",
+  "occurrences": [
+    {
+      "id": "provenance-json",
+      "kind": "evidence",
+      "role": "provenance-json",
+      "path": "provenance.json",
+      "bytes": 3129,
+      "sha256": "sha256:165c8a6f5d8cb7b29e752fc03b386353c04f93e6fe981001ade8bf82e300f647",
+      "disclosure": "public",
+      "opaque": true
+    },
+    {
+      "id": "needs-toml",
+      "kind": "evidence",
+      "role": "needs-toml",
+      "path": "needs.toml",
+      "bytes": 703,
+      "sha256": "sha256:c9c7b62e84016e5f85a10301d0026f50575b4e969f40f256ed84bfc131fdcd9c",
+      "disclosure": "public",
+      "opaque": true
+    },
+    {
+      "id": "mapping-json",
+      "kind": "evidence",
+      "role": "mapping-json",
+      "path": "mapping.json",
+      "bytes": 256,
+      "sha256": "sha256:0cffb3ef09804b9cf572f25d038cb2e9269951d0c51c9cc703b0250b91586059",
+      "disclosure": "public",
+      "opaque": true
+    },
+    {
+      "id": "loss-json",
+      "kind": "evidence",
+      "role": "loss-json",
+      "path": "loss.json",
+      "bytes": 112,
+      "sha256": "sha256:cf55e04b564c9070680f60db6ca853e29a06236f1db4e0a43ba25c8fbe0114df",
+      "disclosure": "public",
+      "opaque": true
+    },
+    {
+      "id": "crate-rust-toolchain-toml",
+      "kind": "evidence",
+      "role": "crate-rust-toolchain-toml",
+      "path": "crate/rust-toolchain.toml",
+      "bytes": 87,
+      "sha256": "sha256:7b16a1848c7f6d33fa6f19eb638f590069b46300c8e247c59802b858b4c48cf9",
+      "disclosure": "public",
+      "opaque": true
+    },
+    {
+      "id": "change-lookup-patch",
+      "kind": "evidence",
+      "role": "change-lookup-patch",
+      "path": "change/lookup.patch",
+      "bytes": 1270,
+      "sha256": "sha256:5bcca0b28108bd7dcdad434627efb49204ee6682ba71eaf78dd609acc1d5fe9e",
+      "disclosure": "public",
+      "opaque": true
+    },
+    {
+      "id": "lookup-kani-txt",
+      "kind": "evidence",
+      "role": "lookup-kani-txt",
+      "path": "lookup-kani.txt",
+      "bytes": 201,
+      "sha256": "sha256:649770251487ebd1908ebc54f6cb85209d6cfaba9ce57deb414b1385bbe85096",
+      "disclosure": "public",
+      "opaque": true
+    },
+    {
+      "id": "delivery-delta-json",
+      "kind": "evidence",
+      "role": "delivery-delta-json",
+      "path": "delivery/delta.json",
+      "bytes": 1013,
+      "sha256": "sha256:6ee86cfe3a0ca5541beecb3de8c967ec4555a9c3986dd0c881e68ca6f87ea0cb",
+      "disclosure": "public",
+      "opaque": true
+    },
+    {
+      "id": "delivery-after-clippy-jsonl",
+      "kind": "evidence",
+      "role": "delivery-after-clippy-jsonl",
+      "path": "delivery/after/clippy.jsonl",
+      "bytes": 46,
+      "sha256": "sha256:91f9ca9c3b9a16af3772660c1b40220fe4b772cb5d2455a70283a2a5dbb00b8d",
+      "disclosure": "public",
+      "opaque": true
+    },
+    {
+      "id": "delivery",
+      "kind": "requirement",
+      "role": "delivery",
+      "path": "delivery/after/delivery.reqif",
+      "bytes": 13975,
+      "sha256": "sha256:7c2e2e715c23495cf2893c75d48c19e45a456c42ca54fcdbfe32c69d0c81ea9a",
+      "disclosure": "public",
+      "opaque": true
+    },
+    {
+      "id": "delivery-after-export-metrics-json",
+      "kind": "evidence",
+      "role": "delivery-after-export-metrics-json",
+      "path": "delivery/after/export-metrics.json",
+      "bytes": 24680,
+      "sha256": "sha256:48bc66b21cb9735b565199f91528e7898534b4bba2b5176fe7971e4dc5ec1541",
+      "disclosure": "public",
+      "opaque": true
+    },
+    {
+      "id": "delivery-after-export-trace-json",
+      "kind": "evidence",
+      "role": "delivery-after-export-trace-json",
+      "path": "delivery/after/export-trace.json",
+      "bytes": 117253,
+      "sha256": "sha256:7e8d15eb4b32e15e31da3d0734b35116f18d7d9b0fbab0c032c2a2f5b606566c",
+      "disclosure": "public",
+      "opaque": true
+    },
+    {
+      "id": "delivery-after-items-json",
+      "kind": "evidence",
+      "role": "delivery-after-items-json",
+      "path": "delivery/after/items.json",
+      "bytes": 1429,
+      "sha256": "sha256:764d46e38626bc732722630ff6fe2c6ecf3b6d2f27311dc18d7678291caa9165",
+      "disclosure": "public",
+      "opaque": true
+    },
+    {
+      "id": "delivery-after-lib-rs",
+      "kind": "source",
+      "role": "delivery-after-lib-rs",
+      "path": "delivery/after/lib.rs",
+      "bytes": 939,
+      "sha256": "sha256:e5fdec00572b09c9086c4e1f23cdadf3bb13e8f70ba07089bbabb246aad90029",
+      "disclosure": "public",
+      "opaque": true
+    },
+    {
+      "id": "delivery-after-receive-metrics-json",
+      "kind": "evidence",
+      "role": "delivery-after-receive-metrics-json",
+      "path": "delivery/after/receive-metrics.json",
+      "bytes": 26248,
+      "sha256": "sha256:5526d773476db6d5705943154cc298110fc2d36b733a6dc31ce0322189cb28b1",
+      "disclosure": "public",
+      "opaque": true
+    },
+    {
+      "id": "delivery-after-receive-trace-json",
+      "kind": "evidence",
+      "role": "delivery-after-receive-trace-json",
+      "path": "delivery/after/receive-trace.json",
+      "bytes": 175765,
+      "sha256": "sha256:80817e02bb564e84d87843cea83d1153c737fe90fe663dd1f24774a312684f15",
+      "disclosure": "public",
+      "opaque": true
+    },
+    {
+      "id": "delivery-after-received-rst",
+      "kind": "source",
+      "role": "delivery-after-received-rst",
+      "path": "delivery/after/received.rst",
+      "bytes": 1151,
+      "sha256": "sha256:93e24a04e080a456a1217484682fdbfb0dbb34d7691481d23c123ef18b34c456",
+      "disclosure": "public",
+      "opaque": true
+    },
+    {
+      "id": "delivery-after-requirements-rst",
+      "kind": "source",
+      "role": "delivery-after-requirements-rst",
+      "path": "delivery/after/requirements.rst",
+      "bytes": 1151,
+      "sha256": "sha256:93e24a04e080a456a1217484682fdbfb0dbb34d7691481d23c123ef18b34c456",
+      "disclosure": "public",
+      "opaque": true
+    },
+    {
+      "id": "delivery-after-subject-json",
+      "kind": "evidence",
+      "role": "delivery-after-subject-json",
+      "path": "delivery/after/subject.json",
+      "bytes": 462,
+      "sha256": "sha256:78a73c6716d2c1930b8f67f7fc8fc7793a10ffff1b3add2e477d405c55fb8a16",
+      "disclosure": "public",
+      "opaque": true
+    },
+    {
+      "id": "tests",
+      "kind": "evidence",
+      "role": "tests",
+      "path": "delivery/after/tests.txt",
+      "bytes": 246,
+      "sha256": "sha256:9bd3b4f40b454dd320efe09076399b0e8bf54264fb34e2f5e9b6fb89bad49255",
+      "disclosure": "public",
+      "opaque": true
+    },
+    {
+      "id": "delivery-after-tools-json",
+      "kind": "evidence",
+      "role": "delivery-after-tools-json",
+      "path": "delivery/after/tools.json",
+      "bytes": 108,
+      "sha256": "sha256:539ab297623064b25152b72492dea72968a3675a04349903c8d2b87923496ff2",
+      "disclosure": "public",
+      "opaque": true
+    },
+    {
+      "id": "delivery-before-clippy-jsonl",
+      "kind": "evidence",
+      "role": "delivery-before-clippy-jsonl",
+      "path": "delivery/before/clippy.jsonl",
+      "bytes": 46,
+      "sha256": "sha256:91f9ca9c3b9a16af3772660c1b40220fe4b772cb5d2455a70283a2a5dbb00b8d",
+      "disclosure": "public",
+      "opaque": true
+    },
+    {
+      "id": "baseline",
+      "kind": "evidence",
+      "role": "baseline",
+      "path": "delivery/before/delivery.reqif",
+      "bytes": 13920,
+      "sha256": "sha256:e767925144c4e6d3c63eadf92b684012d8d6e4dda8c2119752a64f931ac0b9aa",
+      "disclosure": "public",
+      "opaque": true
+    },
+    {
+      "id": "delivery-before-export-metrics-json",
+      "kind": "evidence",
+      "role": "delivery-before-export-metrics-json",
+      "path": "delivery/before/export-metrics.json",
+      "bytes": 24680,
+      "sha256": "sha256:78e2d337d3b80436986799c1f2da054fe31868a09701eebad0b17d8f42ba5722",
+      "disclosure": "public",
+      "opaque": true
+    },
+    {
+      "id": "delivery-before-export-trace-json",
+      "kind": "evidence",
+      "role": "delivery-before-export-trace-json",
+      "path": "delivery/before/export-trace.json",
+      "bytes": 117253,
+      "sha256": "sha256:56de7a1888b58db7a0a433055e3a4a6cb1c5925809ebd191a080093d7ae2f40f",
+      "disclosure": "public",
+      "opaque": true
+    },
+    {
+      "id": "delivery-before-items-json",
+      "kind": "evidence",
+      "role": "delivery-before-items-json",
+      "path": "delivery/before/items.json",
+      "bytes": 1374,
+      "sha256": "sha256:58e870db525fb3a11d2ac6f987dad44b59f446d11476399226378e649920e6c6",
+      "disclosure": "public",
+      "opaque": true
+    },
+    {
+      "id": "delivery-before-lib-rs",
+      "kind": "source",
+      "role": "delivery-before-lib-rs",
+      "path": "delivery/before/lib.rs",
+      "bytes": 506,
+      "sha256": "sha256:cae4bcbbe6756f34257ee84e1af31841e885f011d8c680cfaf3545ec6dd5a329",
+      "disclosure": "public",
+      "opaque": true
+    },
+    {
+      "id": "delivery-before-receive-metrics-json",
+      "kind": "evidence",
+      "role": "delivery-before-receive-metrics-json",
+      "path": "delivery/before/receive-metrics.json",
+      "bytes": 26248,
+      "sha256": "sha256:f06ffecefb93182d80fcb51cd4c5f8a9ac4f19ca5e538f9c653ede17d06adc93",
+      "disclosure": "public",
+      "opaque": true
+    },
+    {
+      "id": "delivery-before-receive-trace-json",
+      "kind": "evidence",
+      "role": "delivery-before-receive-trace-json",
+      "path": "delivery/before/receive-trace.json",
+      "bytes": 175765,
+      "sha256": "sha256:afe3d55136a10244b17075f390c48256704b80cea7d92e9f15004de4b5f904f8",
+      "disclosure": "public",
+      "opaque": true
+    },
+    {
+      "id": "delivery-before-received-rst",
+      "kind": "source",
+      "role": "delivery-before-received-rst",
+      "path": "delivery/before/received.rst",
+      "bytes": 1096,
+      "sha256": "sha256:46796a9fea870e39a066345daa06895d024082745e7a8e2b6a24f9fdf65be8dd",
+      "disclosure": "public",
+      "opaque": true
+    },
+    {
+      "id": "delivery-before-requirements-rst",
+      "kind": "source",
+      "role": "delivery-before-requirements-rst",
+      "path": "delivery/before/requirements.rst",
+      "bytes": 1096,
+      "sha256": "sha256:46796a9fea870e39a066345daa06895d024082745e7a8e2b6a24f9fdf65be8dd",
+      "disclosure": "public",
+      "opaque": true
+    },
+    {
+      "id": "delivery-before-subject-json",
+      "kind": "evidence",
+      "role": "delivery-before-subject-json",
+      "path": "delivery/before/subject.json",
+      "bytes": 462,
+      "sha256": "sha256:c53bb8013b3d317e9845e9239d89086adbdb821dc8cfc7e90b74ae2189386db8",
+      "disclosure": "public",
+      "opaque": true
+    },
+    {
+      "id": "delivery-before-tests-txt",
+      "kind": "evidence",
+      "role": "delivery-before-tests-txt",
+      "path": "delivery/before/tests.txt",
+      "bytes": 203,
+      "sha256": "sha256:3be5eafc976e5742c0c2ab9efa80c2987bc35686544d06e857de530626833813",
+      "disclosure": "public",
+      "opaque": true
+    },
+    {
+      "id": "delivery-before-tools-json",
+      "kind": "evidence",
+      "role": "delivery-before-tools-json",
+      "path": "delivery/before/tools.json",
+      "bytes": 108,
+      "sha256": "sha256:539ab297623064b25152b72492dea72968a3675a04349903c8d2b87923496ff2",
+      "disclosure": "public",
+      "opaque": true
+    },
+    {
+      "id": "excerpt-score-LICENSE",
+      "kind": "source",
+      "role": "excerpt-score-LICENSE",
+      "path": "excerpt/score/LICENSE",
+      "bytes": 10174,
+      "sha256": "sha256:0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594",
+      "disclosure": "public",
+      "opaque": true
+    },
+    {
+      "id": "excerpt-score-NOTICE",
+      "kind": "source",
+      "role": "excerpt-score-NOTICE",
+      "path": "excerpt/score/NOTICE",
+      "bytes": 2588,
+      "sha256": "sha256:1ddb2c43f8c29f8bae60c3d6bd38b844e68cf842815cbe4629cc909c04d95fe2",
+      "disclosure": "public",
+      "opaque": true
+    },
+    {
+      "id": "excerpt-score-docs-features-persistency-requirements-index-rst",
+      "kind": "source",
+      "role": "excerpt-score-docs-features-persistency-requirements-index-rst",
+      "path": "excerpt/score/docs/features/persistency/requirements/index.rst",
+      "bytes": 20909,
+      "sha256": "sha256:693361eb51a907c84717e020276ceb8e7beb1094aab8d0bdb1a346383289b50a",
+      "disclosure": "public",
+      "opaque": true
+    },
+    {
+      "id": "excerpt-score-docs-features-persistency-architecture-index-rst",
+      "kind": "source",
+      "role": "excerpt-score-docs-features-persistency-architecture-index-rst",
+      "path": "excerpt/score/docs/features/persistency/architecture/index.rst",
+      "bytes": 1405,
+      "sha256": "sha256:93792eebb5247d72b0ab9515004f1f78077f4e10580c60969d02b5162086c0c0",
+      "disclosure": "public",
+      "opaque": true
+    },
+    {
+      "id": "excerpt-persistency-LICENSE",
+      "kind": "source",
+      "role": "excerpt-persistency-LICENSE",
+      "path": "excerpt/persistency/LICENSE",
+      "bytes": 10174,
+      "sha256": "sha256:0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594",
+      "disclosure": "public",
+      "opaque": true
+    },
+    {
+      "id": "excerpt-persistency-NOTICE",
+      "kind": "source",
+      "role": "excerpt-persistency-NOTICE",
+      "path": "excerpt/persistency/NOTICE",
+      "bytes": 1174,
+      "sha256": "sha256:32803fc594989782008a20d853b634f5e4bd47afeb15aaf898f521481e33b177",
+      "disclosure": "public",
+      "opaque": true
+    },
+    {
+      "id": "excerpt-persistency-score-kvs-kvs-h",
+      "kind": "source",
+      "role": "excerpt-persistency-score-kvs-kvs-h",
+      "path": "excerpt/persistency/score/kvs/kvs.h",
+      "bytes": 18265,
+      "sha256": "sha256:10593b708bd233e2d6f6e0d2aa501e4800799ce4912bee603e06572bea50531d",
+      "disclosure": "public",
+      "opaque": true
+    },
+    {
+      "id": "excerpt-persistency-score-kvs-rust_kvs-lib-rs",
+      "kind": "source",
+      "role": "excerpt-persistency-score-kvs-rust_kvs-lib-rs",
+      "path": "excerpt/persistency/score/kvs/rust_kvs/lib.rs",
+      "bytes": 6984,
+      "sha256": "sha256:f70ddc078d84f2d541bb3f214743e28428d3406427ef9a9b3a7c3e192e593b60",
+      "disclosure": "public",
+      "opaque": true
+    },
+    {
+      "id": "excerpt-persistency-score-kvs-kvs_types-h",
+      "kind": "source",
+      "role": "excerpt-persistency-score-kvs-kvs_types-h",
+      "path": "excerpt/persistency/score/kvs/kvs_types.h",
+      "bytes": 5192,
+      "sha256": "sha256:802be1b90ad2959adb2c658f16b1bae47fed8ffd88ee10c546feeb3b5d84d32b",
+      "disclosure": "public",
+      "opaque": true
+    },
+    {
+      "id": "plan",
+      "kind": "policy",
+      "role": "assurance-plan",
+      "path": "plan.json",
+      "bytes": 765,
+      "sha256": "sha256:d0c29ede0909294b7213c7e13c320548936f7e98453bf9c5335dd9cf0d0ab1df",
+      "disclosure": "public",
+      "format": "critx-wire.assurance-plan/1",
+      "reader": {
+        "reader_id": "declared",
+        "names": []
+      }
+    },
+    {
+      "id": "declaration",
+      "kind": "attestation",
+      "role": "packaging-verdict",
+      "path": "declaration.json",
+      "bytes": 374,
+      "sha256": "sha256:e18676ff8d5f0ecf9725ec8bb6744a3583f93fb75d704eaebcbcd13fcbf714fe",
+      "disclosure": "public",
+      "format": "critx-wire.attestation/1",
+      "reader": {
+        "reader_id": "critx-wire.binder/1",
+        "names": []
+      }
+    }
+  ],
+  "roots": [
+    "provenance-json",
+    "needs-toml",
+    "mapping-json",
+    "loss-json",
+    "crate-rust-toolchain-toml",
+    "change-lookup-patch",
+    "lookup-kani-txt",
+    "delivery-delta-json",
+    "delivery-after-clippy-jsonl",
+    "delivery-after-export-metrics-json",
+    "delivery-after-export-trace-json",
+    "delivery-after-items-json",
+    "delivery-after-lib-rs",
+    "delivery-after-receive-metrics-json",
+    "delivery-after-receive-trace-json",
+    "delivery-after-received-rst",
+    "delivery-after-requirements-rst",
+    "delivery-after-subject-json",
+    "tests",
+    "delivery-after-tools-json",
+    "delivery-before-clippy-jsonl",
+    "baseline",
+    "delivery-before-export-metrics-json",
+    "delivery-before-export-trace-json",
+    "delivery-before-items-json",
+    "delivery-before-lib-rs",
+    "delivery-before-receive-metrics-json",
+    "delivery-before-receive-trace-json",
+    "delivery-before-received-rst",
+    "delivery-before-requirements-rst",
+    "delivery-before-subject-json",
+    "delivery-before-tests-txt",
+    "delivery-before-tools-json",
+    "excerpt-score-LICENSE",
+    "excerpt-score-NOTICE",
+    "excerpt-score-docs-features-persistency-requirements-index-rst",
+    "excerpt-score-docs-features-persistency-architecture-index-rst",
+    "excerpt-persistency-LICENSE",
+    "excerpt-persistency-NOTICE",
+    "excerpt-persistency-score-kvs-kvs-h",
+    "excerpt-persistency-score-kvs-rust_kvs-lib-rs",
+    "excerpt-persistency-score-kvs-kvs_types-h",
+    "plan",
+    "declaration"
+  ],
+  "relations": [
+    {
+      "id": "packages",
+      "carrier": "declaration",
+      "source": "declaration",
+      "relation": "reviews",
+      "target": "delivery"
+    }
+  ],
+  "plan": "plan"
+}

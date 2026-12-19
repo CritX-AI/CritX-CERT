@@ -1,0 +1,1 @@
+{"rust-suites":{"A":{"binary-id":"A","status":"listed","testcases":{"tests::parse":{"filter-match":{"status":"matches"}}}},"B":{"binary-id":"B","status":"listed","testcases":{"tests::parse":{"filter-match":{"status":"matches"}}}}}}

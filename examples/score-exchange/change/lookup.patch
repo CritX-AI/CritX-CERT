@@ -1,0 +1,43 @@
+--- a/requirements.rst
++++ b/requirements.rst
+@@ -33,4 +33,4 @@
+    :id: SUP_DEFAULT
+    :derived_from: feat_req__persistency__default_value_get
+ 
+-   The adapter shall return the written value when the key is present.
++   The adapter shall return the written value when present, otherwise the predefined default or, if neither exists, no value.
+--- a/crate/src/lib.rs
++++ b/crate/src/lib.rs
+@@ -3,8 +3,8 @@
+ #![forbid(unsafe_code)]
+ 
+ /// SUP_DEFAULT: resolve a single setting after reading the two stores.
+-pub fn setting(written: Option<u32>, _default: Option<u32>) -> Option<u32> {
+-    written
++pub fn setting(written: Option<u32>, default: Option<u32>) -> Option<u32> {
++    written.or(default)
+ }
+ 
+ #[cfg(test)]
+@@ -20,4 +20,21 @@
+     fn absent_in_both_stores() {
+         assert_eq!(setting(None, None), None);
+     }
++
++    #[test]
++    fn absent_key_uses_default() {
++        assert_eq!(setting(None, Some(42)), Some(42));
++    }
+ }
++
++#[cfg(kani)]
++#[kani::proof]
++fn lookup_priority() {
++    let written: Option<u32> = kani::any();
++    let default: Option<u32> = kani::any();
++    let result = setting(written, default);
++    match written {
++        Some(value) => assert_eq!(result, Some(value)),
++        None => assert_eq!(result, default),
++    }
++}

@@ -1,0 +1,3 @@
+id="tests"
+reader="nextest-junit"
+policy="required-tests-passed"

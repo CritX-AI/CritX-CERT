@@ -1,0 +1,11 @@
+{
+  "format": "critx-wire.trust-pins/1",
+  "id": "receiver.pins",
+  "pins": [
+    {
+      "signer": "tool:packager",
+      "role": "packer",
+      "class": "tool"
+    }
+  ]
+}

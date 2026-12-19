@@ -1,0 +1,31 @@
+{
+  "format": "critx-review-traversal/1", "profile": "critx-review.bounded/1", "record_id": "fixture-traversal", "revision": 1, "mission_id": "fixture-mission", "review_id": "fixture-review",
+  "graph": {"kind": "review_graph", "record_id": "fixture-graph", "revision": 1, "format": "critx-review-graph/1", "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
+  "graph_inventory": {"kind": "inventory", "record_id": "fixture-inventory", "revision": 1, "format": "fixture-inventory/1", "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
+  "roots": ["summary", "source-a"], "lens": null, "policy": null,
+  "reviewer": {"principal_id": "fixture-reviewer", "issuer": "fixture-issuer", "subject": "fixture-subject", "classification": "agent", "authentication": "self_asserted", "authentication_evidence": []},
+  "selection": {"desired_depth": 2, "branch_stops": [{"root_id": "summary", "at_occurrence_id": "source-b", "path_id": "path-b", "reason": "Synthetic intentional stop at read-denied sibling."}], "purpose": "Synthetic partial review, not native evidence.", "comfort_competence": "Self-description only; no qualification or distinct-person assertion."},
+  "reviewed_units": [
+    {"declaration_id": "review-summary", "selector": {"selector_id": "summary-all", "occurrence_id": "summary", "artifact_digest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc", "selection": {"kind": "occurrence"}}, "level": "reviewed", "conclusion": "accepted", "statement": "Synthetic acceptance of the summary alone, not a gate vote or its dependencies.", "findings": []},
+    {"declaration_id": "review-a-prefix", "selector": {"selector_id": "a-prefix", "occurrence_id": "source-a", "artifact_digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "selection": {"kind": "utf8_range", "start": 0, "end": 3}}, "level": "reviewed", "conclusion": "concern", "statement": "Only the half-open range is reviewed; remaining source bytes are unreviewed.", "findings": []},
+    {"declaration_id": "review-b", "selector": {"selector_id": "b-all", "occurrence_id": "source-b", "artifact_digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "selection": {"kind": "occurrence"}}, "level": "not_examined", "conclusion": null, "statement": "Equal bytes do not transfer review to this occurrence.", "findings": []}
+  ],
+  "paths": [
+    {"path_id": "path-a", "root_id": "summary", "occurrence_ids": ["summary", "summarize", "source-a"], "edge_ids": ["derive-summary", "derive-a"]},
+    {"path_id": "path-b", "root_id": "summary", "occurrence_ids": ["summary", "summarize", "source-b"], "edge_ids": ["derive-summary", "derive-b"]},
+    {"path_id": "path-self", "root_id": "source-a", "occurrence_ids": ["source-a"], "edge_ids": []}
+  ],
+  "depths": [
+    {"root_id": "summary", "observed_maximum": 2, "minimum_distances": [{"occurrence_id": "summary", "depth": 0}, {"occurrence_id": "summarize", "depth": 1}, {"occurrence_id": "source-a", "depth": 2}, {"occurrence_id": "source-b", "depth": 2}]},
+    {"root_id": "source-a", "observed_maximum": 0, "minimum_distances": [{"occurrence_id": "source-a", "depth": 0}]}
+  ],
+  "frontier": [
+    {"frontier_id": "frontier-b", "root_id": "summary", "target": {"kind": "node", "id": "source-b"}, "reason": "inaccessible", "detail": "Read-denied sibling retained."},
+    {"frontier_id": "frontier-origin", "root_id": "summary", "target": {"kind": "dependency", "id": "origin-unknown"}, "reason": "unsupported_mapping", "detail": "No origin invented for opaque model output."},
+    {"frontier_id": "frontier-a-rest", "root_id": "summary", "target": {"kind": "node", "id": "source-a"}, "reason": "unreviewed", "detail": "Only bytes [0,3) reviewed; complement remains unreviewed."},
+    {"frontier_id": "frontier-a-self", "root_id": "source-a", "target": {"kind": "node", "id": "source-a"}, "reason": "unreviewed", "detail": "Same partial range at the second root."},
+    {"frontier_id": "frontier-config", "root_id": "summary", "target": {"kind": "edge", "id": "config-summary"}, "reason": "unreviewed", "detail": "Configuration dependency remains a separate typed obligation."}
+  ],
+  "coverage": {"artifact_occurrences": {"known": 4, "total": null, "reviewed": 1, "basis": "unknown"}, "units": {"known": 3, "total": null, "reviewed": 2, "basis": "unknown"}, "edges": {"known": 4, "total": null, "reviewed": 0, "basis": "unknown"}, "typed_obligations": [{"obligation_type": "configuration", "population": {"known": 1, "total": 1, "reviewed": 0, "basis": "declared_inventory"}}, {"obligation_type": "derivation", "population": {"known": 3, "total": null, "reviewed": 0, "basis": "unknown"}}]},
+  "supporting_evidence": [], "justifications": [], "created_at": "2026-10-24T00:00:00Z", "status": "current", "supersedes": null, "assurance": "non_formal_review_declaration", "authority": "not_established"
+}

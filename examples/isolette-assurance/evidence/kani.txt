@@ -1,0 +1,4 @@
+corrected; Kani Rust Verifier 0.68.0 (cargo plugin); CBMC 6.11.0; rustc 1.100.0-nightly (8925ea358 2026-08-20)
+monitor_dispatch: passed; 2 covers satisfied
+regulator_dispatch: passed; 2 covers satisfied
+limit_constructors: passed; 0 covers satisfied

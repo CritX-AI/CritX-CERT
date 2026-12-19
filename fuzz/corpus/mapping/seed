@@ -1,0 +1,6 @@
+source='json'
+dialect='sarif@2.1.0'
+rows='$.findings'
+[fields]
+rule='id:string'
+level='level:string'

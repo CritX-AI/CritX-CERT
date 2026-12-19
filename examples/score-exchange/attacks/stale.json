@@ -1,0 +1,17 @@
+{
+  "format": "critx-wire.attestation/1",
+  "id": "packaging",
+  "statement": "verdict",
+  "signer": {
+    "id": "tool:packager",
+    "class": "tool"
+  },
+  "subjects": [
+    {
+      "occurrence": "delivery",
+      "sha256": "sha256:e767925144c4e6d3c63eadf92b684012d8d6e4dda8c2119752a64f931ac0b9aa"
+    }
+  ],
+  "result": "approve",
+  "not_before": "2026-12-12T00:00:00Z"
+}

@@ -1,0 +1,3 @@
+# Opt-in patch for running Kani against sibling checkouts.
+[patch.crates-io]
+critx-wire = { path = "../../../critx-foundation/crates/critx-wire" }

@@ -1,0 +1,28 @@
+[package]
+name = "critx-cert-kernel-proofs"
+version = "0.2.0"
+edition = "2024"
+rust-version = "1.93.0"
+publish = false
+license = "SUL-1.0"
+
+[workspace]
+
+[lib]
+path = "lib.rs"
+
+[dependencies]
+critx-wire = { version = "=0.3.0", default-features = false }
+
+[lints.rust]
+unsafe_code = "forbid"
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(kani)'] }
+
+[profile.dev]
+incremental = false
+
+[profile.test]
+incremental = false
+
+[profile.release]
+incremental = false

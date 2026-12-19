@@ -1,0 +1,236 @@
+{
+  "format": "critx.assurance-case/2",
+  "case": {
+    "id": "isolette",
+    "title": "Isolette temperature warning",
+    "subject": "Corrected Rust thermostat decisions in an instructional incubator model",
+    "root_goal": "G1",
+    "revision": {
+      "number": 1,
+      "predecessor_sha256": null
+    },
+    "modules": []
+  },
+  "nodes": [
+    {
+      "id": "G1",
+      "kind": "goal",
+      "statement": "The incubator protects the infant against overheating and cooling without warning.",
+      "status": "in_progress",
+      "undeveloped": false,
+      "uninstantiated": false,
+      "claim_kind": "design_goal"
+    },
+    {
+      "id": "C1",
+      "kind": "context",
+      "statement": "HAZ_HOT and HAZ_COLD: a missed excursion or early alarm reset can leave an infant exposed. HAZ_START: a stale command can persist at startup.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false
+    },
+    {
+      "id": "S1",
+      "kind": "strategy",
+      "statement": "Separate the Monitor decision from Regulate: the alarm does not read heater commands. Examine the shared sensor, mode selection and clinical response separately.",
+      "status": "in_progress",
+      "undeveloped": false,
+      "uninstantiated": false
+    },
+    {
+      "id": "G2",
+      "kind": "goal",
+      "statement": "For one Normal dispatch the monitor signals an excursion, retains its command at either limit and clears inside (REQ_MA_2 through REQ_MA_4).",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false,
+      "claim_kind": "formal"
+    },
+    {
+      "id": "C2",
+      "kind": "context",
+      "statement": "Ordered limits and whole degrees Fahrenheit from -128 through 134, with either previous command. These are model bounds, not clinical thresholds.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false
+    },
+    {
+      "id": "Sn1",
+      "kind": "solution",
+      "statement": "The corrected monitor_dispatch harness passed under Kani 0.68.0.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false,
+      "evidence": {
+        "path": "evidence/kani.txt",
+        "sha256": "sha256:7f04966ed614290fcc82f18ed77a8ba802b94fba423a7a068023318360f76bf1",
+        "kind": "formal",
+        "dimension": "formally_proved",
+        "property": "For one Normal dispatch the monitor signals an excursion, retains its command at either limit and clears inside (REQ_MA_2 through REQ_MA_4).",
+        "class": "technical_check"
+      }
+    },
+    {
+      "id": "G3",
+      "kind": "goal",
+      "statement": "The corrected Monitor and Regulate tests pass, including the upper-limit regression (REQ_MA_3) and both startup resets (REQ_MA_1 and REQ_MHS_1).",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false,
+      "claim_kind": "observed"
+    },
+    {
+      "id": "Sn2",
+      "kind": "solution",
+      "statement": "The nextest JUnit record reports ten passes, five per decision.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false,
+      "evidence": {
+        "path": "evidence/nextest.xml",
+        "sha256": "sha256:df8873ab8d1e72aa7a0a17cf74daf4979d5e41f525d6d2a6c2aa3efd6287e6d3",
+        "kind": "observed",
+        "dimension": "observed_execution",
+        "property": "The corrected Monitor and Regulate tests pass, including the upper-limit regression (REQ_MA_3) and both startup resets (REQ_MA_1 and REQ_MHS_1).",
+        "class": "technical_check"
+      }
+    },
+    {
+      "id": "G4",
+      "kind": "goal",
+      "statement": "Clippy finished successfully for the corrected Rust subject.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false,
+      "claim_kind": "observed"
+    },
+    {
+      "id": "Sn3",
+      "kind": "solution",
+      "statement": "The mapped findings record includes the Clippy completion event.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false,
+      "evidence": {
+        "path": "evidence/findings.json",
+        "sha256": "sha256:47a20fd334d37d50950398220ee74b3f57d6a0f1391d01a25d9d7cdfce0d15da",
+        "kind": "observed",
+        "dimension": "observed_execution",
+        "property": "Clippy finished successfully for the corrected Rust subject.",
+        "class": "technical_check"
+      }
+    },
+    {
+      "id": "Sn4",
+      "kind": "solution",
+      "statement": "The Clippy stream records successful completion with no diagnostic events.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false,
+      "evidence": {
+        "path": "evidence/clippy.jsonl",
+        "sha256": "sha256:91f9ca9c3b9a16af3772660c1b40220fe4b772cb5d2455a70283a2a5dbb00b8d",
+        "kind": "observed",
+        "dimension": "observed_execution",
+        "property": "Clippy finished successfully for the corrected Rust subject.",
+        "class": "technical_check"
+      }
+    },
+    {
+      "id": "G5",
+      "kind": "goal",
+      "statement": "The shared reading and selected modes remain valid under regulator faults, and the installed alarm reaches the caregiver.",
+      "status": "planned",
+      "undeveloped": true,
+      "uninstantiated": false,
+      "claim_kind": "design_goal"
+    },
+    {
+      "id": "G6",
+      "kind": "goal",
+      "statement": "Alarm thresholds and response times keep the infant within clinically safe limits.",
+      "status": "planned",
+      "undeveloped": true,
+      "uninstantiated": false,
+      "claim_kind": "design_goal"
+    }
+  ],
+  "links": [
+    {
+      "id": "L-C1",
+      "kind": "in_context_of",
+      "to": "C1",
+      "from": "G1"
+    },
+    {
+      "id": "L-S1",
+      "kind": "supported_by",
+      "to": "S1",
+      "from": "G1"
+    },
+    {
+      "id": "L-G2",
+      "kind": "supported_by",
+      "to": "G2",
+      "from": "S1"
+    },
+    {
+      "id": "L-C2",
+      "kind": "in_context_of",
+      "to": "C2",
+      "from": "G2"
+    },
+    {
+      "id": "L-Sn1",
+      "kind": "supported_by",
+      "to": "Sn1",
+      "from": "G2"
+    },
+    {
+      "id": "L-G3",
+      "kind": "supported_by",
+      "to": "G3",
+      "from": "S1"
+    },
+    {
+      "id": "L-Sn2",
+      "kind": "supported_by",
+      "to": "Sn2",
+      "from": "G3"
+    },
+    {
+      "id": "L-G4",
+      "kind": "supported_by",
+      "to": "G4",
+      "from": "S1"
+    },
+    {
+      "id": "L-Sn3",
+      "kind": "supported_by",
+      "to": "Sn3",
+      "from": "G4"
+    },
+    {
+      "id": "L-Sn4",
+      "kind": "supported_by",
+      "to": "Sn4",
+      "from": "G4"
+    },
+    {
+      "id": "L-G5",
+      "kind": "supported_by",
+      "to": "G5",
+      "from": "S1"
+    },
+    {
+      "id": "L-G6",
+      "kind": "supported_by",
+      "to": "G6",
+      "from": "S1"
+    }
+  ],
+  "authority_boundary": {
+    "domain_acceptance": false,
+    "external_authority": false
+  }
+}
