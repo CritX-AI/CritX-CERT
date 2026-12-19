@@ -5,30 +5,145 @@
 
 # CritX CERT
 
-CritX CERT **Ares⁻¹** checks a project’s original evidence against expectations you select independently. Use it on the desktop or in CI to audit a delivery, find omissions in test results and assess the argument for a safety-related change. CERT reads the files without running their producers, contacting a database or requiring a Workflow installation.
+CritX CERT is tooling designed to validate deliveries and verify claims without any mutating operations on the delivery scope files. It is designed to carry a small footprint, making it usable for independent read-only checks during development, as part of CI runs, or for audits and assessments.
 
-Install from crates.io with `cargo install --locked critx-cert --features cli`, [build from source](#get-the-source-libraries), or use `critx-cert-mcp` over stdio or `critx_cert` in Rust. CERT 0.2.0 reads Workflow **Hephaestus** records through the Foundation libraries.
+CERT checks SHA-256 digests against inventories, examines `critx.assurance-case/2` arguments and linked `critx.assurance-set/1` sets, validates evidence bindings, and evaluates policies you select. It also reads tool reports in various established formats. Optional readers verify transformation receipts and examine typed database snapshots offline.
 
-## Set the scope of the assessment
+Choose the expected results, reader and policy independently of the supplied files. CERT runs no producers and opens no external connections.
 
-- **New project:** Before the first run, identify the claims, target configurations, required tests and evidence for each claim. Keep the selection separately. Have the team [record the work](https://critx.ai/workflow/getting-started/#new-project) and deliver the case, cited files and inventory together.
-- **Existing project:** Keep each baseline, attempt and delivery intact. Compare the inventory with the transfer record, then [select the originals](docs/content/en/pages/inputs.md) for the claim. If all you have is a report, check it against retained discovery; you need no case or project migration.
+Read the documentation at [critx.ai/cert](https://critx.ai/cert/) or [build from source](#get-the-source-libraries).
 
-## Check a complete argument in CI
+## Install from crates.io
 
-From the parent of a delivery containing `inventory.json` and `case.json`, run:
+Install the CLI alone from the registry.
 
 ```sh
-critx-cert assurance-case-check case.json --input delivery/inventory.json --format json
+cargo install --locked critx-cert --features cli
 ```
 
-`--input` is required. `case.json` is a key relative to the inventory directory. The [read-only case check](https://critx.ai/cert/assurance-cases/#case-check) examines one `critx.assurance-case/2` argument, including evidence bindings and dependencies. A valid draft can still fail this check. For support from other cases, [examine the linked set](https://critx.ai/cert/reference/#assurance-set).
+To include the `critx-cert-mcp` stdio server and all optional readers, select their features at installation.
 
-Keep the `critx.examination/1` JSON on exit `0` (complete, all required rows passed) or `1` (unmet or unknown requirements). On exit `2` correct the refusal or usage error. [Preserve the status in CI](docs/content/en/pages/integrate.md). A pass establishes support under the selected checks; the assessor still judges whether the evidence is sufficient.
+```sh
+cargo install --locked critx-cert --features cli,mcp,archive,review-graph,db-snapshots,transformation-receipts
+```
+
+To use the Rust library alone, run `cargo add critx-cert --no-default-features` in your project. Call `critx_cert::examine` with a purpose, selection, binding views and limits inside `critx_cert::on_examination_stack`. Check `Examination::complete()` for the required outcomes.
+
+## Check a delivery
+
+The commands below use a `critx.inventory/1` file named `inventory.json` in the current directory. Each key names a file relative to that inventory. Use the original inventory for a real delivery. With the synthetic files below, the audit exits `0` and the other four commands exit `1`.
+
+<details>
+<summary>Create a synthetic delivery in an empty directory with Python 3</summary>
+
+```sh
+python3 - <<'PY'
+import hashlib, json
+from pathlib import Path
+
+case = {
+    "format": "critx.assurance-case/2",
+    "case": {"id": "parser", "title": "Parser checks", "subject": "Parser",
+             "root_goal": "G1", "modules": [],
+             "revision": {"number": 1, "predecessor_sha256": None}},
+    "authority_boundary": {"domain_acceptance": False, "external_authority": False},
+    "nodes": [{"id": "G1", "kind": "goal", "claim_kind": "design_goal",
+               "statement": "The parser rejects truncated input.", "status": "in_progress",
+               "undeveloped": True, "uninstantiated": False}],
+    "links": []
+}
+suite = {"status": "listed", "testcases": {"valid": {}, "truncated": {}}}
+files = {
+    "case.json": json.dumps(case),
+    "list.json": json.dumps({"rust-suites": {"parser": suite}}),
+    "suite.xml": '<testsuite name="parser" tests="1"><testcase name="valid"/></testsuite>'
+}
+entries = []
+for key, text in files.items():
+    data = text.encode()
+    Path(key).write_bytes(data)
+    entries.append(dict(key=key, byte_len=len(data), sha256=hashlib.sha256(data).hexdigest()))
+Path("inventory.json").write_text(json.dumps({"format": "critx.inventory/1", "entries": entries}))
+PY
+```
+
+</details>
+
+1. Audit the listed bytes. All three files in the sample match. If a file differs, compare it with the original before interpreting the report.
+
+   ```sh
+   critx-cert audit inventory.json --format text
+   ```
+
+2. Apply the `required-tests-passed` policy preset to the JUnit report alone. The recorded test passes, but the expected test population remains unknown.
+
+   ```sh
+   critx-cert assess suite.xml --input inventory.json --reader nextest-junit --preset required-tests-passed --format text
+   ```
+
+3. Compare the report with the saved discovery list. The sample lacks a result for `truncated`. Coverage fails and the test outcome stays unknown.
+
+   ```sh
+   critx-cert test suite.xml --input inventory.json --reader nextest-junit --preset required-tests-passed --discovery list.json --format text
+   ```
+
+4. Check the complete argument and its evidence. The sample leaves goal `G1` unsupported.
+
+   ```sh
+   critx-cert assurance-case-check case.json --input inventory.json --format text
+   ```
+
+5. Trace the open goal by its identifier. For another argument, substitute the goal or link you want to inspect.
+
+   ```sh
+   critx-cert analyze case.json --input inventory.json --reader critx.assurance-case/2 --gsn G1 --format text
+   ```
+
+## Interpret the exit code
+
+Use `--format json` to retain the `critx.examination/1` record in CI.
+
+| Exit | Meaning                                                                                            |
+| ---- | -------------------------------------------------------------------------------------------------- |
+| `0`  | All required obligations passed.                                                                   |
+| `1`  | At least one required obligation is unmet or unknown. Inspect the cited evidence.                  |
+| `2`  | CERT refused the input, found a usage error or could not deliver the output. Check the diagnostic. |
+
+## Get the source libraries
+
+To build from source, install `rustup` and your platform’s native linker. From the CERT checkout, clone the pinned releases of [CritX Foundation](https://critx.ai/foundation/) and [ReGen](https://regen.critx.ai/) into sibling directories.
+
+```sh
+git clone --branch v0.3.0 --depth 1 https://github.com/CritX-AI/critx-foundation ../critx-foundation
+git clone --branch v2.1.1 --depth 1 https://github.com/CritX-AI/ReGen ../regen
+```
+
+Cargo uses [ci/cargo-siblings.toml](ci/cargo-siblings.toml) to locate both libraries and resolves the remaining dependencies from its cache or the registry.
+
+## Build and run
+
+Choose the commands for your shell to build the CLI and MCP server with the pinned Rust toolchain and add both binaries to your current path.
+
+**Windows PowerShell 5.1 or PowerShell 7**
+
+```powershell
+cargo --config ci/cargo-siblings.toml build --locked --features cli,mcp
+$target = if ($env:CARGO_TARGET_DIR) { $env:CARGO_TARGET_DIR } else { "$PWD\target" }
+$env:Path = "$target\debug;$env:Path"
+```
+
+**macOS or Linux**
+
+```sh
+cargo --config ci/cargo-siblings.toml build --locked --features cli,mcp
+export PATH="${CARGO_TARGET_DIR:-$PWD/target}/debug:$PATH"
+```
+
+Run the following examples from the CERT checkout in the same shell.
 
 ## Check the files you received
 
-Run these examples from the CERT checkout after you [get the source libraries](#get-the-source-libraries) and [build the CLI](#build-and-run). In PowerShell or a POSIX shell, audit this four-file inventory against the recorded byte lengths and SHA-256 digests:
+Audit the four files in the [example inventory](examples/assurance-case/inventory.json) against their recorded byte lengths and SHA-256 digests. Expect exit `0` and four matches.
 
 ```sh
 critx-cert audit examples/assurance-case/inventory.json --format text
@@ -42,36 +157,36 @@ bytes [evidence/schema-check.txt] Pass: matched
 bytes [policy.json] Pass: matched
 ```
 
-These matches identify the four files. The audit never checks the release index generator’s claim that an interrupted build resumes to an identical index.
+The audit identifies the files. To check whether the release index generator resumes an interrupted build with an identical index, examine the argument and its evidence.
 
 ## Check the claim separately
+
+Apply the policy supplied with the example to the case.
 
 ```sh
 critx-cert assess case.json --input examples/assurance-case/inventory.json --policy policy.json --format text
 ```
 
-Expect exit `1`: structure and evidence binding pass, but completeness is `Unknown`. If CERT refuses the input, follow the diagnostic’s `next` action instead.
-
-Trace [restart safety](docs/content/en/pages/examine.md) from `G-restart` through the Goal Structuring Notation (GSN) argument:
+CERT exits with code `1`. Structure and evidence binding pass, but completeness remains `Unknown`. Trace the restart claim from `G-restart` through the Goal Structuring Notation (GSN) argument.
 
 ```sh
 critx-cert analyze case.json --input examples/assurance-case/inventory.json --reader critx.assurance-case/2 --gsn G-restart --format text
 ```
 
-Follow the gap to `G-fit`. Neither a schema check nor an uninterrupted run establishes what happens after a restart. The case also refers to a separate platform argument. Focus preserves both gaps (exit `1`).
+At `G-fit`, the evidence covers a schema check and an uninterrupted run. Neither establishes what happens after a restart. The case also refers to a separate platform argument. Both gaps remain open (exit `1`).
 
 ## Find a test missing from a report
 
-Two binaries, `A` and `B`, each define `tests::parse`. Use Python 3 once to unpack the synthetic example into a new `report-inputs` directory. CERT compares the saved `cargo-nextest` discovery list (`list.json`) with the JUnit report (`suite.xml`); it runs neither binary.
+CERT compares the saved `cargo-nextest` discovery list (`list.json`) with the JUnit report (`suite.xml`) without running the tests. In this example, binaries `A` and `B` each define `tests::parse`. Use Python 3 to unpack the example into a new `report-inputs` directory.
 
-In Windows PowerShell:
+**Windows PowerShell**
 
 ```powershell
 py examples/report-inputs/prepare.py report-inputs
 critx-cert test suite.xml --input report-inputs/reports/inventory.json --reader nextest-junit --preset required-tests-passed --discovery list.json --format text
 ```
 
-In a POSIX shell:
+**POSIX shell**
 
 ```sh
 python3 examples/report-inputs/prepare.py report-inputs
@@ -85,58 +200,10 @@ test-coverage [["B","tests::parse"]] Fail: missing_result
 test-member [["B","tests::parse"]] Unknown: missing_member
 ```
 
-CERT exits with code 1 because `suite.xml` records both a failure and a passing retry for `A` on unchanged inputs, while omitting `B` completely; coverage for `B` fails and its test outcome stays `Unknown`.
+CERT exits with code `1`. The report records a failure and a passing retry for `A` on unchanged inputs. It omits `B`, so coverage for `B` fails and its test outcome stays `Unknown`.
 
-## Get the source libraries
+## Requirements and assurance
 
-A source build needs `rustup`, the native linker for your [supported system](https://critx.ai/cert/getting-started/#supported-systems) and the two pinned sibling libraries. From the CERT checkout, use Git to clone the matching release tags. The installed examiner reads a handoff without Git.
+Compare the [requirements](docs/requirements.md) with CERT’s [assurance case](assurance-case.json). A passing examination grants no certification, Domain Acceptance or authority to act.
 
-```sh
-git clone --branch v0.3.0 --depth 1 https://github.com/CritX-AI/critx-foundation ../critx-foundation
-git clone --branch v2.1.1 --depth 1 https://github.com/CritX-AI/ReGen ../regen
-```
-
-Cargo reads `ci/cargo-siblings.toml` to resolve Foundation and ReGen and gets the remaining crates from its local cache or registry. CERT uses Foundation’s `critx-protocol` to read saved reviews and dispatch records. You do not need a Workflow checkout or executable to build CERT or examine a handoff.
-
-## Build and run
-
-Build the CLI and MCP server with the pinned Rust toolchain. Choose one block; it puts both binaries on this shell’s path. See the [platform prerequisites](https://critx.ai/cert/getting-started/#supported-systems) for the native linker and target.
-
-Windows PowerShell 5.1 or PowerShell 7:
-
-```powershell
-cargo --config ci/cargo-siblings.toml build --locked --features cli,mcp
-$target = if ($env:CARGO_TARGET_DIR) { $env:CARGO_TARGET_DIR } else { "$PWD\target" }
-$env:Path = "$target\debug;$env:Path"
-```
-
-macOS or Linux:
-
-```sh
-cargo --config ci/cargo-siblings.toml build --locked --features cli,mcp
-export PATH="${CARGO_TARGET_DIR:-$PWD/target}/debug:$PATH"
-```
-
-Run the [file audit](#check-the-files-you-received) in that shell. Expect exit `0` and four matches. For a different result, compare the selected inventory and original files before interpreting the case.
-
-You can run `critx-cert-mcp` directly in either shell or register it as a stdio command in your MCP host; it waits silently for an initialize request, replies with the negotiated protocol version and tool capabilities, and exits when stdin closes. A default package build emits a feature-selection diagnostic; pass `--features cli` for the CLI alone, `--no-default-features --features mcp` for the server alone, or `--lib` for the library without frontend dependencies.
-
-Follow an examination through the [architecture](docs/content/en/pages/architecture.md), choose [optional readers](docs/content/en/pages/features.md) or inspect the [library API](docs/content/en/pages/library.md).
-
-## Choose an examination
-
-| Task | Start with | What to keep |
-| --- | --- | --- |
-| CI | [Reconcile discovery and attempts](docs/content/en/pages/scenarios.md) | Required members, retries, omissions and original reports |
-| Independent assessment | [Trace the monitor change](docs/content/en/pages/setup.md) | Compare [Workflow’s spacecraft fix](https://critx.ai/workflow/examples/satellite/) with `SAT-R01`, the C assertion, driver model and missing flight observation |
-| Audit | [Compare original bytes](docs/content/en/pages/inputs.md) | Separate inventories for the baseline, attempts and delivery |
-| Release preparation | [Examine an argument](docs/content/en/pages/assurance-cases.md) | Unsupported goals alongside policy results for this revision |
-| Durable handoff | [Compare saved attempts](docs/content/en/pages/workflows.md) | The original plan, run records, environments and outputs before and after interruption |
-
-The [command reference](docs/content/en/pages/reference.md) covers all seven purposes, including independent review bindings and archive inspection. Text and JUnit cite the digest of the canonical examination. [Interpret the findings](docs/content/en/pages/integration.md) against the original selection before counting coverage.
-
-## Assess CERT itself
-
-Inspect the [product case](assurance-case.json) and [check its sources](docs/content/en/pages/product-case.md). The design evidence leaves native execution and suitability for the intended use open. The [decision boundary](docs/content/en/pages/assumptions.md) separates technical findings from human judgment, Domain Acceptance and authorization to act.
-
-License: [Sustainable Use License 1.0](LICENSE). See [NOTICE.md](NOTICE.md).
+See the [security policy](SECURITY.md), [Sustainable Use License 1.0](LICENSE) and [notices](NOTICE.md).
