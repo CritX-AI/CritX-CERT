@@ -32,31 +32,31 @@ url = "https://critx.ai/guidelines/"
 
 [[nav_group]]
 id = "understand"
-label = "Start here"
+label = "Start an offline assessment"
 icon = "carbon-compass"
 pictogram = "carbon-pictogram-flow"
 
 [[nav_group]]
 id = "run"
-label = "Assessment and CI"
+label = "Examine claims, receipts, and CI"
 icon = "carbon-download"
 pictogram = "carbon-pictogram-flow"
 
 [[nav_group]]
 id = "features"
-label = "Worked cases"
+label = "Worked projects and handoffs"
 icon = "carbon-tools"
 pictogram = "carbon-pictogram-tools"
 
 [[nav_group]]
 id = "lookup"
-label = "Reference"
+label = "Architecture and reference"
 icon = "carbon-book"
 pictogram = "carbon-pictogram-data"
 
 [[nav_group]]
 id = "contribute"
-label = "Assess CERT"
+label = "Examiner assurance"
 icon = "carbon-collaborate"
 pictogram = "carbon-pictogram-collaboration"
 
@@ -74,57 +74,57 @@ group = "understand"
 
 [[nav]]
 id = "workflows"
-label = "Choose an examination"
+label = "Choose an examination purpose"
 route = "workflows"
 group = "understand"
 
 [[nav]]
 id = "inputs"
-label = "Select the originals"
+label = "Bind originals in an inventory"
 route = "inputs"
-group = "run"
-
-[[nav]]
-id = "examine"
-label = "Check a claim"
-route = "examine"
-group = "run"
+group = "understand"
 
 [[nav]]
 id = "assurance-cases"
-label = "Check an assurance case"
+label = "Check GSN cases and sets"
 route = "assurance-cases"
 group = "run"
 
 [[nav]]
+id = "transformation-receipts"
+label = "Verify ReGen transformations"
+route = "transformation-receipts"
+group = "run"
+
+[[nav]]
+id = "examine"
+label = "Trace claims to observations"
+route = "examine"
+group = "run"
+
+[[nav]]
 id = "assessment"
-label = "Choose a policy"
+label = "Select assessment policies"
 route = "assessment"
 group = "run"
 
 [[nav]]
 id = "integrate"
-label = "CI scripts and MCP"
+label = "Automate CI and MCP"
 route = "integrate"
 group = "run"
 
 [[nav]]
 id = "integration"
-label = "Interpret findings"
+label = "Interpret obligations and refusals"
 route = "integration"
 group = "run"
 
 [[nav]]
 id = "assumptions"
-label = "Report what remains open"
+label = "State boundaries and open gaps"
 route = "assumptions"
 group = "run"
-
-[[nav]]
-id = "scenarios"
-label = "Reports, runs and reviews"
-route = "scenarios"
-group = "features"
 
 [[nav]]
 id = "examples"
@@ -139,10 +139,10 @@ route = "integrations"
 group = "features"
 
 [[nav]]
-id = "transformation-receipts"
-label = "Transformation receipts"
-route = "transformation-receipts"
-group = "lookup"
+id = "scenarios"
+label = "Examine reports, SBOMs, and runs"
+route = "scenarios"
+group = "features"
 
 [[nav]]
 id = "architecture"
@@ -152,25 +152,25 @@ group = "lookup"
 
 [[nav]]
 id = "features"
-label = "Dependencies and features"
+label = "Crate features and limits"
 route = "features"
 group = "lookup"
 
 [[nav]]
 id = "reference"
-label = "CLI, purposes and exits"
+label = "CLI, purposes, and exit codes"
 route = "reference"
 group = "lookup"
 
 [[nav]]
 id = "library"
-label = "Rust library and readers"
+label = "Embed the Rust examiner"
 route = "library"
 group = "lookup"
 
 [[nav]]
 id = "explore"
-label = "Explore artifacts"
+label = "Inspect catalog artifacts"
 route = "explore"
 group = "lookup"
 
@@ -188,6 +188,6 @@ group = "contribute"
 
 [[nav]]
 id = "testing"
-label = "Verification and testing"
+label = "Verification and formal bounds"
 route = "testing"
 group = "contribute"

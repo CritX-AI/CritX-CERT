@@ -4,7 +4,15 @@
     reason = "J-TEST: synthetic fixtures use fixed keys and expected shapes; unexpected setup or assertion failures must fail the test."
 )]
 use critx_cert::*;
+#[expect(
+    dead_code,
+    reason = "J-TEST: shared scenario builders serve multiple integration test targets."
+)]
+#[path = "support/scenarios.rs"]
+mod scenarios;
+mod support;
 use serde_json::{Value, json};
+use support::*;
 #[test]
 fn golden_bytes_and_schema_agree() {
     let body = include_bytes!("fixtures/empty/examination.json");
@@ -128,5 +136,223 @@ fn text_keeps_untrusted_rows_and_focus_labels_on_their_own_lines() {
     assert_eq!(
         serde_json::from_slice::<Value>(&canonical).unwrap()["obligations"][0]["target"],
         label
+    );
+}
+
+fn eval_decision(f: &scenarios::Life) -> Examination {
+    let mut s = Selection {
+        subjects: vec![binding(
+            "decision.json",
+            &f.delivery["decision.json"],
+            critx_protocol::Decision::FORMAT,
+        )],
+        inventory: Some(binding(
+            "inventory.json",
+            &f.delivery["inventory.json"],
+            critx_wire::INVENTORY_FORMAT,
+        )),
+        ..Default::default()
+    };
+    let views = f.views(&mut s, &["run.json"], false);
+    examine(Purpose::Validate, &s, views, &Limits::default()).unwrap()
+}
+
+fn update_plan_and_decision(
+    f: &mut scenarios::Life,
+    plan: &Value,
+    extra_snapshot: Option<(&str, &[u8])>,
+) {
+    let plan_bytes = critx_wire::canonical_json_bytes(plan).unwrap();
+    f.delivery.insert("plan.json".into(), plan_bytes.clone());
+    f.baseline.insert("plan.json".into(), plan_bytes.clone());
+    if let Some((name, body)) = extra_snapshot {
+        f.delivery.insert(name.into(), body.to_vec());
+        let mut snap: Value = serde_json::from_slice(&f.delivery["snapshot.json"]).unwrap();
+        let entries = snap["entries"].as_array_mut().unwrap();
+        entries.retain(|row| row["key"] != name);
+        entries.push(json!(Bytes::of(key(name), body)));
+        entries.sort_by(|a, b| a["key"].as_str().cmp(&b["key"].as_str()));
+        f.delivery.insert(
+            "snapshot.json".into(),
+            critx_wire::canonical_json_bytes(&snap).unwrap(),
+        );
+    }
+    let mut decision: Value = serde_json::from_slice(&f.delivery["decision.json"]).unwrap();
+    decision["plan"] = json!(binding(
+        "plan.json",
+        &f.delivery["plan.json"],
+        critx_protocol::Plan::FORMAT
+    ));
+    decision["snapshot"] = json!(binding(
+        "snapshot.json",
+        &f.delivery["snapshot.json"],
+        critx_wire::INVENTORY_FORMAT
+    ));
+    f.delivery.insert(
+        "decision.json".into(),
+        critx_wire::canonical_json_bytes(&decision).unwrap(),
+    );
+    seal(&mut f.delivery);
+    seal(&mut f.baseline);
+}
+
+fn rebind_plan_r1_runs(
+    f: &mut scenarios::Life,
+    lock_r1: &[u8],
+    cfg_r1: &[u8],
+    r1_profile: Option<(&str, &[u8])>,
+) {
+    let mut plan_r1: Value = serde_json::from_slice(&f.delivery["plan-r1.json"]).unwrap();
+    plan_r1["context"]["guidelines"] = json!(Bytes::of(key("guidelines.lock"), lock_r1));
+    let mut exam: Value = serde_json::from_slice(&f.delivery["exam.json"]).unwrap();
+    if let Some((prof_key, prof_bytes)) = r1_profile {
+        let prof_ref = json!(binding(prof_key, prof_bytes, "critx.profile/1"));
+        plan_r1["context"]["profile"] = prof_ref.clone();
+        exam["profile"] = prof_ref;
+    }
+    let r1_bytes = critx_wire::canonical_json_bytes(&plan_r1).unwrap();
+    let r1_ref = json!(binding(
+        "plan-r1.json",
+        &r1_bytes,
+        critx_protocol::Plan::FORMAT
+    ));
+    f.delivery.insert("plan-r1.json".into(), r1_bytes.clone());
+    f.baseline.insert("plan-r1.json".into(), r1_bytes.clone());
+
+    let run_files = f.attempts.get_mut("run.json").unwrap();
+    run_files.insert("plan-r1.json".into(), r1_bytes.clone());
+    let mut inputs: Value = serde_json::from_slice(&run_files["inputs.json"]).unwrap();
+    let entries = inputs["entries"].as_array_mut().unwrap();
+    for (name, body) in [
+        ("plan-r1.json", r1_bytes.as_slice()),
+        ("guidelines.lock", lock_r1),
+        ("verifier.cfg", cfg_r1),
+    ] {
+        run_files.insert(name.into(), body.to_vec());
+        entries.retain(|row| row["key"] != name);
+        entries.push(json!(Bytes::of(key(name), body)));
+    }
+    entries.retain(|row| row["key"] != "plan.json");
+    entries.sort_by(|a, b| a["key"].as_str().cmp(&b["key"].as_str()));
+    let inputs_bytes = critx_wire::canonical_json_bytes(&inputs).unwrap();
+    run_files.insert("inputs.json".into(), inputs_bytes.clone());
+    let mut run: Value = serde_json::from_slice(&run_files["run.json"]).unwrap();
+    run["plan"] = r1_ref.clone();
+    run["inputs"] = json!(binding(
+        "inputs.json",
+        &inputs_bytes,
+        critx_wire::INVENTORY_FORMAT
+    ));
+    let run_bytes = critx_wire::canonical_json_bytes(&run).unwrap();
+    run_files.insert("run.json".into(), run_bytes.clone());
+    seal(run_files);
+
+    exam["basis"] = json!({"plan": r1_ref});
+    exam["checks"][0]["inputs"] = run["inputs"].clone();
+    let exam_bytes = critx_wire::canonical_json_bytes(&exam).unwrap();
+    f.delivery.insert("exam.json".into(), exam_bytes.clone());
+    f.delivery.insert("run.json".into(), run_bytes.clone());
+    let mut snap: Value = serde_json::from_slice(&f.delivery["snapshot.json"]).unwrap();
+    for row in snap["entries"].as_array_mut().unwrap() {
+        if row["key"] == "run.json" {
+            *row = json!(Bytes::of(key("run.json"), &run_bytes));
+        } else if row["key"] == "exam.json" {
+            *row = json!(Bytes::of(key("exam.json"), &exam_bytes));
+        }
+    }
+    f.delivery.insert(
+        "snapshot.json".into(),
+        critx_wire::canonical_json_bytes(&snap).unwrap(),
+    );
+    let mut decision: Value = serde_json::from_slice(&f.delivery["decision.json"]).unwrap();
+    decision["results"]["AC-1"]["support"] = json!([
+        binding("exam.json", &exam_bytes, FORMAT),
+        binding("run.json", &run_bytes, critx_protocol::Run::FORMAT)
+    ]);
+    f.delivery.insert(
+        "decision.json".into(),
+        critx_wire::canonical_json_bytes(&decision).unwrap(),
+    );
+}
+
+#[test]
+fn decision_support_withholds_credit_on_profile_guidelines_or_input_drift() {
+    let lock_r1 =
+        br#"{"commit":"1111","inventory_sha256":"aaaa","policy_sha256":"bbbb","version":"1.0.0"}"#;
+    let lock_same_policy =
+        br#"{"commit":"1111","inventory_sha256":"cccc","policy_sha256":"bbbb","version":"1.0.0"}"#;
+    let lock_new_policy =
+        br#"{"commit":"2222","inventory_sha256":"dddd","policy_sha256":"eeee","version":"2.0.0"}"#;
+    let mission_profile = critx_protocol::BUILTIN_PROFILES
+        .iter()
+        .copied()
+        .find(|(k, _)| *k == ".critx/installed/profiles/mission/1.0.0.json")
+        .unwrap();
+
+    let setup = |delivery_lock: &[u8], escalated_profile: bool, snap_cfg: Option<&[u8]>| {
+        let mut f = scenarios::Life::new(false, false, false);
+        rebind_plan_r1_runs(
+            &mut f,
+            lock_r1,
+            b"v1",
+            escalated_profile.then_some(mission_profile),
+        );
+        f.delivery
+            .insert("guidelines.lock".into(), delivery_lock.to_vec());
+        f.baseline
+            .insert("guidelines.lock".into(), delivery_lock.to_vec());
+        let mut plan: Value = serde_json::from_slice(&f.delivery["plan.json"]).unwrap();
+        plan["predecessor"] = json!(binding(
+            "plan-r1.json",
+            &f.delivery["plan-r1.json"],
+            critx_protocol::Plan::FORMAT
+        ));
+        plan["context"]["guidelines"] = json!(Bytes::of(key("guidelines.lock"), delivery_lock));
+        update_plan_and_decision(&mut f, &plan, snap_cfg.map(|b| ("verifier.cfg", b)));
+        eval_decision(&f)
+    };
+
+    // Control: presentation-only guidelines lock edit (same policy_sha256) and matching profile pass.
+    let same_policy = setup(lock_same_policy, false, Some(b"v1"));
+    assert!(
+        same_policy.obligations.iter().any(|o| {
+            o.criterion == "AC-1" && o.target == "linux" && o.outcome == Outcome::Pass
+        })
+    );
+
+    // Escalated profile on plan-r2 withholds Pass credit from plan-r1's examination.
+    let escalated = setup(lock_same_policy, true, Some(b"v1"));
+    assert!(escalated.obligations.iter().any(|o| {
+        o.criterion == "AC-1" && o.target == "linux" && o.outcome == Outcome::Unknown
+    }));
+    assert!(
+        !escalated
+            .obligations
+            .iter()
+            .any(|o| { o.criterion == "AC-1" && o.outcome == Outcome::Pass })
+    );
+
+    // Changed guidelines.lock policy_sha256 withholds Pass credit from plan-r1's run.
+    let changed_policy = setup(lock_new_policy, false, Some(b"v1"));
+    assert!(changed_policy.obligations.iter().any(|o| {
+        o.criterion == "AC-1" && o.target == "linux" && o.outcome == Outcome::Unknown
+    }));
+    assert!(
+        !changed_policy
+            .obligations
+            .iter()
+            .any(|o| { o.criterion == "AC-1" && o.outcome == Outcome::Pass })
+    );
+
+    // Superseded non-subject verifier input in snapshot vs run.inputs withholds Pass credit.
+    let stale_cfg = setup(lock_same_policy, false, Some(b"v2"));
+    assert!(stale_cfg.obligations.iter().any(|o| {
+        o.criterion == "AC-1" && o.target == "linux" && o.outcome == Outcome::Unknown
+    }));
+    assert!(
+        !stale_cfg
+            .obligations
+            .iter()
+            .any(|o| { o.criterion == "AC-1" && o.outcome == Outcome::Pass })
     );
 }

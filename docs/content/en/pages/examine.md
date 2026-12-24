@@ -1,59 +1,53 @@
 +++
-title = "Check a claim against the evidence"
-description = "Select a comparison, trace the supporting records and identify what a passing check leaves open."
+title = "Trace claims to observations"
+description = "Separate byte-integrity checks from claim support, and trace an undeveloped restart obligation through a GSN /2 case."
 template = "page.html"
 slug = "examine"
 nav = "examine"
 parent_url = "/cert/"
 parent_title = "CERT"
-crumb = "Bind and examine evidence"
+crumb = "Trace claims"
 +++
 
-State the behavior, conditions and revision the claim covers. Identify an observation that would distinguish the claimed behavior from a plausible failure. Use that distinction to choose the records you request.
+State the exact behavior, operating conditions, and target revision a claim asserts, then identify the discriminating observation that would fail if that behavior broke. Use that observation to select both the originals you request and the CERT purpose you run.
 
-## Separate file checks from claim checks
+## Separate byte integrity from claim support
 
-| To establish | Use | Inspect |
+| Question to settle | CERT command | What to inspect in the output |
 | --- | --- | --- |
-| The originals match the transfer record | `audit` | Length and digest for every expected key |
-| A record meets its format rules | `report` | Native validation for the selected version |
-| A criterion holds for those originals | `assess` | The [policy](/cert/assessment/), each criterion and its target |
-| A single argument is complete | [Whole-case check](/cert/assurance-cases/#case-check) | All required obligations, including dependencies outside the focused branch |
+| Did the exact transfer files arrive unaltered? | `audit` | `bytes` rows matching length and SHA-256 for every listed key |
+| Does a record conform to its typed schema? | `report` | `native` validation row for the caller-selected format version |
+| Do caller-chosen policy rules hold on these files? | `assess` | Each criterion row in your bound [`critx-cert-policy/1`](/cert/assessment/) |
+| Is the entire GSN `/2` argument closed to evidence? | [`assurance-case-check`](/cert/assurance-cases/#case-check) | Every required obligation, including external modules and unfocused branches |
 
-Follow a goal to the stated property of each supporting check. Read the actual assertion or observation, including its inputs and limits. If the check could pass while the claim is false, describe that gap separately from any observed failure.
+Always read the underlying assertion or measurement cited by a passing Solution; when a test can pass while the parent claim fails — such as `WarningTlm` returning early in [F Prime Health](/cert/examples/fprime-health/) — record that gap explicitly.
 
-## Example: compare interrupted and uninterrupted builds
+## Worked walkthrough: test an interrupted-build restart claim
 
-The release index case claims that an interrupted build resumes to an identical index. To test that claim, compare outputs from the same inputs with and without interruption. First establish which parts of that comparison the delivery contains.
+`examples/assurance-case/case.json` claims that a release-index builder resumes an interrupted run to produce an identical index. Verifying that claim requires comparing index outputs from interrupted and uninterrupted runs on identical inputs; run the four steps below from the CERT checkout root to see what the bundle actually supplies.
 
-Use the [CLI](/cert/getting-started/) from the checkout root. The [inventory](term:inventory) names the files and their expected byte lengths and SHA-256 digests. The directory containing it supplies the root for those keys.
-
-1. Compare every listed original. Expect four matches. Restore any missing file or investigate a changed digest before reading the claims.
+1. Audit the four files listed in `examples/assurance-case/inventory.json`. Expect exit `0` and four `Pass: matched` rows; if any file fails, restore the unmodified original before reading `case.json`:
 
 ```sh
 critx-cert audit examples/assurance-case/inventory.json --format text
 ```
 
-2. Read the case as `critx.assurance-case/2`. Expect exit `0` for the supplied graph. If the reader rejects the record, check which version the sender used. Changing a version field would change the original.
+2. Validate `case.json` structurally as `critx.assurance-case/2`. Expect exit `0` and a passing `native` row; if CERT refuses with a version mismatch, select the reader matching the original rather than editing `case.json`:
 
 ```sh
 critx-cert report case.json --input examples/assurance-case/inventory.json --reader critx.assurance-case/2 --format text
 ```
 
-3. Apply the policy. Expect exit `1` for the incomplete argument. If CERT refuses the request, check that `policy.json` is a key in this inventory, not a path relative to the shell.
+3. Evaluate `policy.json` against `case.json`. Expect exit `1` (`completeness` is `Unknown`); if CERT exits `2`, confirm `--policy policy.json` passes the logical inventory key rather than a filesystem path:
 
 ```sh
 critx-cert assess case.json --input examples/assurance-case/inventory.json --policy policy.json --format text
 ```
 
-## Follow the open obligation
-
-4. Focus on `G-restart` in the Goal Structuring Notation (GSN) argument. Follow its parents through `S-aspects` to `G-fit`. Expect exit `1` and reason `undeveloped`. If a solution is unbound instead, compare its path and digest with the retained original.
+4. Trace `G-restart` upward through `S-aspects` to `G-fit` with focused analysis. Expect exit `1` with `unsupported-goal` reason `undeveloped` on `G-restart` alongside unresolved platform references `AG-platform` and `M-platform`:
 
 ```sh
 critx-cert analyze case.json --input examples/assurance-case/inventory.json --reader critx.assurance-case/2 --gsn G-restart --format text
 ```
 
-The supplied records describe an index build and a schema check. Neither records a restart. Ask for both outputs on identical inputs, the interruption point and the recovery record. The analysis also identifies the separate platform dependency. Keep both gaps with this revision and [report the limits of the finding](/cert/assumptions/).
-
-For a different question, [choose a purpose](/cert/workflows/). To compare revisions, [separate the input views](/cert/inputs/) before checking relationships. A baseline key must resolve to the original baseline bytes even if the delivery contains the same key.
+The two bound evidence files (`evidence/index-run.txt` and `evidence/schema-check.txt`) record one clean build and one schema check; neither interrupts or resumes a run. Request outputs from interrupted and clean executions on identical inputs together with the separate platform case, and [record both open obligations against this revision](/cert/assumptions/).

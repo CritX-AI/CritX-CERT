@@ -1,35 +1,36 @@
 +++
-title = "Choose an assessment policy"
-description = "Choose criteria independently and interpret structure, declarations, evidence bindings and completeness on the same release index."
+title = "Select assessment policies"
+description = "Choose independent critx-cert-policy/1 criteria or built-in report presets without letting producer metadata weaken your checks."
 template = "page.html"
 slug = "assessment"
 nav = "assessment"
 parent_url = "/cert/"
 parent_title = "CERT"
-crumb = "Assessment policy"
+crumb = "Assessment policies"
 +++
 
-Use `assess` when you need a result for each criterion you specify. Select the requirements and acceptable evidence independently, then compare the policy’s target keys and checks with that selection. A policy can travel in the same inventory as its subject; compare its bytes with the policy you chose before relying on it.
+Use `assess` when you want one explicit obligation row for each criterion in a caller-selected `critx-cert-policy/1` file or built-in tool preset. Define acceptable criteria independently of the delivery; when a policy file travels inside the delivery inventory, verify its SHA-256 digest against your retained copy before running `assess`.
 
-For a CI job that requires complete support throughout a single argument, use the [whole-case check](/cert/assurance-cases/#case-check). A policy that asks only about structure can pass on an incomplete case.
+When CI requires complete support across an entire single-case GSN `/2` argument (including claim points and external module dependencies), run [`critx-cert assurance-case-check`](/cert/assurance-cases/#case-check) directly; a custom policy that checks only `assurance_case_structure` will exit `0` even on an undeveloped draft.
 
-## Match the question to the criterion
+## Match policy checks and presets to their boundaries
 
-| Question | Check | Limit |
+| Check or preset | What CERT verifies | Boundary to keep in mind |
 | --- | --- | --- |
-| Is the record valid for this reader? | `artifact_valid` | A valid record can declare a gap. |
-| Does it declare the expected value? | `binding_field_equals` | A missing pointer differs from JSON `null`. A declaration is not an observation. |
-| Is the graph well formed? | `assurance_case_structure` | An undeveloped goal can be structurally valid. |
-| Are all cited files present and unchanged? | `assurance_case_evidence_binding` | A digest match does not establish relevance. |
-| Does the argument reach bound solutions? | `assurance_case_completeness` | Inspect the [case rules](/cert/assurance-cases/) for open goals and challenges. |
+| `artifact_valid` | Inventory digest match and native structural validation for the selected reader | A valid schema can legitimately report open gaps or failures. |
+| `binding_field_equals` | Exact JSON value at a RFC 6901 pointer (keeping absent pointers distinct from `null`) | Matches a declared field value, never an independent execution observation. |
+| `assurance_case_structure` | Unique IDs, legal GSN links, acyclic support, and `false` authority flags | Undeveloped goals and open challenges remain structurally legal. |
+| `assurance_case_evidence_binding` | Byte length and SHA-256 agreement for every Solution and `/2` Context citation | Matching bytes confirm file identity, never experimental sufficiency. |
+| `assurance_case_completeness` | Bound evidence down to Solutions across the main argument with zero open challenges | Away Goals defer local Solutions to their owning module ([use `critx.assurance-set/1`](/cert/reference/#assurance-set) to close them). |
+| `no-error-findings` / `lint-ratchet` | SARIF / Clippy error absence, baseline ratification, and invocation completion | Requires explicit `--scan-subject` or a bound whole-input `critx.run/1` to prove subject coverage. |
 
-## Apply the selected criteria
+## Apply a bound policy to an assurance case
 
-1. Compare `examples/assurance-case/policy.json` with the intended criteria. This `critx-cert-policy/1` policy selects case validity, structure, evidence binding and completeness for `case.json`. If another project uses a different key, select its corresponding policy instead.
-2. From the checkout root, apply the policy. `--input` names a file; `--policy` names a key in that inventory. Expect exit `1` with `Unknown` completeness. For a refusal, use its location and `next` action to correct the request.
+1. Inspect `examples/assurance-case/policy.json` in the CERT checkout to confirm it requires `case-valid`, `structure`, `evidence-binding`, and `completeness` on `case.json`.
+2. Run `assess` from the repository root, passing the filesystem path to `--input` and the inventory key `policy.json` to `--policy`. Expect exit `1` because `completeness` is `Unknown`; on exit `2`, follow the refusal's `pointer` and `next` remedy:
 
 ```sh
 critx-cert assess case.json --input examples/assurance-case/inventory.json --policy policy.json --format text
 ```
 
-3. Follow [the open restart goal](/cert/examine/). Read every required row, including any validity obligation outside the chosen criteria. For a test population, use the [discovery preset](/cert/scenarios/#test-against-discovery) instead of treating a field declaration as a result.
+3. Inspect every required obligation row — including native subject validity — before [tracing the open `G-restart` goal](/cert/examine/). For JUnit test-population checks, pair `test --preset required-tests-passed` with an [independent discovery manifest](/cert/scenarios/#test-against-discovery) rather than checking static fields alone.

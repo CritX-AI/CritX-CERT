@@ -1,115 +1,90 @@
 +++
-title = "Check an assurance case"
-description = "Run the read-only whole-case check, trace a disputed inference and distinguish local evidence from support in another case."
+title = "Check GSN cases and sets"
+description = "Run CERT's strict read-only GSN /2 case check, evaluate linked multi-case sets, and trace disputed inferences offline."
 template = "page.html"
 slug = "assurance-cases"
 nav = "assurance-cases"
 parent_url = "/cert/"
 parent_title = "CERT"
-crumb = "Examine an assurance case"
+crumb = "GSN cases and sets"
 +++
 
-An assurance case connects a claim to the evidence offered in its support. Before checking the graph, compare its root goal, revision, scope and assumptions with the change you need to assess. A complete argument about a different configuration cannot answer your question.
+An assurance case structures the argument connecting a top safety or dependability claim to bound supporting evidence. Before evaluating graph closure, compare the case's root goal, subject revision, operating context, and authority boundary against the decision you actually face; a closed graph for another configuration answers a different question.
 
 :::heading level=2 id=case-check
-Check the whole case in CI
+Run the strict single-case gate in CI
 :::
 
-Use `critx-cert assurance-case-check` when a job requires a complete argument. The command performs a strict, read-only examination of one Goal Structuring Notation (GSN) case. It needs the original files, not a diagram, a Workflow installation or access to the tools that produced the evidence.
+`critx-cert assurance-case-check` evaluates one `critx.assurance-case/2` original against a caller-selected [`critx.inventory/1`](term:inventory) completely offline. It takes no `--reader` flag (for legacy `/1` cases, use `report`, `assess`, or `analyze` with `--reader critx.assurance-case/1`) and requires neither a Workflow checkout nor any evidence producer.
 
-The check accepts only `critx.assurance-case/2` and takes no `--reader` option. For a `/1` case, use `report`, `assess` or `analyze` with `--reader critx.assurance-case/1` and no `--gsn`.
-
-1. Select the [inventory](term:inventory) independently. It must include the case and every cited original. Pass its filesystem path to the required `--input` option. The case key resolves relative to the inventory directory; evidence paths start at the case’s own directory. For `delivery/case.json` listed as `case.json` in `delivery/inventory.json`, run from the parent of `delivery`:
+1. Pass the inventory path to `--input` and the case key relative to the inventory directory (evidence citations inside `case.json` resolve relative to `case.json`'s own directory). From the parent of `delivery/`, run:
 
 ```sh
 critx-cert assurance-case-check case.json --input delivery/inventory.json --format json
 ```
 
-2. Check the exit status before parsing the output. Save the `critx.examination/1` record on both `0` and `1`. For a refusal or usage error (`2`), correct the request rather than reporting a failed claim.
+2. Inspect the process exit status before parsing stdout, and archive the `critx.examination/1` JSON output on both `0` and `1`:
 
-| Exit | Interpretation | Next action |
+| Exit | Meaning | Next safe action |
 | --- | --- | --- |
-| `0` | The argument is complete under the graph rules and all required obligations passed. | Read the originals for relevance, applicability and sufficiency. |
-| `1` | A required obligation did not pass, for example because a cited file is missing or changed. | Trace the affected claim and request the missing evidence or argument. |
-| `2` | No examination, for example because the case itself is missing or changed. | Check the diagnostic, case binding, inventory path and selector. |
+| `0` | Graph structure, evidence bindings, claim-point confidence arguments, and completeness all pass. | Inspect the cited originals for domain relevance and sufficiency. |
+| `1` | At least one required obligation failed or stayed `Unknown` (such as an undeveloped goal, open challenge, or mismatched file). | Trace the affected claim and request the missing evidence or argument update. |
+| `2` | CERT refused the request or could not deliver output (for example, `case.json` itself is missing or malformed). | Follow the refusal's `code`, `pointer`, and `next` fields rather than logging a claim failure. |
 
-3. Follow support from the root through strategies to bound Solutions. Check Context citations and the confidence arguments named by Assurance Claim Points. Look for open elements, challenges, defeated dependencies and cycles. An observed claim needs observed evidence; a design record alone cannot support it. Read the [findings](/cert/integration/) even if the author marked the goal `supported`.
+3. Check that observed claims (`claim_kind: "observed"`) cite observed execution evidence rather than `design_record` files alone, and verify that `authority_boundary` claims neither Domain Acceptance nor external authority. Use `--format text` for terminal triage, `--format junit` for CI test viewers, or invoke the identical check [over MCP](/cert/integrate/#case-check-mcp) or [in Rust](/cert/library/#case-check-rust).
 
-Use `--format text` for inspection or `--format junit` for a test viewer. The [CI scripts](/cert/integrate/) retain JSON and the exit code. To run the same check without a shell, use the [MCP request](/cert/integrate/#case-check-mcp) or the [Rust selection](/cert/library/#case-check-rust).
+### Verify linked arguments across repositories (`critx.assurance-set/1`)
 
-### Resolve dependencies on other cases
-
-An Away Goal or Module can name support outside the single case. The check cannot establish that support, even if a file with the right name sits beside the case. An unresolved dependency prevents a pass. Select the original `critx.assurance-set/1` descriptor and all pinned member cases instead:
+An Away Goal or Module inside a single case references support maintained in another case; `assurance-case-check` treats external dependencies as unresolved in single-case mode even if another JSON file sits nearby. Bind a `critx.assurance-set/1` descriptor together with every member `/2` case and cited evidence file in one inventory instead:
 
 ```sh
 critx-cert verify set.json --input delivery/inventory.json --reader critx.assurance-set/1 --format json
 ```
 
-Check the [set bindings and reachability](/cert/reference/#assurance-set) before crediting an imported goal. The referenced case must itself be complete. Its other open goals still matter.
+CERT checks reachability from `root` without cycles, verifies every member case's SHA-256 digest and local evidence bindings, and requires each referenced case to be complete in full before crediting an imported goal. See the [set descriptor contract](/cert/reference/#assurance-set).
 
-### Inspect a draft during development
+:::heading level=3 id=add-argument
+Check the challenge count in an ADD handoff
+:::
 
-On the author’s machine, `critx-workflow assurance-case-inspect case.json` inspects workspace structure, evidence and whether the case can be projected. A valid incomplete draft can succeed there. Use [Workflow’s case commands](https://critx.ai/workflow/assurance-driven-development/#case-commands) to edit, challenge and inventory the argument. Use CERT on the delivered originals to require completeness.
+1. From the CERT checkout, examine the [ADD handoff](/cert/reference/#add-bundle). Expect exit `0`, a passing `add-assurance-argument` row and zero unresolved challenges. On exit `1`, compare the declared count with open GSN challenges, defeats of the main argument and non-approving critic verdicts. For a set, count each member once. On exit `2`, correct the indicated bundle or inventory error.
 
-## Apply an independent policy
+   ```sh
+   critx-cert analyze bundle.json --input examples/add-bundle/inventory.json --reader critx.add-bundle/1 --format text
+   ```
 
-`assess` accepts both case versions and defaults to `critx.assurance-case/2`. The shipped example uses `/2`, which adds Assurance Claim Points and Context citations and requires every Solution to declare an evidence class. A `technical_check` Solution must also state the property checked. The `/1` reader rejects these fields.
+2. Trace the root goal against the same inventory. Expect exit `0`, context `C1`, assumption `A1` and a passing `completeness` row. On exit `1`, inspect unsupported goals and restore missing evidence. The Solution path `../checks/boundary.txt` starts in the case directory. On exit `2`, check the case key relative to the inventory and the focus ID.
 
-Use `assess` for named criteria, not as a substitute for the whole-case gate. Both `policies/assurance-case-assessment.json` and the release index example’s `policy.json` declare these four `critx-cert-policy/1` criteria:
+   ```sh
+   critx-cert assurance-case-check argument/case.json --input examples/add-bundle/inventory.json --gsn G1 --format text
+   ```
 
-| Criterion | What CERT checks |
+3. Inspect the objection that a test at 79 alone cannot distinguish the two comparisons. Expect exit `0` with `L4` defeated and `L5` defeating it. The check at 80 supplies the distinction. On exit `1`, inspect the challenge rows and the bound evidence for `Sn1` before accepting a zero count. On exit `2`, verify the relationship ID and reader against the original case.
+
+   ```sh
+   critx-cert analyze argument/case.json --input examples/add-bundle/inventory.json --reader critx.assurance-case/2 --gsn L4 --format text
+   ```
+
+### Separate authoring drafts from receiving gates
+
+During active development, authors run `critx-workflow assurance-case-inspect case.json` to validate syntax, local file digests, and diagram projection feasibility on an incomplete draft (which exits `0` while goals remain open). Receivers and release gates run `critx-cert assurance-case-check` on the sealed inventory so open goals, unresolved challenges, or missing external modules exit `1`.
+
+## Evaluate custom policy criteria with `assess`
+
+When you need separate obligation rows for validity, structure, bindings, and completeness — or when checking `/1` cases — evaluate a bound `critx-cert-policy/1` file with `assess`. Both `policies/assurance-case-assessment.json` and `examples/assurance-case/policy.json` declare four independent criteria:
+
+| Policy criterion | What CERT verifies |
 | --- | --- |
-| `case-valid` (`artifact_valid`) | The case file matches its inventory SHA-256 digest and passes native structural validation for the selected format. |
-| `structure` (`assurance_case_structure`) | The GSN graph is structurally valid: unique identifiers, permitted GSN relationships, no support cycles, and no claim of Domain Acceptance or external authority. |
-| `evidence-binding` (`assurance_case_evidence_binding`) | The case is structurally valid and the supplied bytes for every Solution and every `/2` Context citation match the SHA-256 digest recorded in the case. |
-| `completeness` (`assurance_case_completeness`) | Evidence bindings pass, every Goal in the main argument is supported down to bound Solutions, no counter-argument Goal is left undeveloped, and no challenge stays open. Away Goals are argued in their own modules and require no local Solution. |
+| `case-valid` (`artifact_valid`) | `case.json` matches its inventory SHA-256 digest and passes native schema validation for the selected version. |
+| `structure` (`assurance_case_structure`) | Unique node and link IDs, legal GSN edge types, acyclic support, and `false` authority-boundary flags. |
+| `evidence-binding` (`assurance_case_evidence_binding`) | Every Solution `evidence` original and every `/2` Context citation matches its recorded byte length and SHA-256 digest. |
+| `completeness` (`assurance_case_completeness`) | Evidence bindings hold, every main-argument Goal reaches bound Solutions, counter-goals are developed, and no challenge remains open. |
 
-Read the cited originals before judging their [relevance to the intended use](/cert/assumptions/). A test source and a run record can each match their digest while answering different questions.
-
-## Challenge one inference
-
-Use `--gsn ID` to inspect a local node or link without narrowing the examination. From the CERT checkout, focus the gate on the restart claim in the release index example:
-
-```sh
-critx-cert assurance-case-check case.json --input examples/assurance-case/inventory.json --gsn G-restart --format text
-```
-
-Expect exit `1`. `G-restart` remains undeveloped; `AG-platform` and `M-platform` also refer to the separate platform argument. Closing the restart goal alone would not establish platform support.
-
-For explicit analysis, trace `G-behaviour` and isolate its link to the schema check:
-
-```sh
-critx-cert analyze case.json --input examples/assurance-case/inventory.json --reader critx.assurance-case/2 --gsn G-behaviour --format text
-critx-cert analyze case.json --input examples/assurance-case/inventory.json --reader critx.assurance-case/2 --gsn L-9 --format json
-```
-
-`L-9` leads to `Sn-schema`, which checks conformance. Compare its stated property with `Sn-run` on `L-10`, which checks for the entry itself. Both files match their digests. The goal has structural support, but `G-restart` remains undeveloped elsewhere in the argument. Both commands return the whole examination and exit `1`.
-
-For a [linked set](/cert/reference/#assurance-set), qualify the selector with its owning case ID, even when only one member uses that name. From a delivery containing `set.json` and a `sensor` case with goal `G1`, run:
-
-```sh
-critx-cert analyze set.json --input inventory.json --reader critx.assurance-set/1 --gsn sensor:G1 --format json
-```
-
-For focused `analyze` over MCP, call `critx_cert_evaluate` with `operation: "analyze"`, the same `entry`, `options.input` and `options.reader`, and the selector string in `options.gsn`. In Rust, set `Selection::gsn` to `Some("sensor:G1".parse()?)`. Inspect `gsn_selection` and `limits.examination.gsn` in `capabilities`.
-
-In the returned `critx.examination/1`, start at `options.gsn.items[selector]`. Follow `dependencies` toward evidence and objections, and `affected` back toward `root`. Both lists visit each ID once, nearest first. Use the links’ `from` and `to` to reconstruct branches. `items` also includes inherited context, assumptions and objections to those inferences. A `challenges` link points **from** the counterargument **to** the disputed element or link, including another challenge. Read `challenge_status` (`open`, `defeating` or `defeated`) separately from the source’s `bindings`.
-
-Compare the declared `status` with `structural_support` and any `gap`. Check `claim_point.confidence`, each Solution’s `evidence` and each citation’s declared and observed digests. Focused analysis retains the local checks and applies the set reader’s dependency checks, including open elements and confidence cycles. External support remains unexamined in a single case. In a set, `reference` names the imported goal; its entire case must be complete.
-
-An invalid structure or unresolved set leaves the selection `unexamined`; inspect `obligations` for the cause. A malformed selector, incompatible reader or exceeded limit returns refusal JSON (exit `2`). Structural support establishes neither truth nor sufficiency.
-
-## Assess the shipped example
-
-Run `assess` from the CERT checkout against the shipped GSN assurance-case fixture:
+Run `assess` from the CERT checkout root against the shipped release-index fixture:
 
 ```sh
 critx-cert assess case.json --input examples/assurance-case/inventory.json --policy policy.json --format text
 ```
-
-Pass the inventory file path to `--input`; `case.json` and `policy.json` are logical keys inside that inventory, and CERT resolves their files relative to the inventory's directory rather than your current working directory.
-
-The four policy criteria report independently:
 
 ```text
 case-valid [case.json] Pass: artifact_valid : artifact digest and native validation passed
@@ -118,4 +93,29 @@ evidence-binding [case.json] Pass: assurance_case_evidence_binding : every Solut
 structure [case.json] Pass: assurance_case_structure : no structural defect in the case
 ```
 
-`G-restart` is undeveloped, so `completeness` is `Unknown` and CERT exits `1`. Compare the [Isolette alarm argument](/cert/integrations/#isolette), where the missing support concerns the installed system, or [examine CERT’s own case](/cert/product-case/).
+## Focus and trace a disputed inference (`--gsn`)
+
+Passing `--gsn ID` attaches a bidirectional dependency trace to `options.gsn` without dropping any required obligation row from the examination.
+
+1. Focus the whole-case gate on `G-restart` in the release-index fixture. Expect exit `1`: `G-restart` is undeveloped, and `AG-platform` / `M-platform` remain unresolved external references:
+
+```sh
+critx-cert assurance-case-check case.json --input examples/assurance-case/inventory.json --gsn G-restart --format text
+```
+
+2. Trace `G-behaviour` or individual support link `L-9` under `analyze` to compare `Sn-schema` (schema conformance) against `Sn-run` on `L-10` (index generation). Expect exit `1` on both calls because `G-restart` remains open elsewhere in the graph:
+
+```sh
+critx-cert analyze case.json --input examples/assurance-case/inventory.json --reader critx.assurance-case/2 --gsn G-behaviour --format text
+critx-cert analyze case.json --input examples/assurance-case/inventory.json --reader critx.assurance-case/2 --gsn L-9 --format json
+```
+
+3. On a multi-case set, prefix the target with its owning `case.id` (`CASE:ID`):
+
+```sh
+critx-cert analyze set.json --input inventory.json --reader critx.assurance-set/1 --gsn sensor:G1 --format json
+```
+
+:::details summary="Reading options.gsn in canonical JSON, MCP, and Rust"
+Over MCP, pass `"gsn": "sensor:G1"` inside `options` to `critx_cert_evaluate`; in Rust, set `Selection::gsn` to `Some("sensor:G1".parse()?)`. In the returned `critx.examination/1` JSON, start at `options.gsn.items[selector]`: follow `dependencies` down toward Solutions and counterarguments, and `affected` up toward `root` (nearest first, each ID visited once). Note that `challenges` edges point **from** the counter-goal or defeating solution **to** the disputed node or link; inspect `challenge_status` (`open`, `defeating`, or `defeated`) alongside `structural_support` and `claim_point.confidence`.
+:::

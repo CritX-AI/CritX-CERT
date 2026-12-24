@@ -48,7 +48,11 @@ impl Case {
                 attrs.name.take().ok_or_else(err)?,
             ],
             at,
-            final_status: "passed",
+            final_status: if attrs.not_executed {
+                "not_executed"
+            } else {
+                "passed"
+            },
             attempts: vec![],
             markers: vec![],
         })
@@ -80,7 +84,7 @@ impl Case {
     fn marker(&mut self, tag: &str, at: usize) -> ExamResult<()> {
         match tag {
             "failure" | "error" | "skipped" => {
-                if self.final_status != "passed" {
+                if !matches!(self.final_status, "passed" | "not_executed") {
                     return Err(invalid(&format!("/xml/{at}")));
                 }
                 self.final_status = match tag {
@@ -104,6 +108,18 @@ impl Case {
             _ => (),
         }
         Ok(())
+    }
+}
+
+// Only affirmative execution markers can preserve the implicit pass.
+pub(super) fn withheld(key: &[u8], value: &str) -> bool {
+    let v = value.trim();
+    match key {
+        b"status" => !v.eq_ignore_ascii_case("run"),
+        b"result" => !v.eq_ignore_ascii_case("completed"),
+        b"disabled" | b"skipped" => !(v == "0" || v.eq_ignore_ascii_case("false")),
+        b"executed" | b"enabled" => !(v == "1" || v.eq_ignore_ascii_case("true")),
+        _ => false,
     }
 }
 
@@ -139,6 +155,7 @@ fn allowed_element(tag: &str, parent: Option<&str>, root: bool) -> bool {
 struct Attributes {
     name: Option<String>,
     classname: Option<String>,
+    not_executed: bool,
     counts: Option<Counts>,
 }
 
@@ -179,6 +196,9 @@ fn read_start_attributes(
                 attrs.name = Some(value.into_owned());
             }
             b"classname" if tag == "testcase" => attrs.classname = Some(value.into_owned()),
+            _ if tag == "testcase" => {
+                attrs.not_executed |= withheld(key, &value);
+            }
             _ if suite => {
                 for (slot, name) in counts
                     .iter_mut()
@@ -216,6 +236,7 @@ pub(super) fn read(body: &[u8], limits: &Limits) -> ExamResult<ReportRun> {
     let mut case: Option<Case> = None;
     let mut report = ReportRun::default();
     let mut root = false;
+    let mut declared = false;
     let mut nodes = limits.json.max_nodes;
     let mut text_left = limits.json.max_bytes;
     loop {
@@ -228,12 +249,15 @@ pub(super) fn read(body: &[u8], limits: &Limits) -> ExamResult<ReportRun> {
             Event::Eof | Event::DocType(_) | Event::PI(_) => return Err(err()),
             Event::Decl(d) => {
                 if root
+                    || declared
                     || d.encoding()
                         .is_some_and(|e| !e.is_ok_and(|v| v.eq_ignore_ascii_case(b"utf-8")))
                 {
                     return Err(err());
                 }
+                declared = true;
             }
+            Event::CData(_) if stack.is_empty() => return Err(err()),
             Event::Text(t) if stack.is_empty() && !t.iter().all(u8::is_ascii_whitespace) => {
                 return Err(err());
             }
@@ -299,6 +323,38 @@ pub(super) fn read(body: &[u8], limits: &Limits) -> ExamResult<ReportRun> {
 mod tests {
     use super::*;
     use std::fmt::{self, Write};
+
+    #[test]
+    fn execution_attributes_and_explicit_children() -> ExamResult<()> {
+        for (attr, expected) in [
+            ("status='notrun' result='suppressed'", "not_executed"),
+            ("disabled='true'", "not_executed"),
+            ("skipped='1'", "not_executed"),
+            ("executed='false'", "not_executed"),
+            ("enabled='0'", "not_executed"),
+            ("result='unknown'", "not_executed"),
+            ("status=''", "not_executed"),
+            ("time='0.01'", "passed"),
+            (
+                "status=' Run ' result='Completed' disabled='0' skipped='FALSE' executed='true' enabled='1'",
+                "passed",
+            ),
+        ] {
+            for (child, status) in [
+                ("", expected),
+                ("<error/>", "error"),
+                ("<failure/>", "failed"),
+                ("<skipped/>", "skipped"),
+            ] {
+                let body = format!(
+                    "<testsuite name='s'><testcase name='n' {attr}>{child}</testcase></testsuite>"
+                );
+                let report = read(body.as_bytes(), &Limits::default())?;
+                assert!(matches!(report.rows.as_slice(), [r] if r.outcomes == [status]));
+            }
+        }
+        Ok(())
+    }
 
     fn attributes(count: usize) -> Result<String, fmt::Error> {
         let mut attrs = String::new();

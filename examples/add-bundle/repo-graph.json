@@ -1,0 +1,75 @@
+{
+  "format": "critx.repo-graph/1",
+  "workspace_name": "alarm",
+  "stats": {
+    "packages": 0,
+    "modules": 1,
+    "symbols": 0,
+    "tests": 1,
+    "contracts": 0,
+    "requirements": 1,
+    "gsn_goals": 0,
+    "gsn_solutions": 1,
+    "subsystems": 0,
+    "edges": 2,
+    "fresh_annotations": 1,
+    "stale_annotations": 0
+  },
+  "nodes": [
+    {
+      "id": "R1",
+      "kind": "requirement",
+      "label": "Trip at 80, stay silent at 79."
+    },
+    {
+      "id": "alarm",
+      "kind": "module",
+      "label": "alarm.c",
+      "path": "src/alarm.c",
+      "language": "c",
+      "byte_len": 49,
+      "sha256": "260453db5e4031d251828b2c7619290bcc8a4ee654c2ac247420c6c5535cc1d5"
+    },
+    {
+      "id": "boundary",
+      "kind": "test",
+      "label": "Boundary check",
+      "path": "checks/boundary.txt"
+    },
+    {
+      "id": "gsn-solution:Sn1",
+      "kind": "gsn_solution",
+      "label": "Sn1",
+      "path": "checks/boundary.txt",
+      "sha256": "sha256:aa65bd3880fef25e500f4ee69d6ab3a2569fcce64e87595c9385cd494bd20f63"
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1",
+      "from": "alarm",
+      "to": "R1",
+      "kind": "implements_requirement"
+    },
+    {
+      "id": "e2",
+      "from": "boundary",
+      "to": "R1",
+      "kind": "verifies_requirement"
+    }
+  ],
+  "annotations": [
+    {
+      "target_id": "alarm",
+      "author": "human",
+      "role": "maintainer",
+      "summary": "Include the threshold value in the alarm range.",
+      "invariants": [
+        "The alarm trips at 80."
+      ],
+      "bound_sha256": "260453db5e4031d251828b2c7619290bcc8a4ee654c2ac247420c6c5535cc1d5",
+      "current_sha256": "260453db5e4031d251828b2c7619290bcc8a4ee654c2ac247420c6c5535cc1d5",
+      "status": "fresh"
+    }
+  ]
+}

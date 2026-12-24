@@ -1,6 +1,8 @@
 # CERT requirements
 
-Each design decision (DD) groups the acceptance criteria (AC) cited by CERT tests. The identifiers are stable and need not be consecutive. Acceptance names the Cargo test target and function. `V2` requires examples. A passing test covers the stated case. `ci/check_trace.py` compares these rows with `Verifies:` comments and criterion identifiers in test names. A criterion with no local test is marked “Not traced in this repository”.
+Each design decision (DD) groups the acceptance criteria (AC) cited by CERT tests. The identifiers are stable and need not be consecutive. Acceptance names the Cargo test target and function.
+
+`V2` requires examples. A passing test covers the stated case. `ci/check_trace.py` compares these rows with `Verifies:` comments and criterion identifiers in test names. A criterion with no local test is marked “Not traced in this repository”.
 
 ### DD-02 — Reviews of original bytes
 
@@ -24,5 +26,11 @@ Each design decision (DD) groups the acceptance criteria (AC) cited by CERT test
 | AC-11-2 | Audit shall report missing, mismatched and matching bodies together against the caller-selected inventory. | `critx-cert::acceptance::ac04_2_ac11_2_inventory_is_flat` checks individual outcomes on one inventory. | ![](ranks/v2.svg) `V2` |
 | AC-11-4 | A passing model with sampled agreement shall not establish V5 Rust agreement. Passing proof rows shall not replace a required test on the same target. | `critx-cert::parity::report_cases::ac11_4_v5_model_and_duplicate_proof_outputs_do_not_establish_test_credit` compares an empty and a passing JUnit report beside the same two passing proof receipts. | ![](ranks/v2.svg) `V2` |
 | AC-11-5 | A failure and a passing retry on unchanged inputs shall remain divergent. A pass after a source fix shall support only the changed inputs. | `critx-cert::acceptance::ac11_5_all_attempts_on_their_inputs` compares recorded attempts, not a re-execution. | ![](ranks/v2.svg) `V2` |
+
+### DD-13 — Assurance-Driven Design handoffs
+
+| ID | Shall | Acceptance | Strength |
+| --- | --- | --- | --- |
+| AC-13-1 | CERT shall check a canonical `critx.add-bundle/1` against every delivery and relative infrastructure inventory entry, verify lock pins and reconcile GSN challenges and critic verdicts. It shall check `critx.repo-graph/1` file-backed nodes and evaluated annotations against inventoried originals and any `critx.repo-graph-forge/1` annotations, then count distinct requirement targets of valid `implements_requirement` and `verifies_requirement` edges. It shall withhold completion for missing, deferred or unmet gates, unsupported claims, absent challenge evidence, non-approving critics or open blocking remarks and refuse authority claims. | `critx-cert::add_bundle::seven_required_checks_and_explicit_native_reader` and `critx-cert::add_bundle::cli_and_inline_mcp_match_the_library` exercise the interfaces. `critx-cert::add_bundle::refuses_noncanonical_contracts_and_authority` and `critx-cert::add_bundle::every_delivery_and_relative_infrastructure_member_is_checked` test admission and delivery. `critx-cert::add_bundle::changed_source_or_forged_target_defeats_freshness`, `critx-cert::add_bundle::embedded_notes_and_file_nodes_need_current_originals`, `critx-cert::add_bundle::distinct_requirement_targets_defeat_inflated_counts` and `critx-cert::add_bundle::trace_rejects_phantom_self_loop_and_wrong_kind_edges` test graph evidence. `critx-cert::add_bundle::hidden_open_challenge_and_substituted_solution_fail_in_cases_and_sets`, `critx-cert::add_bundle::passing_gates_need_a_bounded_claim_and_a_real_challenge`, `critx-cert::add_bundle::critic_objections_and_main_argument_defeats_add_up`, `critx-cert::add_bundle::blocking_remarks_need_protocol_closure` and `critx-cert::add_bundle::gate_status_review_and_pin_checks_are_independent` test the argument and gates. | ![](ranks/v2.svg) `V2` |
 
 **Verification strength:** ![](ranks/v2.svg) `V2` — Example-tested.

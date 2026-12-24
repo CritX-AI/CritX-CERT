@@ -1,33 +1,29 @@
 +++
-title = "Compare reports, runs and reviews"
-description = "Walk through concrete CERT commands covering file audits, SARIF scans, lint ratchets, test discovery, run comparisons, and saved reviews."
+title = "Examine reports, SBOMs, and runs"
+description = "Run concrete CERT procedures across inventories, SARIF scans, lint ratchets, test discovery, Open Test Reporting, CycloneDX SBOMs, ReGen deployment reviews, run comparisons, and saved reviews."
 template = "page.html"
 slug = "scenarios"
 nav = "scenarios"
 parent_url = "/cert/"
 parent_title = "CERT"
-crumb = "Command walkthroughs"
+crumb = "Reports, SBOMs, and runs"
 +++
 
-Use these examples to distinguish a missing observation from a failed check. For your own collection, substitute the [inventory paths and keys](/cert/inputs/) from the relevant revision. Keep the expected subjects, discovery and review requirements independent of the output under examination.
+Use these executable procedures to verify how CERT separates passing evidence from skipped suites, unexamined scan targets, incomplete SBOM compositions, blocked workload projections, and unwitnessed reviews. Run each command from the CERT checkout root with `critx-cert` on your `PATH`; unless noted otherwise, commands run identically in PowerShell and POSIX shells.
 
-Run the examples from the CERT checkout with `critx-cert` on your `PATH`. Unless marked otherwise, the commands work in both PowerShell and POSIX shells. Inspect `criterion`, `target`, `outcome` and `reason` in `critx.examination/1`. On exit `2`, [resolve the refusal](/cert/integration/) before comparing findings.
+## Audit a flat inventory
 
-## Audit four files
-
-Check whether the shipped assurance-case files match the lengths and SHA-256 digests recorded in their flat inventory:
+1. Compare the four files in `examples/assurance-case/` against their sealed byte lengths and SHA-256 digests. Expect exit `0` and four `bytes` `Pass: matched` rows; if any file fails with `missing_body` or `binding_mismatch` (exit `1`), restore the exact original before inspecting `case.json`:
 
 ```sh
-critx-cert audit examples/assurance-case/inventory.json
+critx-cert audit examples/assurance-case/inventory.json --format text
 ```
-
-CERT exits `0` with four passing `bytes` rows covering `case.json`, `policy.json`, and both evidence files; byte agreement confirms file integrity without inspecting the argument inside `case.json`.
 
 :::heading level=2 id=prepare-the-report-examples
 Prepare the report examples
 :::
 
-Skip this step for an existing collection. For the scan, lint, test and run examples, use Python 3 once to unpack the synthetic originals and inventories:
+1. Materialize the disposable SARIF, Clippy, nextest, and two-run fixtures beneath a fresh `report-inputs` directory (skip this step when examining your own delivery). Expect exit `0` without running any external scanner or test harness; if `report-inputs` already exists, remove it or pick a new folder name:
 
 Windows PowerShell:
 
@@ -41,86 +37,87 @@ POSIX shell:
 python3 examples/report-inputs/prepare.py report-inputs
 ```
 
-The script writes inventories beneath `report-inputs` and refuses to overwrite an existing directory; it never launches a scanner or test runner.
-
 :::heading level=2 id=assess-a-mapped-scan
 Assess a mapped scan
 :::
 
-An empty SARIF findings array can look clean even when the scanner skipped half your codebase. Evaluate `scan.json` against two declared subjects, `A` and `B`, using a ReGen mapping and the `no-error-findings` preset:
+1. Evaluate `scan.json` (which carries an empty `findings` list yet completed only subject `A`) against declared scan subjects `A` and `B` under `no-error-findings`. Expect exit `1`: `A` passes while `B` stays `Unknown`, preventing an empty findings array from masking an unscanned target:
 
 ```sh
-critx-cert assess scan.json --input report-inputs/reports/inventory.json --reader sarif@2.1.0 --preset no-error-findings --mapping map.toml --scan-subject A --scan-subject B
+critx-cert assess scan.json --input report-inputs/reports/inventory.json --reader sarif@2.1.0 --preset no-error-findings --mapping map.toml --scan-subject A --scan-subject B --format text
 ```
-
-CERT exits `1`: `no-error-findings` passes for `A` and reports `unknown` for `B`, because the scan recorded completion only for `A` and an empty findings array gives no coverage for `B`.
 
 :::heading level=2 id=assess-a-lint-baseline
 Assess a lint baseline
 :::
 
-Check a Clippy JSON Lines stream against a scoped lint baseline (`lint-ratchet`) on a Linux scan:
+1. Check the Clippy JSON Lines stream (`scoped.jsonl`) against the scoped Linux lint baseline (`lint.json`) under `lint-ratchet`. Expect exit `1`: `clippy::needless_bool` fails as a new violation in `a.rs`, matches the ratified baseline in `b.rs`, flags a stale baseline entry in fixed `c.rs` alongside an unclassified `#[expect]` at `c.rs:0`, and leaves Windows-only `win.rs` unexamined:
 
 ```sh
-critx-cert assess scoped.jsonl --input report-inputs/reports/inventory.json --reader sarif@2.1.0 --preset lint-ratchet --mapping scoped.toml --lint-context lint.json
+critx-cert assess scoped.jsonl --input report-inputs/reports/inventory.json --reader sarif@2.1.0 --preset lint-ratchet --mapping scoped.toml --lint-context lint.json --format text
 ```
-
-CERT exits `1`: `clippy::needless_bool` is new in `a.rs`, still present and listed in `b.rs`, fixed yet stale in the baseline for `c.rs`, and unexamined in `win.rs`, while the suppression at `c.rs:0` stays unclassified. Only primary spans count as lint sites, and a Linux scan cannot verify a fix in Windows-only code.
 
 :::heading level=2 id=test-against-discovery
 Test against discovery
 :::
 
-Compare a saved `cargo-nextest` JUnit report (`suite.xml`) against its bound test discovery list (`list.json`):
+1. Reconcile `suite.xml` against the independent `cargo-nextest` discovery manifest `list.json`. Expect exit `1`: `["A", "tests::parse"]` fails with `divergent` (a failure followed by a passing retry on identical inputs), while omitted `["B", "tests::parse"]` fails `test-coverage` (`missing_result`) and leaves `test-member` `Unknown` (`missing_member`):
 
 ```sh
-critx-cert test suite.xml --input report-inputs/reports/inventory.json --reader nextest-junit --preset required-tests-passed --discovery list.json
+critx-cert test suite.xml --input report-inputs/reports/inventory.json --reader nextest-junit --preset required-tests-passed --discovery list.json --format text
 ```
 
-CERT exits `1`: binary `A`'s `tests::parse` fails with reason `divergent` because the report records both a failure and a passing retry on unchanged inputs, while binary `B`'s test has no recorded result, failing coverage (`missing_result`) and leaving its outcome `unknown` (`missing_member`).
+## Check Open Test Reporting, CycloneDX SBOMs, and ReGen deployment receipts
+
+Run these checks directly against the compliance fixtures shipped under `tests/fixtures/compliance/` ([browsable in the catalog](/cert/explore/)).
+
+1. Verify a closed Open Test Reporting XML event stream (`otr@1`). Expect exit `0` with `otr-test [["monitor-suite","deadline_alarm"]] Pass: successful` and `otr@1 [events-otr-1.xml] Pass: all_successful`; orphan `<started>` tags cause a refusal (exit `2`), while `SKIPPED`, `ABORTED`, or zero-leaf histories stay `Unknown` (exit `1`):
+
+```sh
+critx-cert test tests/fixtures/compliance/events-otr-1.xml --reader otr@1 --format text
+```
+
+2. Validate a CycloneDX 1.6 JSON SBOM (`cyclonedx@1.6`). Expect exit `0` with `cyclonedx@1.6 [sbom-cyclonedx-1.6.json] Pass: complete_sbom`; duplicate `bom-ref` identifiers, dangling dependency edges, or any `compositions[].aggregate` value other than `complete` withhold `Pass`:
+
+```sh
+critx-cert report tests/fixtures/compliance/sbom-cyclonedx-1.6.json --reader cyclonedx@1.6 --format text
+```
+
+3. Check a ten-format ReGen deployment projection receipt (`critx.workload-review/2`) such as `critx-workflow infra` consumes before provisioning verification runners, together with ReGen `/2` conversion metrics from the S-CORE exchange. Expect exit `0` (`Pass: projection-only-review` and `Pass` on `native`); blocked dispositions, failed secret screens, port/mount conflicts, or `applied: true` fail closed:
+
+```sh
+critx-cert report tests/fixtures/compliance/workload-review-v2.json --reader critx.workload-review/2 --format text
+critx-cert report examples/score-exchange/delivery/after/receive-metrics.json --reader regen.transformation-metrics/2 --format text
+```
+
+For inventory-bound requirement traces (`critx.trace-plan/1`) and integer basis-point source coverage (`critx.coverage-report/1`), pass `--input INVENTORY` under `critx-cert verify` as shown in the [cFS monitor](/cert/examples/cfs-monitor/) and [F Prime Health](/cert/examples/fprime-health/) workbenches.
 
 :::heading level=2 id=compare-two-recorded-runs
 Compare two recorded runs
 :::
 
-Verify that two distinct recorded attempts (`run-1.json` and `original.json`) agree on their selected baseline plan, inputs, allowlisted environment constraints, and reported member outcomes:
+1. Compare two recorded `critx.run/1` attempts (`run-1.json` and `original.json`) across separate baseline and attempt views using `--relation member-outcomes`. Expect exit `0` with a passing `receipt-comparison` row on `run-1.json`, confirming matching baseline plan, input digests, allowlisted environment observations, and JUnit member outcomes without rerunning either job (`--relation exact-bytes` requires byte-for-byte identical report outputs):
 
 ```sh
-critx-cert verify run-1.json --input report-inputs/runs/inventory.json --reader critx.run/1 --view baseline:plan.json=report-inputs/baseline/inventory.json --view attempt:run-1.json=report-inputs/runs/inventory.json --view attempt:original.json=report-inputs/runs/inventory.json --original original.json --relation member-outcomes --output report=suite.xml=nextest-junit
+critx-cert verify run-1.json --input report-inputs/runs/inventory.json --reader critx.run/1 --view baseline:plan.json=report-inputs/baseline/inventory.json --view attempt:run-1.json=report-inputs/runs/inventory.json --view attempt:original.json=report-inputs/runs/inventory.json --original original.json --relation member-outcomes --output report=suite.xml=nextest-junit --format text
 ```
-
-CERT exits `0` with a passing `receipt-comparison` row for `run-1.json` carrying reason `member-outcomes`; the two saved attempts match on environment, inputs, and outcomes without CERT rerunning or authenticating either execution.
 
 :::heading level=2 id=analyze-a-saved-review
 Analyze a saved review
 :::
 
-Select the required review units before examining the judgments. The first command prepares a new `review-inputs` directory with [the pinned source libraries](/cert/getting-started/). The second compares the saved review with the requirements:
+1. Materialize the disposable review package (`review-inputs`) using the [pinned sibling crates](/cert/getting-started/) and analyze `review.json` against independently selected `requirements.json`. Expect exit `1`: even though the edit-backed resolution checks out against before-and-after originals, two required review units are absent from the review:
 
 ```sh
 cargo --config ci/cargo-siblings.toml run --locked --no-default-features --example prepare -- review-inputs
-critx-cert analyze review.json --input review-inputs/fix/inventory.json --requirements requirements.json
+critx-cert analyze review.json --input review-inputs/fix/inventory.json --requirements requirements.json --format text
 ```
 
-CERT exits `1`: although the `still-blocked` finding carries a recorded resolution and the `fix` edit checks out against both before and after originals, two independently required review units are missing, so the review neither covers the full selection nor establishes reviewer independence.
-
-When a fix is committed at `HEAD`, extract both revisions directly from Git before inventorying the review package. Set `PKG` to your review package directory and write to the exact storage keys named by your review (use Git Bash on Windows, because Windows PowerShell 5.1 re-encodes redirected output):
-
-```sh
-mkdir -p "${PKG:?set PKG to the review package directory}/originals"
-git show HEAD^:repo/draft.md > "$PKG/originals/draft-1.md"
-git show HEAD:repo/draft.md > "$PKG/originals/draft-2.md"
-```
-
-Place `result.snapshot` at the package root under its original filename. Using the dispatch host's separate `critx-workflow decide WORK` output, supply the full `snapshot`, `examined_review`, and `requirements` bindings together with every witnessed `selected_routes` admission/receipt pair to [one examination](/cert/reference/#examine-a-delegated-review). Without dispatch pins, CERT describes only the supplied bytes and awards no independent credit; a separate turn by the same actor earns no credit, and a witnessed judgment never closes another origin's blocking finding (including when it cites only a deferred finding).
-
-To check which items inside a packet are covered by a saved review occurrence (`clean`), supply the packet's plan digest, the review occurrence ID, and the reviewer pins:
+2. Check item-level review coverage inside a wire packet (`review-inputs/packet/inventory.json`) against caller-selected `pins.json` and `--packet-plan-sha256`. Expect exit `1` with `kernel` passing (`current_clean_judgement`) and `spec` remaining `Unknown` (`in review set; not shown reviewed`):
 
 ```sh
 critx-cert analyze packet.json --input review-inputs/packet/inventory.json --reader critx-wire.packet/1 --packet-plan-sha256 aef0c4bf59fdde743cb84b7995bf08807639cf407f64bfc4be6ccaadecc32da1 --pins pins.json --packet-review clean --format text
 ```
-
-CERT exits `1` and emits the aggregate and per-item review rows:
 
 ```text
 packet-review-set [packet.json] Unknown: selected records, not independent route credit
@@ -128,4 +125,14 @@ packet-review [kernel] Pass: current_clean_judgement; review=clean.json unit="wh
 packet-review [spec] Unknown: in review set; not shown reviewed
 ```
 
-The `kernel` row cites `clean.json` and the exact judged bytes attributed to a user listed as a person in `pins.json`, while `spec` stays `Unknown` because no record shows it reviewed; the row neither authenticates that user nor establishes an independent review route.
+:::details summary="Extracting before-and-after Git originals and passing delegated review pins"
+When packaging an edit-backed review fix committed at `HEAD`, export exact pre-fix and post-fix bytes into the keys cited by the review (use POSIX `sh` or Git Bash rather than Windows PowerShell 5.1 redirection):
+
+```sh
+mkdir -p "${PKG:?set PKG to the review package directory}/originals"
+git show HEAD^:repo/draft.md > "$PKG/originals/draft-1.md"
+git show HEAD:repo/draft.md > "$PKG/originals/draft-2.md"
+```
+
+To verify independent cross-family delegation credit (`critx-workflow delegate`), pass the dispatch host's separate `critx-workflow decide WORK` bindings (`--examined-review`, `--requirements-binding`, `--snapshot-binding`, and every witnessed `--route-admission` / `--route-receipt` pair) in [one `analyze` invocation](/cert/reference/#examine-a-delegated-review).
+:::

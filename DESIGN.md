@@ -124,7 +124,7 @@ Use local Space Grotesk for headings and the wordmark, Exo 2 including its itali
 
 In the masthead, place the net beside Ares⁻¹ with **CERT documentation** below. Use the home link label “Ares inverse, CERT documentation home”. Preserve the Unicode release name in source. The template sets the exponent as a real superscript in the same face at half size and weight 500.
 
-On the overview, left-align **CritX CERT** beside the net with **Ares⁻¹** below the title. The lighter `CritX` uses the 380 weight axis. Size the net with `clamp(4rem, 15cqi, 8rem)` relative to the opening, not the viewport. Use the slogan from `docs/identity.toml` in the opening. Keep package and compatibility statements under **Versions**, out of headings and navigation.
+On the overview, left-align **CritX CERT** beside the net with **Ares⁻¹** below the title. The lighter `CritX` uses the 380 weight axis. Size the net with `clamp(4rem, 15cqi, 8rem)` relative to the opening, not the viewport. Use “Exposing theater, demonstrating rigor.” from `docs/identity.toml` in the opening. Keep package and compatibility statements under **Versions**, out of headings and navigation.
 
 ## Layout
 

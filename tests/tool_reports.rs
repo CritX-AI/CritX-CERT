@@ -205,3 +205,453 @@ fn an_unlocated_error_is_not_a_violation_at_every_subject() {
         );
     }
 }
+
+fn portable() -> serde_json::Value {
+    json!({"format":"critx.test-discovery/1","producer":"cmake-ctest","suites":[
+        {"suite":"medical-clock-c","status":"listed","cases":[
+            {"classname":"clock","name":"clock_units_and_floor","ignored":false}]}]})
+}
+
+fn junit_exam(xml: &str, list: &serde_json::Value) -> ExamResult<Examination> {
+    let mut files = Files::from([
+        ("report.xml".into(), xml.as_bytes().to_vec()),
+        ("list.json".into(), serde_json::to_vec(list).unwrap()),
+    ]);
+    let s = Selection {
+        subjects: vec![binding("report.xml", &files["report.xml"], "junit")],
+        discovery: vec![Bytes::of(key("list.json"), &files["list.json"])],
+        preset: Some("required-tests-passed".into()),
+        inventory: Some(seal(&mut files)),
+        ..Default::default()
+    };
+    evaluate(Purpose::Test, &s, &files)
+}
+
+const CLOCK: &str = "<testsuite name='medical-clock-c'><testcase classname='clock' name='clock_units_and_floor'/></testsuite>";
+
+#[test]
+fn google_test_execution_is_required_even_without_a_child_marker() {
+    for (attr, expected) in [
+        ("time='0.01'", true),
+        ("status='run' result='completed'", true),
+        ("status='notrun' result='suppressed'", false),
+        ("disabled='true'", false),
+        ("skipped='1'", false),
+        ("executed='false'", false),
+        ("enabled='0'", false),
+        ("result='suppressed'", false),
+    ] {
+        let xml = CLOCK.replace("/>", &format!(" {attr}/>"));
+        let e = junit_exam(&xml, &portable()).unwrap();
+        assert_eq!(e.complete(), expected, "{attr}");
+        assert!(e.obligations.iter().any(|r| r.criterion == "test-member"
+            && r.required
+            && r.reason
+                == if expected {
+                    "observed_pass"
+                } else {
+                    "not_executed"
+                }
+            && r.outcome
+                == if expected {
+                    Outcome::Pass
+                } else {
+                    Outcome::Unknown
+                }));
+    }
+    for xml in [
+        "<?xml version='1.0'?><?xml version='1.0'?><testsuite/>",
+        "<![CDATA[x]]><testsuite/>",
+        "<testsuite/><![CDATA[ ]]>",
+    ] {
+        assert_eq!(
+            observations("junit", xml.as_bytes()).unwrap_err().code,
+            Code::MalformedInput
+        );
+    }
+}
+
+#[test]
+fn passing_clock_does_not_cover_an_unavailable_rust_gate() {
+    let mut manifest = portable();
+    assert!(junit_exam(CLOCK, &manifest).unwrap().complete());
+    assert!(
+        !junit_exam(&CLOCK.replace("'clock'", "'another'"), &manifest)
+            .unwrap()
+            .complete()
+    );
+    manifest["suites"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({"suite":"medical-gate-rust","status":"unavailable","cases":[]}));
+    let exam = junit_exam(CLOCK, &manifest).unwrap();
+    assert!(!exam.complete());
+    assert!(exam.obligations.iter().any(|r| r.required
+        && r.outcome == Outcome::Unknown
+        && r.reason == "suite_not_listed:unavailable"));
+    assert!(exam.obligations.iter().any(|r| r.target
+        == r#"["medical-clock-c","clock","clock_units_and_floor"]"#
+        && r.outcome == Outcome::Pass));
+}
+
+#[test]
+fn discovery_rejects_duplicate_and_unrecognized_declarations() {
+    for field in ["extra", "producer", "suite", "case", "status"] {
+        let mut m = portable();
+        match field {
+            "extra" => m["suites"][0]["cases"][0]["extra"] = json!(true),
+            "producer" => m["producer"] = json!(" "),
+            "suite" => m["suites"] = json!([m["suites"][0], m["suites"][0]]),
+            "case" => {
+                m["suites"][0]["cases"] =
+                    json!([m["suites"][0]["cases"][0], m["suites"][0]["cases"][0]]);
+            }
+            _ => m["suites"][0]["status"] = json!("partial"),
+        }
+        assert_eq!(
+            junit_exam(CLOCK, &m).unwrap_err().code,
+            Code::MalformedInput
+        );
+    }
+}
+
+#[test]
+fn expression_filter_does_not_remove_a_required_member() {
+    let m = json!({"rust-suites":{"medical-clock-c":{"status":"listed","testcases":{
+        "clock_units_and_floor":{}, "required":{"filter-match":{"status":"mismatch","reason":"expression"}}
+    }}}});
+    let e = junit_exam(CLOCK, &m).unwrap();
+    assert!(!e.complete());
+    assert!(
+        e.obligations
+            .iter()
+            .any(|r| r.required && r.reason == "filtered_out" && r.outcome == Outcome::Unknown)
+    );
+}
+
+fn scan(report: &serde_json::Value, preset: &str) -> ExamResult<Examination> {
+    let mut files = Files::from([
+        ("scan".into(), serde_json::to_vec(report).unwrap()),
+        ("A".into(), vec![0]),
+    ]);
+    let s = Selection {
+        inventory: Some(seal(&mut files)),
+        subjects: vec![binding("scan", &files["scan"], "sarif@2.1.0")],
+        preset: Some(preset.into()),
+        scan_subjects: vec![Bytes::of(key("A"), &files["A"])],
+        ..Default::default()
+    };
+    evaluate(Purpose::Assess, &s, &files)
+}
+
+fn sarif_run() -> serde_json::Value {
+    json!({"tool":{"driver":{"name":"scan"}},"invocations":[{"executionSuccessful":true}],"results":[]})
+}
+
+#[test]
+fn review_and_suppression_remain_visible_per_occurrence() {
+    let mut report = json!({"version":"2.1.0","runs":[sarif_run()]});
+    let finding = json!({"ruleId":"r","message":{"text":"review"},"level":"error","baselineState":"unchanged",
+        "suppressions":[{"kind":"external","status":"accepted","justification":"producer statement"}]});
+    let results = report["runs"][0]["results"].as_array_mut().unwrap();
+    results.extend([finding.clone(), finding]);
+    for kind in [
+        "fail",
+        "pass",
+        "review",
+        "open",
+        "informational",
+        "notApplicable",
+    ] {
+        results.push(json!({"ruleId":"r","kind":kind,"message":{},"level":"note"}));
+    }
+    let e = scan(&report, "no-error-findings").unwrap();
+    for reason in ["review_required", "suppressed_error_unreviewed"] {
+        assert_eq!(
+            e.obligations
+                .iter()
+                .filter(|r| r.reason == reason && r.required && r.outcome == Outcome::Unknown)
+                .count(),
+            2
+        );
+    }
+    let rows = &e.options["reports"][0]["observations"]["runs"][0]["rows"];
+    assert_eq!(rows[0]["source"]["kind"], "fail");
+    assert_eq!(rows[0]["source"]["baselineState"], "unchanged");
+    assert_eq!(rows[1]["source"]["suppressions"][0]["status"], "accepted");
+    report["runs"][0]["results"][0]["kind"] = json!("unknown");
+    assert_eq!(
+        scan(&report, "no-error-findings").unwrap_err().code,
+        Code::MalformedInput
+    );
+}
+
+#[test]
+fn an_error_notification_or_failed_sibling_blocks_completion() {
+    for invocation in [
+        json!({"executionSuccessful":false}),
+        json!({"executionSuccessful":true,"toolExecutionNotifications":[{"level":"error"}]}),
+        json!({"executionSuccessful":true,"toolConfigurationNotifications":[{"level":"error"}]}),
+    ] {
+        let mut report = json!({"version":"2.1.0","runs":[sarif_run(),sarif_run()]});
+        report["runs"][1]["invocations"][0] = invocation;
+        let e = scan(&report, "no-error-findings").unwrap();
+        assert!(!e.complete());
+        assert!(e.obligations.iter().any(|r| r.required
+            && r.reason == "reported_incomplete"
+            && r.outcome == Outcome::Unknown));
+    }
+}
+
+#[test]
+fn failed_or_aborted_sarif_invocation_never_earns_pass_under_either_preset() {
+    let warning = json!({"ruleId":"r","level":"warning","message":{"text":"warn"}});
+    for (invocations, results) in [
+        (
+            json!([{"executionSuccessful":false}]),
+            Some(json!([warning])),
+        ),
+        (
+            json!([{"executionSuccessful":true},{"executionSuccessful":false}]),
+            Some(json!([warning])),
+        ),
+        (
+            json!([{"executionSuccessful":true,"toolExecutionNotifications":[{"level":"error"}]}]),
+            Some(json!([warning])),
+        ),
+        (
+            json!([{"executionSuccessful":true,"toolConfigurationNotifications":[{"level":"error"}]}]),
+            Some(json!([warning])),
+        ),
+        (json!([{"executionSuccessful":false}]), None),
+    ] {
+        let mut run = json!({
+            "tool":{"driver":{"name":"scan"}},
+            "invocations": invocations
+        });
+        if let Some(res) = results {
+            run["results"] = res;
+        }
+        let report = json!({"version":"2.1.0","runs":[run]});
+        for preset in ["no-error-findings", "lint-ratchet"] {
+            let mut files = Files::from([
+                ("scan".into(), serde_json::to_vec(&report).unwrap()),
+                ("A".into(), vec![0]),
+            ]);
+            let s = Selection {
+                inventory: Some(seal(&mut files)),
+                subjects: vec![binding("scan", &files["scan"], "sarif@2.1.0")],
+                preset: Some(preset.into()),
+                scan_subjects: if preset == "no-error-findings" {
+                    vec![Bytes::of(key("A"), &files["A"])]
+                } else {
+                    vec![]
+                },
+                ..Default::default()
+            };
+            let e = evaluate(Purpose::Assess, &s, &files).unwrap();
+            assert!(!e.complete(), "{preset}");
+            assert!(
+                e.obligations.iter().any(|r| r.required
+                    && r.criterion == "completion"
+                    && r.reason == "reported_incomplete"
+                    && r.outcome == Outcome::Unknown),
+                "{preset}"
+            );
+            assert!(
+                !e.obligations
+                    .iter()
+                    .any(|r| r.criterion == preset && r.outcome == Outcome::Pass),
+                "{preset}"
+            );
+        }
+    }
+    let missing_flag = json!({"version":"2.1.0","runs":[{"tool":{"driver":{"name":"scan"}},"invocations":[{}],"results":[]}]});
+    assert_eq!(
+        observations("sarif@2.1.0", missing_flag.to_string().as_bytes())
+            .unwrap_err()
+            .code,
+        Code::MalformedInput
+    );
+    let missing_results_on_pass = json!({"version":"2.1.0","runs":[{"tool":{"driver":{"name":"scan"}},"invocations":[{"executionSuccessful":true}]}]});
+    assert_eq!(
+        observations(
+            "sarif@2.1.0",
+            missing_results_on_pass.to_string().as_bytes()
+        )
+        .unwrap_err()
+        .code,
+        Code::MalformedInput
+    );
+}
+
+#[test]
+fn native_sarif_cannot_supply_a_mapped_location() {
+    let mut report = json!({"version":"2.1.0","runs":[sarif_run()]});
+    report["runs"][0]["results"] = json!([{"ruleId":"r","message":{},"level":"error",
+        "locations":[{"file":{"value":"A"},"physicalLocation":{"artifactLocation":{"uri":"B"}}}]}]);
+    let e = scan(&report, "no-error-findings").unwrap();
+    assert!(
+        e.obligations
+            .iter()
+            .any(|r| r.criterion == "no-error-findings"
+                && r.target == "A"
+                && r.outcome == Outcome::Unknown)
+    );
+}
+
+#[test]
+fn empty_lint_population_is_unknown_even_with_an_empty_baseline() {
+    for runs in [json!([]), json!([sarif_run()])] {
+        let report = json!({"version":"2.1.0","runs":runs});
+        let mut files = Files::from([
+            ("scan".into(), serde_json::to_vec(&report).unwrap()),
+            ("classes".into(), br#"{"classes":[]}"#.to_vec()),
+        ]);
+        let context = json!({"report":Bytes::of(key("scan"),&files["scan"]),"target":"x","features":[],
+            "baseline":[],"items":[],"suppressions":[],"classes":Bytes::of(key("classes"),&files["classes"])});
+        files.insert("context".into(), serde_json::to_vec(&context).unwrap());
+        let s = Selection {
+            inventory: Some(seal(&mut files)),
+            subjects: vec![binding("scan", &files["scan"], "sarif@2.1.0")],
+            preset: Some("lint-ratchet".into()),
+            lint_context: Some(Bytes::of(key("context"), &files["context"])),
+            ..Default::default()
+        };
+        let e = evaluate(Purpose::Assess, &s, &files).unwrap();
+        assert!(!e.complete());
+        assert!(
+            e.obligations
+                .iter()
+                .any(|r| r.required && r.reason == "empty_run" && r.outcome == Outcome::Unknown)
+        );
+    }
+}
+
+#[test]
+fn bound_map_fields_preserve_execution_and_review_markers() {
+    let source = br#"{"rows":[{"suite":"s","name":"n","outcome":"passed","status":"notrun","kind":"review","level":"note","state":"new"}]}"#;
+    for (reader, fields) in [
+        (
+            "junit",
+            "suite='suite:string'\ncase='name:string'\noutcome='outcome:string'\nstatus='status:string'",
+        ),
+        (
+            "sarif@2.1.0",
+            "rule='name:string'\nkind='kind:string'\nlevel='level:string'\nbaselineState='state:string'",
+        ),
+    ] {
+        let map = format!("source='json'\ndialect='{reader}'\nrows='$.rows'\n[fields]\n{fields}\n");
+        let files = Files::from([
+            ("raw".into(), source.to_vec()),
+            ("map".into(), map.as_bytes().to_vec()),
+        ]);
+        let result = tool_report::read(
+            reader,
+            &Bytes::of(key("raw"), source),
+            Some(&Bytes::of(key("map"), map.as_bytes())),
+            &set(&files),
+            &Limits::default(),
+        )
+        .unwrap();
+        let row = &result.runs[0].rows[0];
+        if reader == "junit" {
+            assert_eq!(row.outcomes, ["not_executed"]);
+        } else {
+            assert_eq!(row.source["kind"], "review");
+            assert_eq!(row.source["baselineState"], "new");
+        }
+    }
+}
+
+#[test]
+fn mapped_sarif_aborted_invocation_never_earns_pass() {
+    let mapping = concat!(
+        "source='sarif@2.1.0'\n",
+        "dialect='sarif@2.1.0'\n",
+        "rows='$.results'\n",
+        "completion='$.properties.complete:boolean'\n",
+        "completed_subjects='$.runs[*].artifacts[*].location.uri:string'\n",
+        "[fields]\n",
+        "rule='ruleId:string'\n",
+        "level='level:string'\n",
+    );
+    let eval_mapped = |report: &serde_json::Value, preset: &str| {
+        let mut files = Files::from([
+            ("scan.sarif".into(), serde_json::to_vec(report).unwrap()),
+            ("map.toml".into(), mapping.as_bytes().to_vec()),
+            ("A".into(), vec![0]),
+        ]);
+        let s = Selection {
+            inventory: Some(seal(&mut files)),
+            subjects: vec![binding("scan.sarif", &files["scan.sarif"], "sarif@2.1.0")],
+            mapping: Some(Bytes::of(key("map.toml"), &files["map.toml"])),
+            preset: Some(preset.into()),
+            scan_subjects: if preset == "no-error-findings" {
+                vec![Bytes::of(key("A"), &files["A"])]
+            } else {
+                vec![]
+            },
+            ..Default::default()
+        };
+        evaluate(Purpose::Assess, &s, &files).unwrap()
+    };
+
+    // Control: successful SARIF invocation with empty results passes no-error-findings.
+    let mut clean_run = sarif_run();
+    clean_run["artifacts"] = json!([{"location": {"uri": "A"}}]);
+    let clean = json!({"version":"2.1.0","properties":{"complete":true},"runs":[clean_run]});
+    assert!(eval_mapped(&clean, "no-error-findings").complete());
+
+    // Failed executionSuccessful (single or sibling run) or error notification blocks Pass
+    // even when results is empty and the mapping itself selects a true completion flag.
+    for runs in [
+        json!([{
+            "tool": {"driver": {"name": "scan"}},
+            "invocations": [{"executionSuccessful": false}],
+            "artifacts": [{"location": {"uri": "A"}}],
+            "results": []
+        }]),
+        json!([
+            {
+                "tool": {"driver": {"name": "scan"}},
+                "invocations": [{"executionSuccessful": true}],
+                "artifacts": [{"location": {"uri": "A"}}],
+                "results": []
+            },
+            {
+                "tool": {"driver": {"name": "scan"}},
+                "invocations": [{"executionSuccessful": false}],
+                "artifacts": [],
+                "results": []
+            }
+        ]),
+        json!([{
+            "tool": {"driver": {"name": "scan"}},
+            "invocations": [{"executionSuccessful": true, "toolExecutionNotifications": [{"level": "error"}]}],
+            "artifacts": [{"location": {"uri": "A"}}],
+            "results": []
+        }]),
+    ] {
+        let aborted = json!({"version": "2.1.0", "properties": {"complete": true}, "runs": runs});
+        for preset in ["no-error-findings", "lint-ratchet"] {
+            let e = eval_mapped(&aborted, preset);
+            assert!(!e.complete(), "{preset}");
+            assert!(
+                e.obligations.iter().any(|r| {
+                    r.required
+                        && r.criterion == "completion"
+                        && r.reason == "reported_incomplete"
+                        && r.outcome == Outcome::Unknown
+                }),
+                "{preset}"
+            );
+            assert!(
+                !e.obligations
+                    .iter()
+                    .any(|r| r.criterion == preset && r.outcome == Outcome::Pass),
+                "{preset}"
+            );
+        }
+    }
+}

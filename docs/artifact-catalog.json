@@ -11,6 +11,15 @@
       "boundary": "Shape, not acceptance."
     },
     {
+      "id": "cert-test-discovery-schema",
+      "label": "Test discovery schema",
+      "family": "cert",
+      "kind": "schema",
+      "source": "schemas/test-discovery.schema.json",
+      "summary": "Declare suites and test cases independently of the JUnit results.",
+      "boundary": "CERT also checks unique suite and case identities. An enumerated case still needs an execution result."
+    },
+    {
       "id": "cert-examination-example",
       "label": "Empty audit",
       "family": "cert",
@@ -36,8 +45,8 @@
       "family": "cert",
       "kind": "model",
       "source": "assurance-case.json",
-      "summary": "Inspect the goals, open work and source bindings for the examiner.",
-      "boundary": "Design evidence alone cannot establish behavior on a target."
+      "summary": "Inspect the complete GSN /2 goals, defeated ADD handoff challenge, and nineteen Solution bindings across eighteen SHA-256 originals.",
+      "boundary": "Repository verification records establish design and test properties; target deployment acceptance remains a separate human decision."
     },
     {
       "id": "isolette-case",
@@ -158,6 +167,33 @@
       "source": "examples/score-exchange/provenance.json",
       "summary": "Pinned Eclipse requirements, API excerpts and notices.",
       "boundary": "The adapter is a separate example."
+    },
+    {
+      "id": "cert-workload-review-v2",
+      "label": "Workload review receipt (v2)",
+      "family": "cert",
+      "kind": "example",
+      "source": "tests/fixtures/compliance/workload-review-v2.json",
+      "summary": "Projection-only deployment receipt with dispositions, secret screening, and conflict checks.",
+      "boundary": "Projection review checks static declaration parity; it grants neither deployment authority nor runtime equivalence."
+    },
+    {
+      "id": "cert-cyclonedx-sbom",
+      "label": "CycloneDX 1.6 SBOM example",
+      "family": "cert",
+      "kind": "example",
+      "source": "tests/fixtures/compliance/sbom-cyclonedx-1.6.json",
+      "summary": "Complete CycloneDX 1.6 JSON SBOM with unique component refs, resolved dependency edges, and SHA-256 digests.",
+      "boundary": "Structural SBOM verification checks graph closure, digest syntax, and declared completeness; it does not audit upstream provenance."
+    },
+    {
+      "id": "cert-otr-events",
+      "label": "Open Test Reporting history",
+      "family": "cert",
+      "kind": "source",
+      "source": "tests/fixtures/compliance/events-otr-1.xml",
+      "summary": "Closed Open Test Reporting XML history pairing every started test with one finished result.",
+      "boundary": "Event closure verifies the recorded tree and leaf outcomes without rerunning the suite or authenticating the runner."
     }
   ]
 }

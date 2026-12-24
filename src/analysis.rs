@@ -366,6 +366,47 @@ fn advisory(
     });
 }
 
+// Memoize shared resolution tails. The protocol admits only acyclic
+// chains. Mark a pending tail before following it to bound the walk.
+pub(crate) fn disposition_roots(
+    review: &p::review::Review,
+) -> BTreeMap<&str, &p::review::Disposition> {
+    let by_id: BTreeMap<_, _> = review
+        .dispositions
+        .iter()
+        .map(|d| (d.id.as_str(), d))
+        .collect();
+    let mut roots = BTreeMap::new();
+    for start in &review.dispositions {
+        let mut current = start;
+        let mut path = Vec::new();
+        loop {
+            if let Some(&known) = roots.get(current.id.as_str()) {
+                current = known;
+                break;
+            }
+            let Action::Resolve {
+                support: Resolution::Disposition(id),
+                ..
+            } = &current.action
+            else {
+                break;
+            };
+            let Some(&next) = by_id.get(id.as_str()) else {
+                break;
+            };
+            roots.insert(current.id.as_str(), current);
+            path.push(current.id.as_str());
+            current = next;
+        }
+        for id in path {
+            roots.insert(id, current);
+        }
+        roots.insert(start.id.as_str(), current);
+    }
+    roots
+}
+
 fn review_findings(
     r: &RecordRef,
     review: &p::review::Review,
@@ -377,27 +418,18 @@ fn review_findings(
     let closed = p::review::closed_remarks(c, |a, b| {
         a.text == b.text && a.kind == b.kind && a.criterion == b.criterion && a.anchor == b.anchor
     });
-    let dispositions: BTreeMap<_, _> = review
-        .dispositions
-        .iter()
-        .map(|d| (d.id.as_str(), d))
-        .collect();
+    let roots = disposition_roots(review);
+    let mut by_remark = BTreeMap::new();
+    for d in &review.dispositions {
+        by_remark.entry(d.remark.as_str()).or_insert(d);
+    }
+    let evidence: BTreeMap<_, _> = review.evidence.iter().map(|e| (e.key(), e)).collect();
     for m in &review.remarks {
-        let disposition = review.dispositions.iter().find(|d| d.remark == m.id);
+        let disposition = by_remark.get(m.id.as_str()).copied();
         let is_closed = closed.contains(m.id.as_str());
-        let mut root = disposition;
-        while let Some(p::review::Disposition {
-            action:
-                Action::Resolve {
-                    support: Resolution::Disposition(id),
-                    ..
-                },
-            ..
-        }) = root
-        {
-            root = dispositions.get(id.as_str()).copied();
-        }
-        let rejection = root.filter(|d| matches!(d.action, Action::Reject { .. }));
+        let rejection = disposition
+            .and_then(|d| roots.get(d.id.as_str()).copied())
+            .filter(|d| matches!(d.action, Action::Reject { .. }));
         let entitled = rejection.is_none_or(|d| {
             review
                 .origins
@@ -417,7 +449,7 @@ fn review_findings(
         });
         let mut ev = vec![raw(r)];
         for key in &m.evidence {
-            if let Some(e) = review.evidence.iter().find(|e| e.key() == key) {
+            if let Some(&e) = evidence.get(key) {
                 let b = match e {
                     p::review::Evidence::Record(r) => raw(r),
                     p::review::Evidence::Raw(b) => b.clone(),
@@ -612,9 +644,14 @@ fn citation(rr: &RecordRef) -> Citation {
     (rr.key.clone(), rr.sha256.clone(), rr.byte_len)
 }
 type IndexedRows = BTreeMap<(String, String, critx_wire::Sha256Hex), bool>;
+struct IndexedExam {
+    policy: Option<RecordRef>,
+    profile: Option<RecordRef>,
+    rows: IndexedRows,
+}
 #[derive(Default)]
 pub(crate) struct SupportCache {
-    exams: BTreeMap<Citation, Option<(Option<RecordRef>, IndexedRows)>>,
+    exams: BTreeMap<Citation, Option<IndexedExam>>,
     records: BTreeMap<Citation, Rc<p::Record>>,
     inventories: BTreeMap<Citation, Rc<BTreeMap<Key, Bytes>>>,
     input_identities: BTreeMap<Citation, critx_wire::Sha256Hex>,
@@ -706,7 +743,7 @@ impl SupportCache {
             self.record(r, view, set, limits).map(|_| ())
         } else {
             self.spend_bytes(r, r.byte_len)?;
-            examine::decode_native(r, body, limits)
+            examine::decode_native(r, body, limits, &mut self.nodes)
         };
         let result = result.map_err(|e| examine::bound_location(e, limits.artifacts.max_key_bytes));
         self.native_results.insert(key, result.clone());
@@ -818,6 +855,98 @@ fn check_hash(c: &FrozenCheck) -> ExamResult<critx_wire::Sha256Hex> {
         c,
     )?))
 }
+fn policy_sha256(bytes: &[u8], limits: &Limits) -> Option<String> {
+    let value = critx_wire::parse_bounded_json(bytes, limits.json).ok()?;
+    value
+        .as_object()?
+        .get("policy_sha256")?
+        .as_str()
+        .filter(|sha| !sha.is_empty())
+        .map(str::to_owned)
+}
+fn guidelines_policy_matches(
+    run_guidelines: &Bytes,
+    target_guidelines: &Bytes,
+    run_set: Option<&ArtifactSet<'_>>,
+    (delivery, baseline): (Option<&ArtifactSet<'_>>, Option<&ArtifactSet<'_>>),
+    limits: &Limits,
+) -> bool {
+    if run_guidelines == target_guidelines {
+        return true;
+    }
+    let Some(old_raw) = run_set.and_then(|s| s.bind_bytes(run_guidelines).ok()) else {
+        return false;
+    };
+    let Some(new_raw) = delivery
+        .and_then(|s| s.bind_bytes(target_guidelines).ok())
+        .or_else(|| baseline.and_then(|s| s.bind_bytes(target_guidelines).ok()))
+    else {
+        return false;
+    };
+    matches!(
+        (policy_sha256(old_raw, limits), policy_sha256(new_raw, limits)),
+        (Some(old_sha), Some(new_sha)) if old_sha == new_sha
+    )
+}
+fn verifier_inputs_current(
+    c: &p::Criterion,
+    plan: &p::Plan,
+    d: &p::Decision,
+    (run_key, run): (&Key, &p::Run),
+    (entries, snapshot): (&BTreeMap<Key, Bytes>, &BTreeMap<Key, Bytes>),
+    views: &BindingViews<'_>,
+    limits: &Limits,
+) -> bool {
+    let delivery = views.sets.get(&ViewId::Delivery);
+    let baseline = views.sets.get(&ViewId::Baseline(d.plan.key.clone()));
+    let run_set = input_set(views, run_key).ok().map(|(_, s)| s);
+    let guidelines_key = &plan.context.guidelines.key;
+    if let Some(run_guidelines) = entries.get(guidelines_key)
+        && !guidelines_policy_matches(
+            run_guidelines,
+            &plan.context.guidelines,
+            run_set,
+            (delivery, baseline),
+            limits,
+        )
+    {
+        return false;
+    }
+    if let Some(run_profile) = entries.get(&plan.context.profile.key)
+        && run_profile != &raw(&plan.context.profile)
+    {
+        return false;
+    }
+    for (key, run_entry) in entries {
+        let is_subject = key == &c.subject
+            || run
+                .selection
+                .as_ref()
+                .is_some_and(|sel| sel.subjects.values().flatten().any(|s| s == key));
+        if is_subject {
+            continue;
+        }
+        let Some(snap_entry) = snapshot.get(key) else {
+            continue;
+        };
+        if run_entry == snap_entry {
+            continue;
+        }
+        if key == guidelines_key
+            && guidelines_policy_matches(
+                run_entry,
+                snap_entry,
+                run_set,
+                (delivery, baseline),
+                limits,
+            )
+        {
+            continue;
+        }
+        return false;
+    }
+    true
+}
 #[expect(
     clippy::too_many_lines,
     reason = "baseline site (ci/lint-sites.toml): checks the complete decision denominator in plan order against its cited evidence."
@@ -886,7 +1015,11 @@ pub(crate) fn decision_support(
                                 row.outcome == Outcome::Pass && !row.evidence.is_empty();
                         }
                     }
-                    Some((e.policy, rows))
+                    Some(IndexedExam {
+                        policy: e.policy,
+                        profile: e.profile,
+                        rows,
+                    })
                 } else {
                     None
                 };
@@ -973,12 +1106,26 @@ pub(crate) fn decision_support(
                     }
                     matched = true;
                     let index = (c.id.clone(), target.to_owned(), check_hash(&frozen)?);
+                    let inputs_current = verifier_inputs_current(
+                        c,
+                        plan,
+                        d,
+                        (&rr.key, run),
+                        (entries, &snapshot),
+                        views,
+                        limits,
+                    );
                     let supported = run.outcome == p::Outcome::Completed
+                        && inputs_current
                         && !exams.is_empty()
                         && exams.iter().all(|(_, e)| {
-                            e.as_ref().is_some_and(|(policy, rows)| {
-                                policy.as_ref() == Some(&check.policy)
-                                    && rows.get(&index) == Some(&true)
+                            e.as_ref().is_some_and(|exam| {
+                                exam.policy.as_ref() == Some(&check.policy)
+                                    && exam
+                                        .profile
+                                        .as_ref()
+                                        .is_none_or(|prof| prof == &plan.context.profile)
+                                    && exam.rows.get(&index) == Some(&true)
                             })
                         });
                     let i = out.check_index(frozen);
@@ -1106,7 +1253,7 @@ pub(crate) fn runs(
                         let i = out.check_index(frozen);
                         let evaluated = preset == Some(check.predicate.as_str())
                             && predicates.contains_key(&r.key)
-                            && (preset != Some("no-error-findings")
+                            && (!matches!(preset, Some("no-error-findings" | "lint-ratchet"))
                                 || sel
                                     .and_then(|s| s.scan_subjects.as_ref())
                                     .is_some_and(|keys| keys.contains(&c.subject)))

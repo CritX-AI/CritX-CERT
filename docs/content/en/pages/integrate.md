@@ -1,20 +1,20 @@
 +++
-title = "Run CERT in CI or over MCP"
-description = "Preserve the case check’s status and canonical output in shell scripts. Select an MCP root or inline originals and handle transport limits."
+title = "Automate CI and MCP"
+description = "Preserve CERT exit codes and canonical JSON bytes in CI pipelines, and run rooted or inline examinations over the MCP stdio server."
 template = "page.html"
 slug = "integrate"
 nav = "integrate"
 parent_url = "/cert/"
 parent_title = "CERT"
-crumb = "CLI and MCP"
+crumb = "CI and MCP"
 +++
 
-Use the CLI when CI already stages original files. Use MCP for a host that supplies files or bounded byte strings over stdio. A [Rust caller](/cert/library/) can pass its selection and bytes directly to the library.
+Run `critx-cert` in CI jobs when original artifacts are staged on disk, launch `critx-cert-mcp` for coding agents and review harnesses communicating over JSON-RPC stdio, or [call `critx_cert::examine` directly in Rust](/cert/library/). All three entry points execute the exact same examination kernel and produce byte-identical canonical `critx.examination/1` JSON.
 
-## Keep the examination when CI stops
+## Preserve canonical JSON and exit codes in CI scripts
 
-1. Configure the job with the expected case key, inventory path and required checks. Keep these choices in the job configuration, outside the delivery. Stage the originals under `delivery/` and use a fresh working directory for each job.
-2. Run the [whole-case check](/cert/assurance-cases/#case-check) in a dedicated script. Capture stdout outside `delivery/`. The script must return CERT’s status even if the runner normally stops at the first nonzero exit.
+1. Pin the expected case key, inventory path, discovery manifest, and reader flags inside your CI workflow definition rather than reading them from an untrusted script inside the delivery (`AoU-6`). Stage incoming files into a clean `delivery/` directory per job.
+2. Run [`assurance-case-check`](/cert/assurance-cases/#case-check) while capturing stdout outside `delivery/` and preserving CERT's nonzero exit code past shell `errexit` settings:
 
 ### POSIX shell
 
@@ -33,32 +33,18 @@ critx-cert assurance-case-check case.json --input delivery/inventory.json --form
 exit $LASTEXITCODE
 ```
 
-PowerShell 7.4 and newer preserve native stdout bytes on redirection. In Windows PowerShell 5.1 and earlier PowerShell 7 releases, let the runner capture the native stream directly or use the library’s canonical encoder. Text redirection can change the bytes.
+Use PowerShell 7.4+ for `>` stdout redirection on Windows; Windows PowerShell 5.1 and PowerShell 7.0–7.3 transcode redirected text and alter canonical SHA-256 digests.
 
-3. Configure the runner to retain `case-result.json` even on failure. Check that the command ran and the file contains the expected record. Exit `0` means all required rows passed; exit `1` retains a non-passing examination. On `2`, surface the JSON refusal if present. If stderr reports an output failure, discard the capture and check the destination. A missing executable or failed capture is a job error, not evidence about the case.
-4. For a test viewer, run the same selection on the same originals with `--format junit`. Check the status before importing the output: a refusal is JSON, not a JUnit document. Keep [canonical JSON](/cert/integration/) for later comparison.
-
-A job that requires test coverage should also [compare discovery with the saved report](/cert/workflows/#ci). A case can cite the exact report without checking every member in it.
-
-## Check a file on disk
-
-1. From the CERT checkout, run a structural check on the release index case. Expect a passing validation of `case.json`. If CERT cannot find the key, check the [inventory](term:inventory) beside the case, not the current directory.
-
-```sh
-critx-cert report case.json --input examples/assurance-case/inventory.json --reader critx.assurance-case/2 --format text
-```
-
-2. [Assess the same case](/cert/assurance-cases/). Look for `Unknown` completeness even though the file passed the structural check. If the outcomes differ, check that the policy and case came from the same example.
-
-The CLI takes a filesystem path for `--input` but logical keys for the entry, policy and requirements. For records from several stages, supply [one inventory per view](/cert/inputs/).
+3. Archive `case-result.json` as a build artifact on both exit `0` (all required obligations passed) and exit `1` (examination completed with unmet or unknown rows). On exit `2`, inspect stderr: if a write or flush error occurred, discard `case-result.json` (`CX-DOC-DIAG-EXIT`); otherwise retain the JSON refusal record and repair the invocation.
+4. When a CI dashboard expects JUnit XML, run a second presentation pass with `--format junit` on the same staged originals after checking that exit status is `0` or `1` (refusals on exit `2` always emit JSON) and keep `case-result.json` as the canonical evidence record. Pair the case gate with [discovery-backed test reconciliation](/cert/workflows/#ci) whenever test-suite completeness is required.
 
 :::heading level=2 id=case-check-mcp
-Check the same case over MCP
+Run the same examination over MCP (`critx-cert-mcp`)
 :::
 
-1. Set the MCP host’s command to the absolute path of `critx-cert-mcp`. Pass `--root` followed by the absolute path of `examples/assurance-case`. The server waits for the host’s initialize request; it does not print a prompt.
-2. Call `critx_cert_capabilities`. Look for `assurance_case_check` and the `critx.assurance-case/2` reader. If the check is absent, check the [server build](/cert/features/).
-3. Call `critx_cert_evaluate` with these arguments. The inventory path is relative to the server root. The check selects the `/2` reader.
+1. Configure your MCP client to spawn the absolute path to `critx-cert-mcp` with `--root` set to the absolute path of `examples/assurance-case`. The stdio server emits zero startup banners on stdout and waits for JSON-RPC initialization (`CX-DOC-DIAG-LOG`).
+2. Call `critx_cert_capabilities` and confirm that `assurance_case_check` is enabled and `critx.assurance-case/2` appears under `purposes.analyze`; if an optional reader is absent, check your [compiled crate features](/cert/features/).
+3. Call `critx_cert_evaluate` with the whole-case gate parameters (`input` resolves relative to `--root`):
 
 ```json
 {
@@ -68,8 +54,8 @@ Check the same case over MCP
 }
 ```
 
-4. Inspect the required rows in structured content. Expect a non-passing `critx.examination/1` record, also returned as canonical JSON in text content. The open restart claim is a finding, not a transport error. To trace it, add `"gsn": "G-restart"` to `options`. A local node or link ID adds detail without narrowing the check.
-5. For comparison, call `critx_cert_evaluate` with the structural request below. Expect a pass: the case is valid even though the argument is incomplete. If either call returns a refusal instead of an examination, follow its location and `next` action.
+4. Read `structuredContent` (and canonical JSON `content[0].text`): expect `isError: false` with a non-passing `critx.examination/1` record because `G-restart` is undeveloped; an unmet obligation is a valid examination result rather than a tool error. Add `"gsn": "G-restart"` inside `options` to attach the focus trace without dropping any obligations.
+5. Compare structural validation alone by calling `report`: expect `isError: false` and all required rows passing. When CERT refuses a malformed request, `critx_cert_evaluate` sets `isError: true` and places the structured refusal (including `code`, `pointer`, and `next`) in `structuredContent` (`CX-DOC-AGENTS`):
 
 ```json
 {
@@ -79,22 +65,16 @@ Check the same case over MCP
 }
 ```
 
-For inline input, supply `artifacts` with each call. Each item has `path` and exactly one of `content` or `content_base64`. Include the inventory itself. Use Base64 when text handling could change the bytes. A nonempty `artifacts` list supplies the entire selection even on a rooted server. Omit it to use `--root`.
-
-Keep stdout for JSON-RPC frames. A CERT refusal sets `isError` and returns the refusal in `structuredContent`; an unmet obligation leaves `isError` false. If the host receives an invalid-parameters error or `isError` with only text, compare the tool name and `arguments` with `tools/list`.
-
-The server starts silently and exits `0` on orderly end of input. A startup or stream failure exits `2` with a diagnostic on stderr when available. Discard incomplete frames. A session exit code does not describe any examination; check each response against its request ID.
+For rootless or in-memory agent sandboxes, pass a non-empty `artifacts` array on `critx_cert_evaluate` (each item containing `path` and either UTF-8 `content` or binary `content_base64`, including `inventory.json` itself). A non-empty `artifacts` list supplies the entire closed input set and never falls through to `--root`.
 
 :::heading level=2 id=limits
-Check the transport limits
+Check transport and parser bounds
 :::
 
-| Transport | Input | Output |
+| Interface | Input budget | Output ceiling |
 | --- | --- | --- |
-| CLI | `limits.examination` | Choose JSON, text or JUnit. |
-| MCP with `--root` | Examination limits, subject to [filesystem rules](/cert/getting-started/#files) | Up to 64 MiB |
-| Inline MCP | Up to 65,536 files, 4 MiB per file and 64 MiB total | Up to 64 MiB |
+| CLI (`critx-cert`) | `limits.examination` per purpose and reader | Canonical JSON, text, or JUnit on stdout |
+| Rooted MCP (`--root`) | `limits.examination` subject to [confined file rules](/cert/getting-started/#files) | 64 MiB per response |
+| Inline MCP (`artifacts`) | Up to 65,536 entries, 4 MiB per file, 64 MiB aggregate | 64 MiB per response |
 
-Read `limits.examination.json` for the JSON byte, depth, node, string and container limits. A transport limit does not lift a reader’s own bound. The stdio transport also limits each incoming JSON-RPC line to 16 MiB, including the envelope and any Base64 expansion. It discards oversized lines before tool dispatch. Use a rooted request for larger inputs; splitting or reserializing an original changes its binding.
-
-Set `options.format` to `text` or `junit` for a rendered view. Preserve the [canonical record](/cert/integration/) for later comparisons.
+Inspect `limits.examination.json` in `capabilities` for exact JSON byte, nesting-depth, node-count, string, and container ceilings. Over stdio, `critx-cert-mcp` also enforces a 16 MiB per-line JSON-RPC frame ceiling (including Base64 overhead) and drops oversized frames prior to dispatch; use `--root` for multi-megabyte bundles rather than splitting or reformatting sealed files.

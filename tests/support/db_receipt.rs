@@ -59,6 +59,22 @@ fn record_contracts(sources: &mut Vec<Source>) -> Result<()> {
     Ok(())
 }
 
+fn bind_resource_closure(plan: &mut Value, limits: &Limits) -> Result<()> {
+    let provisional = serde_json::to_vec(plan)?;
+    let document = regen_formats::json::Document::parse(&provisional, limits)?;
+    let closure = regen_build::wire::with_plan(&document, |plan| {
+        let node = plan
+            .nodes
+            .first()
+            .ok_or_else(|| regen_core::Error::missing("forward"))?;
+        regen_build::resource_closure_sha256(node.resources)
+    })?;
+    *plan
+        .pointer_mut("/nodes/0/resources/closure_sha256")
+        .ok_or("closure")? = json!(closure);
+    Ok(())
+}
+
 fn assurance(sources: &mut Vec<Source>, policy: &ArtifactStorage) -> Result<Value> {
     let inputs: Vec<_> = sources
         .iter()
@@ -128,18 +144,7 @@ fn assurance(sources: &mut Vec<Source>, policy: &ArtifactStorage) -> Result<Valu
     let mut plan = json!({"format":"regen.build-plan/1","inputs":inputs,"destinations":[],"limits":limits,
         "nodes":[{"id":"forward","kind":"adapter","operation":operation,"inputs":ports,"outputs":outputs,"depends_on":[],
         "resources":{"format":"regen.resources/1","resolution":"portable-relative-exact/1","resources":resources,"closure_sha256":"0".repeat(64)}}]});
-    let provisional = serde_json::to_vec(&plan)?;
-    let document = regen_formats::json::Document::parse(&provisional, &limits)?;
-    let closure = regen_build::wire::with_plan(&document, |plan| {
-        let node = plan
-            .nodes
-            .first()
-            .ok_or_else(|| regen_core::Error::missing("forward"))?;
-        regen_build::resource_closure_sha256(node.resources)
-    })?;
-    *plan
-        .pointer_mut("/nodes/0/resources/closure_sha256")
-        .ok_or("closure")? = json!(closure);
+    bind_resource_closure(&mut plan, &limits)?;
     let resources = plan.pointer("/nodes/0/resources").ok_or("resources")?;
     let manifest = add(sources, "plan", "manifest", serde_json::to_vec(&plan)?)?;
     let invocation = json!({"format":"regen.invocation/1","request_id":"test","contract_major":1,"contract_minor":0,
@@ -225,6 +230,17 @@ fn database_wrapper_retains_verdicts_and_attributes_native_policy_rejection() ->
             assert!(!exam.options.contains_key("verified_report"));
         } else {
             assert_eq!(row.outcome, Outcome::Pass, "{row:?}");
+            assert!(!exam.complete());
+            for (dimension, outcome, reason) in [
+                ("structural_preservation", Outcome::Fail, "fail"),
+                ("input_isolation", Outcome::Unknown, "missing_dimension"),
+            ] {
+                assert!(exam.obligations.iter().any(|o| o.required
+                    && o.criterion == "dimension"
+                    && o.target == dimension
+                    && o.outcome == outcome
+                    && o.reason == reason));
+            }
             let verified = exam.options.get("verified_report").ok_or("report")?;
             assert_eq!(verified.get("report"), Some(&wrapper));
             assert_eq!(

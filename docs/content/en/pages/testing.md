@@ -1,63 +1,65 @@
 +++
-title = "Verify the examiner"
-description = "Run CERT's Cargo feature-matrix test suites, Windows filesystem fixtures, lint baseline checks, and local manual builds."
+title = "Verification and formal bounds"
+description = "Run CERT's six-configuration Cargo test matrix, bounded Kani proof digest checks, lint-site ratchet, offline manual verification, and worked-example reproducer."
 template = "page.html"
 slug = "testing"
 nav = "testing"
 parent_url = "/cert/"
 parent_title = "CERT"
-crumb = "Assurance and testing"
+crumb = "Verification and formal bounds"
 +++
 
-Select the reader, target and failure mode that matter for your intended use. Compare [CERT’s product case](/cert/product-case/) with the assertions in the relevant tests and the execution records for that build. For example, a proof receipt must not hide a missing JUnit result for the same revision.
+Cross-check [CERT's GSN `/2` product case](/cert/product-case/) against the exact requirement matrix (`docs/requirements.md`), bounded Kani proof records (`proofs/results.md`), and integration suites for your target triple and enabled crate features. Passing design tests on one host never substitute for native observations on another [qualified platform](/cert/getting-started/#supported-systems).
 
-## Trace a claim about CERT
+## Trace examiner invariants to tests and bounded proofs
 
-| Question | Where to look in the checkout | Limit |
+| Examiner question | Repository evidence | Scope boundary |
 | --- | --- | --- |
-| Can a passing proof hide an omitted test? | `docs/requirements.md`, AC-11-4, and the `parity` test comparing an empty and a passing report beside two proof receipts | The fixture exercises those records. It does not show general agreement between a model and compiled code. |
-| Can a delivery replace a missing baseline? | AC-04-3 and `tests/acceptance.rs` | The test varies views, native readers and record versions. A trace link alone records no test outcome. |
-| Which code did a proof cover? | `proofs/results.md` and `tests/proof_digests.rs` | Match the recorded source digest and read the named Kani harness’s assertions, input domain and unwind bound. A digest check does not rerun the proof. |
+| Can passing model proofs mask an omitted JUnit test? | `docs/requirements.md` (`AC-11-4`) and `tests/support/report_cases.rs` | Verifies that duplicate `critx-native/2` proof receipts earn zero test-member credit and never prove V5 source-to-model equivalence. |
+| Can delivery bytes silently stand in for an absent baseline? | `docs/requirements.md` (`AC-04-3`) and `tests/acceptance.rs` | Exercises isolated `Baseline`, `Attempt`, and `Delivery` views alongside explicit `--native` content validators. |
+| Which frozen kernel bytes did Kani verify? | `proofs/results.md` and `tests/proof_digests.rs` | Verifies exact SHA-256 digests across 26 bounded Kani harnesses (`src/attest.rs` unwind 4, `src/promotion.rs` unwind 6, `src/kernels.rs` unwind 22) and Lean 4 specifications without re-executing Kani. |
+| Do CLI and MCP run offline without ambient producers? | `G12` / `Sn13` (`tests/parity.rs`) and `examples/verify_examples.py` | Runs `critx-cert` and `critx-cert-mcp` with cleared environments in isolated temp directories over GSN `/2`, OTR, CycloneDX, and ReGen workload originals. |
 
-Compare the [CritX guidelines](https://critx.ai/guidelines/) with the evidence for your exact build. Match the target, [features](/cert/features/) and revision before reusing a result. In particular, a hosted Windows Server 2025 job is not a native Windows 11 observation. The [system examples](/cert/examples/) describe other software, not qualification of CERT.
+## Run the feature-matrix and trace checks
 
-## Exercise the selection
-
-From the CERT checkout root with the pinned Foundation and ReGen checkouts in place, run the minimal library test suite first:
+1. From the CERT repository root with the [pinned Foundation and ReGen checkouts](/cert/getting-started/) in place, run the pure library suite first, then exercise each shipped feature slice (`cli`, `mcp`, `cli,mcp,archive,review-graph`, `db-snapshots`, and `transformation-receipts`). Expect exit `0` across every slice:
 
 ```sh
 cargo --config ci/cargo-siblings.toml test --locked --no-default-features
+cargo --config ci/cargo-siblings.toml test --locked --no-default-features --features cli,mcp,archive,review-graph
+cargo --config ci/cargo-siblings.toml test --locked --all-features
 ```
 
-Repeat the test command with `--features cli`, `--features mcp`, and `--features cli,mcp,archive,review-graph` to cover the native catalog's four selections; CI and the lint check also exercise `--features db-snapshots` and `--features transformation-receipts` individually. `tests/acceptance.rs` covers inventory audits, lifecycle views, review attribution, and recorded attempts using synthetic fixtures that verify CERT's logic without standing in for real-world tool execution.
-
-On Windows, the filesystem tests create a directory junction with `mklink /J`, compress a file with `compact.exe`, launch Windows PowerShell with `-ExecutionPolicy Bypass`, and compile a small C# helper via `Add-Type`. The cloud-file fixture registers a temporary Cloud Files sync root, writes a fully local placeholder, and unregisters the root afterward. When machine policy or the underlying filesystem blocks fixture setup, the test fails loudly rather than silently skipping.
-
-`ci/lint-sites.toml` tracks the shrinking baseline of existing lint sites outside CERT's kernels. Never add a new entry to make a check pass; remove an entry in the commit that fixes its site.
-
-:::heading level=2 id=build-the-manual
-Build the manual
-:::
-
-Use the standalone `critx-regen` publisher to render the manual from the CERT checkout. It supplies the shared shell and glossary. From the repository root, choose a fresh destination outside the checkout:
+2. Run the requirement-to-test traceability matcher and first-use command verifier. Expect exit `0` confirming every `AC-*` row in `docs/requirements.md` matches its `#[test]` annotations and every documented first-use block matches live CLI output:
 
 ```sh
-critx-regen --suite-shell --source docs --artifact-root . --offline --output ../cert-manual
+python3 -B ci/test_check_trace.py
+python3 ci/check_trace.py
+python3 -B ci/test_first_use.py
+python3 ci/first-use.py
+```
+
+`ci/lint-sites.py` enforces zero Clippy warnings on proof-frozen kernels (`src/{attest,kernels,promotion}.rs`) and ratchets existing lint sites in `ci/lint-sites.toml` downward across all six feature combinations. On Windows, filesystem tests exercise `mklink /J` junctions, `compact.exe` LZX compression, and local Cloud Files placeholders, failing closed rather than skipping if host policy blocks setup.
+
+:::heading level=2 id=build-the-manual
+Build and verify the documentation manual
+:::
+
+Render and statically verify the full CERT manual — including all eight interactive flagship workbenches, requirement conversion chains, and SHA-256 corpus records — with `critx-regen`:
+
+1. From the CERT repository root, pass `--atlas-root` pointing to the frozen project corpus (alongside optional `--case-book FILE` from `regen gsn` to embed the interactive GSN product-case viewer) and write to a new directory outside the source trees. Expect exit `0` and zero broken links, missing fragments, or unmarked glossary ambiguities:
+
+```sh
+critx-regen --suite-shell --source docs --artifact-root . --atlas-root ../critx-workflow/examples/projects/corpus --offline --output ../cert-manual
 critx-regen verify --root ../cert-manual --source docs
 ```
 
-To include the interactive [product case](/cert/product-case/), supply the ReGen diagram book for the selected `assurance-case.json` with `--case-book FILE` on the render command. The Markdown download stays unchanged.
-
-Open `../cert-manual/index.html`. Follow **Architecture and data flow** to the named readers, then compare **Exact page source** with the corresponding Markdown and SHA-256. For hosted links, repeat the build without `--offline` and choose a new output directory. Resolve `/cert/` against that build’s manual root. Links to Workflow projects and the guidelines remain external in the offline edition. Neither build deploys the site.
-
 :::heading level=2 id=reproduce
-Reproduce the example examinations
+Reproduce the saved project examinations
 :::
 
-The [integration chapter](/cert/integrations/) reads continuously in `../cert-manual/integrations/index.html`. Building the manual requires no example server or producer runs. To compare the original examination bytes, use CERT 0.2.0 built with `cli,mcp,review-graph,archive,db-snapshots,transformation-receipts`:
+1. Compile `critx-cert` with `--all-features` and run `examples/verify_examples.py` to check catalog bindings, all eight flagship workbench diagrams (including verbatim GSN node/link parity between `examples/isolette.md` and `examples/isolette-assurance/case.json`), the saved Isolette and Eclipse S-CORE canonical examination digests, and all five tampered S-CORE transfer variants. Expect exit `0`:
 
 ```sh
-python3 examples/verify_examples.py --cert /path/to/critx-cert
+python3 examples/verify_examples.py --cert target/debug/critx-cert
 ```
-
-Expect exit `0` from the verifier. It checks the Isolette diagram against the case, compares the assessment and both analyses, and examines five altered transfers in temporary directories. The individual examinations exit `1`. For a digest mismatch, compare the pinned inputs and reader feature list; never replace the recorded result to match a different build.

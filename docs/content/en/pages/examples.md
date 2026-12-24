@@ -1,32 +1,30 @@
 +++
-title = "Assess a system change"
-description = "Follow a stale observation, an authenticated trajectory, a mislabeled scan and a changed factory floor back to the evidence behind each decision."
+title = "Assess system changes"
+description = "Interactive receiving-side workbenches for four cyber-physical changes: reconstruct each incident, inspect requirement conversions, and trace where host evidence stops."
 template = "page.html"
 slug = "examples"
 nav = "examples"
 parent_url = "/cert/"
 parent_title = "CERT"
-crumb = "Example projects"
+crumb = "Assess system changes"
 +++
 
 :::lead
-Compare the behavior a host test exercises with the behavior the system needs in service. Trace each difference to a missing observation, an assumption or a change in operating conditions.
+Open any of the four engineering incidents below to exercise its interactive scene explorer, replay or fault instrument, requirement-to-model conversion trace, and offline `critx-cert` assessment steps.
 :::
 
-:::index
-- [Time Out of Orbit](#satellite) :: Spacecraft: distinguish a reproduced fault from a flight diagnosis.
-- [The Minority Retort](#automotive) :: Motorway automation: challenge the independence of a fallback.
-- [A Scanner, Darkly](#medical) :: Portable MRI: account for nine tests that never ran.
-- [A Maze of Shifting Floors](#amr) :: Factory robotics: decide whether the operating conditions still apply.
-:::
+Each project pairs a safety-critical requirement change with recorded host observations from a C, Rust, or Python harness. Your task on the receiving side is to separate what the host run demonstrated from the target measurements, omitted suites, or changed site conditions that still block deployment.
 
-In [Workflow’s interactive projects](https://critx.ai/workflow/examples/), the engineers change a design and exercise a teaching model. Here you compare a requirement with the test input, the assertion and the [recorded observation](https://critx.ai/workflow/examples/records/safety-workflows/evidence/traceability.md.txt). These fictional projects supply host results, not target runs or independent CERT assessments. The standards below describe the proposed baselines as of November 6, 2026.
+## Open an interactive system workbench
+
+:::native-projects engineering=true
+:::
 
 :::heading level=2 id=host-evidence
 Trace host evidence to its limits
 :::
 
-Select a project and choose **Open**, or focus its box and press **Shift+Enter**. Use the view title to switch projects. The **Compare IDs** and **Compare limits** arrows connect related questions. Within a project, follow the arrows from a requirement to selected checks. **Still needed** marks evidence the host run cannot supply.
+Select a system in the diagram below and choose **Open** (or focus a box and press **Shift+Enter**) to drill into its requirement-to-test trace. **Still needed** marks the physical or target observation that no host run in the bundle supplies.
 
 ```regen-diagram
 {
@@ -126,102 +124,37 @@ Select a project and choose **Open**, or focus its box and press **Shift+Enter**
 }
 ```
 
-The [execution manifest](https://critx.ai/workflow/examples/records/safety-workflows/evidence/manifest.json.txt) lists the tests for each requirement. For a recorded CERT result, [trace an alarm test to two different obligations](/cert/integration/#trace-a-non-pass-to-its-source).
+### Which CERT check exposes each gap
+
+Each workbench pairs the corpus records in the [execution manifest](records/safety-workflows/evidence/manifest.json.txt) and [traceability report](records/safety-workflows/evidence/traceability.md.txt) with the exact CERT reader that keeps missing target or toolchain evidence visible.
+
+| Workbench | Offline CERT check | Gap kept visible |
+| --- | --- | --- |
+| [Time Out of Orbit](/cert/examples/satellite/) | `critx-cert verify trace.json --reader critx.trace-plan/1 --input inventory.json` | Host C failover and a Python DMA simulation leave flight-driver descriptor ownership and 500 ms pointing stability unexamined. |
+| [The Minority Retort](/cert/examples/automotive/) | `critx-cert test timing.xml --reader junit --discovery discovery.json --input inventory.json` | Eight host transition groups leave the 3 ms `HSM-SM-02` verification-queue limit under update traffic unmeasured. |
+| [A Scanner, Darkly](/cert/examples/medical/) | `critx-cert test clock.xml --reader junit --discovery discovery.json --input inventory.json` | After exit `77` on a missing Rust compiler, `critx.test-discovery/1` keeps `medical-gate-rust` visible as `suite_not_listed:unavailable` (exit `1`). |
+| [A Maze of Shifting Floors](/cert/examples/amr/) | `critx-cert assurance-case-check case.json --input inventory.json` | Changed floor surfactant and overdue brake maintenance leave physical stopping trials and inspection goals undeveloped (exit `1`). |
 
 :::heading level=2 id=satellite
-Time Out of Orbit
+Time Out of Orbit: spacecraft pointing handover
 :::
 
-Four months into geostationary service, Mara Vale sees the spacecraft drift near eclipse, yet its primary star tracker reports a steady attitude. In the [telemetry](https://critx.ai/workflow/examples/records/safety-workflows/satellite/telemetry.csv.txt), the packet counter advances from 8102 to 8106 between 100 and 300 ms. Every CRC passes. Why does acquisition 4102 keep arriving?
-
-In [Workflow’s spacecraft project](https://critx.ai/workflow/examples/satellite/), compare the [host tests for `SAT-R01` and `SAT-R09`](https://critx.ai/workflow/examples/satellite/#host-tests) with the [recorded output](https://critx.ai/workflow/examples/records/safety-workflows/evidence/satellite.stdout.txt.txt). The [monitor test](https://critx.ai/workflow/examples/records/safety-workflows/satellite/test_monitor.c.txt) repeats sequence 3, not acquisition 4102. [Trace the handover](/cert/setup/#system) before using the separate [DMA model](https://critx.ai/workflow/examples/records/safety-workflows/satellite/dma_model.py.txt) to explain the flight event.
-
-### Distinguish acquisition time from packet time
-
-Keep the original frames, decoder revision and clock uncertainty together. Compare the secondary tracker with the gyro increments before using the ground reception time to order events. Ask Nessa Corin for the tracker’s reset epoch and counter contract. Without them, the same counter value can mean different things after a reboot.
-
-| Follow this claim | What the record supports |
-| --- | --- |
-| `SAT-R01`: reject replay | The host monitor checks acquisition progress even with a valid CRC. |
-| `SAT-R03` and `SAT-R04`: bound recovery | The example requires three consecutive accepted primary frames to return and requests safe mode after 500 ms of continuous hold. |
-| `SAT-R09`: explain the replay | A model reproduces a poll before a DMA transfer completes. It identifies a possible mechanism, not the cause in the flight driver. |
-
-Seven host groups passed. The monitor can select a qualified secondary source; the existing attitude controller and independent safe mode retain their roles. Sera Holt still needs target timing, closed-loop stability, hardware fault tests and an uplink and recovery rehearsal for the exact flight configuration. Mara keeps activation blocked.
-
-:::details summary="What makes the patch applicable to this mission?"
-The [mission dossier](https://critx.ai/workflow/examples/satellite/) proposes ECSS software, product assurance, dependability and configuration baselines. Check the mission contract and customer tailoring. The 50 ms invocation period and 100 ms age limit are design allocations; relate them to pointing error under disturbance, inertia and gyro bias before reusing them.
-:::
+Packets 8102 through 8106 pass every CRC while Tracker A repeats acquisition 4102 at eclipse entry. Six C monitor groups and one Python DMA simulation pass on the host, yet none establishes whether the flight driver suffered a descriptor race or whether gyro hold maintains pointing margin. [Open the interactive spacecraft workbench](/cert/examples/satellite/) or walk through the [step-by-step handover audit](/cert/setup/#system).
 
 :::heading level=2 id=automotive
-The Minority Retort
+The Minority Retort: motorway planner arbitration
 :::
 
-During an update rehearsal, the automated driving system receives an authenticated trajectory for a scene the vehicle has already left. Can the fallback deliver a newer trajectory in time?
-
-In [Workflow’s motorway project](https://critx.ai/workflow/examples/automotive/), compare the original capture time with the transport timestamp for each path. The two paths cannot settle a disagreement by majority vote, and the design cannot assume an immediate driver takeover.
-
-### Check the shared deadline
-
-Read the [integration contracts](https://critx.ai/workflow/examples/records/safety-workflows/automotive/integration_contracts.json.txt) beside the supervisor results. An updated transport timestamp hides capture age. A shared authentication queue can delay the fallback precisely when the primary fails.
-
-1. Trace [`AUTO-SW-002`](https://critx.ai/workflow/examples/automotive/#host-tests) to `freshness_boundary` in the [supervisor tests](https://critx.ai/workflow/examples/records/safety-workflows/automotive/test_supervisor.c.txt). The supervisor accepts 30 ms and rejects 31 ms without advancing replay state. Check original capture time and boot epoch at the interface.
-2. Compare `AUTO-SW-006` with `AUTO-SW-007`. Losing either path latches a minimum risk maneuver on the qualified survivor. Losing that survivor requires the independent emergency path. A fresh packet alone cannot resume automated driving.
-3. Compare the 3 ms authentication target with measurements under update traffic. The example has no such measurement. The assumed 100 ms fault-tolerant interval covers capture through actuator response; the queue must fit inside the age budget.
-
-[Eight host groups passed](https://critx.ai/workflow/examples/records/safety-workflows/evidence/automotive.stdout.txt.txt), including 1,024 injected histories. Mina Orrell asks for evidence of resource separation, network and ECU hardware-in-the-loop tests and vehicle controllability. Rina Sorel keeps the update in controlled integration, outside the released configuration.
-
-:::details summary="Which vehicle and update rules apply?"
-The [vehicle dossier](https://critx.ai/workflow/examples/automotive/) assumes divided motorways below 60 km/h and specific visibility, weather, marking and curvature limits. Separate malfunction (ISO 26262), functional insufficiency (ISO 21448), cybersecurity (ISO/SAE 21434) and update engineering (ISO 24089). Check jurisdiction and approval scope for UN R155 and R156. Level 3 alone does not establish that the function falls under R157.
-:::
+Gateway middleware refreshes transport timestamps on an old trajectory while two planners disagree without time for driver takeover. Host tests verify the 30 ms capture-age boundary (`AUTO-SW-002`) and 1,024 fault histories, leaving target HSM queue latency under update load (`HSM-SM-02`) and common-cause channel separation open. [Open the interactive motorway workbench](/cert/examples/automotive/).
 
 :::heading level=2 id=medical
-A Scanner, Darkly
+A Scanner, Darkly: bedside MRI session gate
 :::
 
-After a middleware restart, a bedside MRI scanner labels new frames with the previous session’s identifier. Nora Linden spots the risk: a clinician could read a plausible image that mixes two acquisitions. Did the team test whether the scanner rejects those frames?
-
-In [Workflow’s scanner project](https://critx.ai/workflow/examples/medical/), find `identity_and_epoch` in the [gate source](https://critx.ai/workflow/examples/records/safety-workflows/medical/src/lib.rs.txt) and the [host test list](https://critx.ai/workflow/examples/medical/#host-tests). Compare the entry with the [runner output](https://critx.ai/workflow/examples/records/safety-workflows/evidence/medical.stdout.txt.txt). Which component actually ran?
-
-### Account for the four passes
-
-Jonas Arven proposes checking the scan identifier and acquisition epoch in Rust. A mismatch should latch an abort. Even a correct gate needs a downstream rule: reconstruction, display and export must withhold the incomplete volume.
-
-| Evidence in the [scanner dossier](https://critx.ai/workflow/examples/medical/) | Assessment |
-| --- | --- |
-| `MED-OS-001` through `004` | Four C groups passed for POSIX clock conversion, invalid input, overflow and a host clock smoke test. |
-| `MED-SW-001` through `009` | The historical command exited `77` because Cargo was unavailable. All nine Rust tests were unexecuted, including `identity_and_epoch` and `failure_is_latched`. |
-| Complete volume | Neither group demonstrates suppression of an incomplete result after restart. |
-
-Keep that missing execution visible. A later run belongs to a new record. Lena Corven asks for Rust/C linking, target RTOS timing and restart tests across the middleware boundary. Nora needs representative operators to recognize the abort. Ada Meren holds device release pending those results, independent exposure protection and clinical evaluation.
-
-:::details summary="Which intended use does the dossier assume?"
-The 64 mT scanner is for bedside brain imaging of stable adult patients. The example excludes emergency diagnosis, autonomous diagnosis, vital-sign monitoring and home use. The manufacturer must justify the proposed EU MDR Class IIa and the separate conservative IEC 62304 software Class C assumption. Use ISO 14971 for the risk controls, IEC 60601-2-33 for MRI-specific safety and IEC 62366-1 for usability. A software lifecycle record cannot validate the assembled scanner.
-:::
-
-[Try a test report with a missing member](/cert/setup/#tool). That exercise uses a separate fixture with bound discovery; the scanner’s exit `77` belongs to the historical runner.
+After a middleware restart, new scan frames carry a previous acquisition epoch. Four POSIX C clock checks pass while a missing Rust compiler exits `77` and skips all nine Rust gate tests, leaving `MED-SW-001` through `MED-SW-009` unexecuted. [Open the interactive scanner workbench](/cert/examples/medical/).
 
 :::heading level=2 id=amr
-A Maze of Shifting Floors
+A Maze of Shifting Floors: factory stopping envelope
 :::
 
-An autonomous mobile robot still follows the same route between two assembly cells. The floor cleaning process has changed, and the brake inspection is overdue. Mira Dane suspends the route. How much clearance does the robot need now?
-
-In [Workflow’s robot project](https://critx.ai/workflow/examples/amr/), compare the requested 300 mm/s with the measured 1,000 mm/s. At 1,200 mm of clearance, using the command alone would allow motion. Check which speed the model uses and which braking assumption needs a site trial.
-
-### Reassess the stopping envelope
-
-Read the [site and lifecycle records](https://critx.ai/workflow/examples/amr/) against the actual route, floor, load, tires and brakes. The model assumes level, qualified indoor lanes, up to 150 kg at up to 1 m/s. At controlled intersections the speed limit drops to 0.3 m/s.
-
-- [`AMR-R03`](https://critx.ai/workflow/examples/amr/#host-tests) uses the greater of requested and measured speed for clearance. Compare `test_actual_speed_dominates_command` in the [clearance tests](https://critx.ai/workflow/examples/records/safety-workflows/amr/test_envelope.py.txt) with the [host output](https://critx.ai/workflow/examples/records/safety-workflows/evidence/amr.stdout.txt.txt). The wet floor is scripted; the model neither senses friction nor measures braking.
-- `AMR-R06` inhibits motion and reset for overdue maintenance. Elin Marr needs measured brake and tire condition, and the site needs physical stopping tests on the changed floor.
-- `AMR-R07` prevents restart for the lifetime of the gate instance. Owen Kestrel asks what preserves retirement after reboot or component replacement. For `AMR-R09`, missing operating hours leave the rate unknown.
-
-Eighteen host checks passed. Mira keeps the route suspended until inspection and site acceptance establish the envelope and an authorized operator resets at standstill. Jules Fen retains the separate product-release decision. If stopping performance falls short, revise the installation or operating limits.
-
-:::details summary="What must the site assessor validate?"
-Check the driverless industrial truck and installation scope of ISO 3691-4:2023 and the selected ISO 13849-1:2023 control-system method. Validate detection, response and braking together for the site. The Python model cannot establish physical performance, and a draft successor does not replace the applicable baseline.
-:::
-
-## Examine another handoff
-
-[Assess the spacecraft handoff](/cert/setup/) or [inspect smaller integrations](/cert/integrations/) with records from flight software, an incubator model and a requirements exchange.
+A tote robot keeps its familiar route after a floor-cleaning change and a lapsed brake inspection. Eighteen Python tests confirm that measured speed dominates requested speed (`AMR-R03`), while physical stopping performance on the treated floor remains unmeasured. [Open the interactive robotics workbench](/cert/examples/amr/) or continue to the [open-source project assessments](/cert/integrations/).

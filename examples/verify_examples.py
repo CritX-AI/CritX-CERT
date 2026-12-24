@@ -3,15 +3,22 @@
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parent
+REPO = ROOT.parent
 ISO = ROOT / 'isolette-assurance'
 SCORE = ROOT / 'score-exchange'
-INTEGRATIONS = ROOT.parent / 'docs/content/en/pages/integrations.md'
+PAGES = REPO / 'docs/content/en/pages'
+ISOLETTE_PAGE = PAGES / 'examples/isolette.md'
+FLAGSHIPS = (
+    'satellite', 'automotive', 'medical', 'amr',
+    'isolette', 'cfs-monitor', 'fprime-health', 'score-delivery',
+)
 
 
 def load(path):
@@ -54,7 +61,7 @@ def examine(cert, folder, args, expected):
 
 
 def check_alarm_view(case):
-    diagrams = INTEGRATIONS.read_text(encoding='utf-8').split('```regen-diagram\n')[1:]
+    diagrams = ISOLETTE_PAGE.read_text(encoding='utf-8').split('```regen-diagram\n')[1:]
     books = [json.loads(body.split('\n```', 1)[0]) for body in diagrams]
     alarm = next(book for book in books if book['id'] == 'isolette-alarm')
     view = alarm['views'][0]
@@ -75,6 +82,67 @@ def check_alarm_view(case):
         link = links[edge['id']]
         require((edge['from'], edge['to'], edge['relation']) == (link['from'], link['to'], link['kind']),
                 f"Diagram differs: {edge['id']}")
+
+
+def check_docs_and_catalog():
+    catalog = load(REPO / 'docs/artifact-catalog.json')
+    require(catalog.get('format') == 'critx-doc-artifacts/1', 'Unexpected artifact catalog format')
+    for entry in catalog['artifacts']:
+        source = REPO / entry['source']
+        require(source.is_file() and source.stat().st_size > 0, f"Missing catalog source: {entry['source']}")
+    for project in FLAGSHIPS:
+        page = PAGES / 'examples' / f'{project}.md'
+        require(page.is_file(), f'Missing flagship workbench page: {page}')
+        text = page.read_text(encoding='utf-8')
+        require(f'flagship = "{project}"' in text, f'{page.name}: missing flagship frontmatter')
+        require(f':::project-chain id={project}' in text, f'{page.name}: missing project-chain directive')
+        require(':::project-note kind=measurement' in text, f'{page.name}: missing measurement note')
+        diagrams = text.split('```regen-diagram\n')[1:]
+        require(bool(diagrams), f'{page.name}: missing regen-diagram block')
+        for raw in diagrams:
+            book = json.loads(raw.split('\n```', 1)[0])
+            require(book.get('format') == 'regen.diagram/1', f'{page.name}: unexpected diagram format')
+            for view in book['views']:
+                require(len(view['nodes']) <= 10, f"{page.name}: view {view['id']} exceeds 10 nodes")
+
+
+def add_bundle(cert, work):
+    """Re-inventory one source edit without regenerating the graph or its note."""
+    folder = shutil.copytree(ROOT / 'add-bundle', work / 'add-bundle')
+    inventory = load(folder / 'inventory.json')
+    entries = {row['key']: row for row in inventory['entries']}
+    for key, entry in entries.items():
+        check_file(folder / key, entry)
+    criteria = ['add-bundle-contract', 'add-bundle-bindings', 'add-policy-lock',
+                'add-assurance-argument', 'add-repo-graph-freshness', 'add-trace-closure',
+                'add-gates-complete']
+    for status in (0, 1):
+        if status:
+            path = folder / 'src/alarm.c'
+            path.write_bytes(path.read_bytes().replace(b'>=', b'>'))
+            entries['src/alarm.c'].update(sha256=digest(path), byte_len=path.stat().st_size)
+            # Keep every direct pin current so only graph freshness can catch the edit.
+            handoff = folder / 'bundle.json'
+            bundle = load(handoff)
+            for gate in bundle['gates']:
+                for pin in gate['evidence']:
+                    if pin['key'] == 'src/alarm.c':
+                        pin.update(entries[pin['key']])
+            handoff.write_bytes(json.dumps(bundle, sort_keys=True, separators=(',', ':')).encode())
+            entries['bundle.json'].update(sha256=digest(handoff), byte_len=handoff.stat().st_size)
+            (folder / 'inventory.json').write_bytes(
+                json.dumps(inventory, sort_keys=True, separators=(',', ':')).encode())
+        result = subprocess.run([cert, 'verify', 'bundle.json', '--reader', 'critx.add-bundle/1',
+                                 '--input', 'inventory.json', '--format', 'json'], cwd=folder,
+                                stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, timeout=30)
+        require(result.returncode == status, f'ADD handoff returned {result.returncode}, expected {status}')
+        rows = json.loads(result.stdout)['obligations']
+        require([row['criterion'] for row in rows] == criteria, 'Unexpected ADD obligations')
+        for row in rows:
+            stale = status and row['criterion'] == 'add-repo-graph-freshness'
+            require(row['required'] and row['outcome'] == ('fail' if stale else 'pass'),
+                    f"Unexpected ADD result for {row['criterion']}")
+    print('add-bundle verified, re-inventoried threshold edit detected')
 
 
 def isolette(cert):
@@ -198,8 +266,12 @@ def score(cert, work):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--cert', type=Path, required=True)
+    target = Path(os.environ.get('CARGO_TARGET_DIR', REPO / 'target'))
+    parser.add_argument('--cert', type=Path,
+                        default=target / 'debug' / ('critx-cert.exe' if os.name == 'nt' else 'critx-cert'))
     cert = parser.parse_args().cert.resolve(strict=True)
+    check_docs_and_catalog()
     isolette(cert)
     with tempfile.TemporaryDirectory() as tmp:
+        add_bundle(cert, Path(tmp))
         score(cert, Path(tmp))

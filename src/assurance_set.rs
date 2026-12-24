@@ -3,6 +3,7 @@
 //! Select [`FORMAT`] on the single delivery subject of [`crate::examine`] for
 //! `analyze`, `verify` or `validate`. The inventory and descriptor independently
 //! pin each original. Only matched inventory members can supply evidence.
+use crate::assurance_case::Argument;
 use crate::{
     ArtifactSet, Bytes, Code, ExamResult, Examination, Expected, GsnSelection, Key, Limits,
     Outcome, RecordRef, Refusal, SealedArtifact, Selection, assurance_case, examine::invalid, raw,
@@ -48,6 +49,7 @@ struct Pin {
 struct Budget<'a> {
     limits: &'a Limits,
     remaining: &'a mut usize,
+    bytes: u64,
     nodes: usize,
     links: usize,
     bindings: Option<usize>,
@@ -58,6 +60,7 @@ impl<'a> Budget<'a> {
         Self {
             limits,
             remaining,
+            bytes: limits.artifacts.max_total_bytes,
             nodes: MAX_ITEMS,
             links: MAX_ITEMS,
             bindings: focused.then_some(crate::gsn::MAX_BINDINGS),
@@ -65,6 +68,9 @@ impl<'a> Budget<'a> {
     }
 
     fn parse(&mut self, key: &Key, bytes: &[u8]) -> ExamResult<Value> {
+        self.bytes = self.bytes.checked_sub(bytes.len() as u64).ok_or_else(|| {
+            Refusal::limit("artifacts/max_total_bytes", Some(key.clone()), "/cases")
+        })?;
         let mut json = self.limits.json;
         json.max_bytes = json.max_bytes.min(MAX_BYTES);
         json.max_container_entries = json.max_container_entries.min(assurance_case::MAX_ITEMS);
@@ -175,20 +181,28 @@ struct Case {
     binding: Bytes,
     document: Value,
     local: assurance_case::Examination,
+    argument: Argument,
 }
 
 fn read_case(binding: Bytes, document: Value, members: &Members<'_>) -> Case {
-    let local = assurance_case::examine_document(binding.key.as_str(), Some(&document), &|path| {
-        let key = Key::parse(path).ok()?;
-        let (entry, BodyStatus::Match) = members.get(&key)? else {
-            return None;
-        };
-        Some(entry.sha256.to_artifact_digest().to_string())
-    });
+    let mut argument = Argument::default();
+    let local = assurance_case::examine_document(
+        binding.key.as_str(),
+        Some(&document),
+        Some(&mut argument),
+        &|path| {
+            let key = Key::parse(path).ok()?;
+            let (entry, BodyStatus::Match) = members.get(&key)? else {
+                return None;
+            };
+            Some(entry.sha256.to_artifact_digest().to_string())
+        },
+    );
     Case {
         binding,
         document,
         local,
+        argument,
     }
 }
 
@@ -324,7 +338,7 @@ pub(crate) fn single(
     remaining: &mut usize,
     selection: &GsnSelection,
     out: &mut Examination,
-) -> ExamResult<()> {
+) -> ExamResult<Option<Argument>> {
     // Do not admit a wider container than the standalone strict JSON reader.
     let mut single = *limits;
     single.json.max_container_entries = limits
@@ -346,9 +360,10 @@ pub(crate) fn single(
     }
     let focus = selection.focus.as_ref();
     case.local.record(subject, out, false);
-    if case.local.structure_ok() {
+    let mut argument = case.local.structure_ok().then_some(case.argument);
+    if let Some(facts) = &mut argument {
         evidence("", &case.binding, &mut case.local, members, out);
-        graph::single(case, focus, out)?;
+        facts.bounded &= graph::single(case, focus, out)?;
     } else if let Some(focus) = focus {
         focus.unexamined(out, "invalid case structure");
     }
@@ -367,7 +382,7 @@ pub(crate) fn single(
         "completeness",
         vec![raw(subject)],
     );
-    Ok(())
+    Ok(argument)
 }
 
 pub(crate) fn examine(
@@ -378,7 +393,7 @@ pub(crate) fn examine(
     limits: &Limits,
     remaining: &mut usize,
     out: &mut Examination,
-) -> ExamResult<()> {
+) -> ExamResult<Option<Argument>> {
     let [subject] = selection.subjects.as_slice() else {
         return Err(invalid("/subjects"));
     };
@@ -399,7 +414,16 @@ pub(crate) fn examine(
             cases.insert(id, case);
         }
     }
-    graph::evaluate(&descriptor.root, &binding, &selected, &cases, focus, out)
+    let supported = graph::evaluate(&descriptor.root, &binding, &selected, &cases, focus, out)?;
+    // Missing or malformed members leave the challenge population unknown.
+    Ok((cases.len() == selected.len()).then(|| Argument {
+        bounded: supported
+            && cases
+                .get(&descriptor.root)
+                .is_some_and(|case| case.argument.bounded),
+        challenges: cases.values().map(|case| case.argument.challenges).sum(),
+        unresolved: cases.values().map(|case| case.argument.unresolved).sum(),
+    }))
 }
 
 #[cfg(test)]

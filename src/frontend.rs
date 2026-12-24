@@ -381,7 +381,7 @@ pub fn evaluate(
     let mut left = limits.artifacts.max_total_bytes;
     let inv = purpose == Purpose::Audit || options.input.is_some();
     let mut cache = analysis::SupportCache::new(&limits);
-    let input_files = load(
+    let mut input_files = load(
         src,
         options.input.as_deref().unwrap_or(entry),
         inv,
@@ -390,6 +390,25 @@ pub fn evaluate(
         &mut left,
         &mut cache,
     )?;
+    // Without an inventory only explicitly named discovery originals may
+    // accompany a standalone test report. Keep each locator's portable key.
+    if !inv && purpose == Purpose::Test {
+        for locator in &options.discovery {
+            let key = Key::parse(locator)?;
+            if input_files.bodies.len() >= limits.artifacts.max_files {
+                return Err(Refusal::new(Code::Limit, Some(key), "/files"));
+            }
+            let extra = load(src, locator, false, None, &limits, &mut left, &mut cache)?;
+            let body = extra
+                .bodies
+                .into_values()
+                .next()
+                .ok_or_else(|| examine::invalid("/discovery"))?;
+            if input_files.bodies.insert(key, body).is_some() {
+                return Err(examine::invalid("/discovery"));
+            }
+        }
+    }
     let mut held = BTreeMap::new();
     if !options.views.is_empty()
         && !matches!(
@@ -436,7 +455,11 @@ pub fn evaluate(
         held.insert(v, view);
     }
     // An installed profile is not a supplied GSN original or citation.
-    let profiles = gsn.is_none() && reader != Some(crate::assurance_set::FORMAT);
+    let profiles = gsn.is_none()
+        && !matches!(
+            reader,
+            Some(crate::assurance_set::FORMAT | crate::add_bundle::FORMAT)
+        );
     let views = BindingViews {
         sets: std::iter::once(Ok((ViewId::Delivery, input_files.set(&limits, profiles)?)))
             .chain(
@@ -450,7 +473,10 @@ pub fn evaluate(
     let mut s = Selection {
         inventory: input_files.inventory.clone(),
         gsn,
-        preset: options.preset.clone(),
+        preset: options.preset.clone().or_else(|| {
+            (purpose == Purpose::Test && matches!(reader, Some("junit" | "nextest-junit")))
+                .then(|| "required-tests-passed".to_owned())
+        }),
         lint_context: options.lint_context.as_ref().map(bytes).transpose()?,
         mapping: options.mapping.as_ref().map(bytes).transpose()?,
         discovery: options

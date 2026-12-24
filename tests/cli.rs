@@ -140,3 +140,38 @@ fn presentations_cite_the_same_record_and_keep_refusals_json() {
         );
     }
 }
+
+#[test]
+fn direct_discovery_and_google_test_exit_codes() {
+    let dir = support::Scratch::new("junit");
+    std::fs::write(dir.0.join("list.json"),br#"{"format":"critx.test-discovery/1","producer":"ctest","suites":[{"suite":"s","status":"listed","cases":[{"classname":"c","name":"n","ignored":false}]}]}"#).unwrap();
+    for (attr, expected) in [
+        ("time='0.01'", 0),
+        ("status='notrun' result='suppressed'", 1),
+        ("status='run' result='completed'", 0),
+    ] {
+        std::fs::write(
+            dir.0.join("report.xml"),
+            format!("<testsuite name='s'><testcase classname='c' name='n' {attr}/></testsuite>"),
+        )
+        .unwrap();
+        let o = Command::new(env!("CARGO_BIN_EXE_critx-cert"))
+            .current_dir(&dir.0)
+            .args([
+                "test",
+                "report.xml",
+                "--reader",
+                "junit",
+                "--discovery",
+                "list.json",
+            ])
+            .output()
+            .unwrap();
+        assert_eq!(
+            o.status.code(),
+            Some(expected),
+            "{}",
+            String::from_utf8_lossy(&o.stdout)
+        );
+    }
+}

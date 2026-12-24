@@ -1,5 +1,11 @@
 //! Closed acquisition and owning-native rejection. The synthetic DB wrapper
 //! tests share the sealed package fixture in `tests/database.rs`.
+#![expect(
+    clippy::indexing_slicing,
+    clippy::unwrap_used,
+    clippy::expect_used,
+    reason = "J-TEST: these synthetic fixtures require fixed keys and valid setup. A broken fixture must fail the test."
+)]
 use super::*;
 use critx_wire::{ArtifactLimits, SealedArtifact};
 use serde_json::{Value, json};
@@ -244,10 +250,16 @@ fn owning_native_unavailable_disposition_and_diagnostic_are_retained() {
     let fixture = Fixture::new(br#"{"format":"future.receipt/1"}"#);
     fixture.with(|sources| {
         let manifest = fixture.parse().unwrap();
-        let native = match examine(sources, &manifest) {
-            Err(TransformationError::Native(error)) => error,
-            _ => panic!("unknown native receipt accepted or error replaced"),
-        };
+        let native = examine(sources, &manifest)
+            .err()
+            .and_then(|error| {
+                if let TransformationError::Native(native) = error {
+                    Some(native)
+                } else {
+                    None
+                }
+            })
+            .expect("unknown native receipt accepted or error replaced");
         assert_eq!(
             native.disposition,
             regen_core::contracts::Disposition::Unsupported
@@ -316,7 +328,13 @@ fn a_wrapper_label_alone_does_not_invoke_the_database_reader()
     let r = crate::reference(&crate::Bytes::of(key, &input), INPUT_FORMAT);
     let mut out = crate::Examination::new(crate::Purpose::Verify);
     f.with(|set| {
-        let result = compare(&r, set, &manifest, &mut out);
+        let result = compare(
+            &r,
+            set,
+            &manifest,
+            critx_wire::JsonLimits::default(),
+            &mut out,
+        );
         assert!(result.is_ok(), "{result:?}");
     });
     assert!(out.readers.iter().any(|r| r.id == "regen-build"));
@@ -332,17 +350,45 @@ fn a_wrapper_label_alone_does_not_invoke_the_database_reader()
 
 #[test]
 fn rejected_native_report_remains_a_failed_comparison() {
-    let f = Fixture::new(b"{}");
-    let m = f.parse().unwrap();
-    f.with(|set| {
-        let k = crate::Key::parse("input.json").unwrap();
-        let r = crate::reference(
-            &crate::Bytes::of(k.clone(), set.get(&k).unwrap()),
+    let fixture = Fixture::new(b"{}");
+    let manifest = fixture.parse().unwrap();
+    fixture.with(|set| {
+        let key = crate::Key::parse("input.json").unwrap();
+        let reference = crate::reference(
+            &crate::Bytes::of(key.clone(), set.get(&key).unwrap()),
             INPUT_FORMAT,
         );
-        let mut e = crate::Examination::new(crate::Purpose::Verify);
-        compare(&r, set, &m, &mut e).unwrap();
-        assert_eq!(e.obligations[0].outcome, crate::Outcome::Fail);
-        assert_eq!(e.obligations[0].evidence[1].key.as_str(), "receipt.json");
+        let mut report = crate::Examination::new(crate::Purpose::Verify);
+        assert!(
+            compare(
+                &reference,
+                set,
+                &manifest,
+                critx_wire::JsonLimits::default(),
+                &mut report
+            )
+            .is_ok()
+        );
+        assert_eq!(report.obligations[0].outcome, crate::Outcome::Fail);
+        assert_eq!(
+            report.obligations[0].evidence[1].key.as_str(),
+            "receipt.json"
+        );
     });
+}
+
+#[test]
+fn each_provider_and_host_comparison_is_required() -> crate::ExamResult<()> {
+    let mut exam = crate::Examination::new(crate::Purpose::Verify);
+    let record = json!({"provider":{"dimensions":[{"dimension":"isolation","verdict":"unknown"}]},
+        "host":{"byte_comparisons":[{"verdict":"pass"},{"verdict":"fail"}]}});
+    verdicts(&record, &[], &mut exam)?;
+    assert!(exam.obligations.iter().all(|o| o.required));
+    assert!(exam.obligations.iter().map(|o| o.outcome).eq([
+        crate::Outcome::Unknown,
+        crate::Outcome::Pass,
+        crate::Outcome::Fail
+    ]));
+    assert!(!exam.complete());
+    Ok(())
 }

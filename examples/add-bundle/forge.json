@@ -1,0 +1,17 @@
+{
+  "format": "critx.repo-graph-forge/1",
+  "subsystems": [],
+  "annotations": [
+    {
+      "target_id": "alarm",
+      "author": "human",
+      "role": "maintainer",
+      "summary": "Include the threshold value in the alarm range.",
+      "invariants": [
+        "The alarm trips at 80."
+      ],
+      "bound_sha256": "260453db5e4031d251828b2c7619290bcc8a4ee654c2ac247420c6c5535cc1d5"
+    }
+  ],
+  "links": []
+}

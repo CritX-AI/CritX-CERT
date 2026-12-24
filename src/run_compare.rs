@@ -475,19 +475,27 @@ impl RunCheck<'_, '_> {
             {
                 return Err(invalid("/selection/policy"));
             }
+            let argv_matches = entry
+                .get("argv")
+                .and_then(toml::Value::as_array)
+                .is_some_and(|argv| {
+                    argv.iter()
+                        .map(toml::Value::as_str)
+                        .eq(receipt.argv.iter().map(|s| Some(s.as_str())))
+                });
             if preset == "required-tests-passed" {
+                if entry.get("argv").is_some() && !argv_matches {
+                    return Err(Refusal::new(
+                        Code::InvalidRelationship,
+                        Some(record.key.clone()),
+                        "/tool_receipt/argv",
+                    ));
+                }
                 self.test_discovery(&entry, definition, cache, out)?;
             }
             whole_input = entry.get("completion").and_then(toml::Value::as_str)
                 == Some("whole-input")
-                && entry
-                    .get("argv")
-                    .and_then(toml::Value::as_array)
-                    .is_some_and(|argv| {
-                        argv.iter()
-                            .map(toml::Value::as_str)
-                            .eq(receipt.argv.iter().map(|s| Some(s.as_str())))
-                    })
+                && argv_matches
                 && run.outcome == p::Outcome::Completed
                 && receipt.inputs == sel.inputs
                 && receipt.omissions.is_empty()

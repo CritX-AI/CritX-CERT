@@ -130,6 +130,7 @@ fn native_population_requires_one_attempt_and_only_supports_its_target() {
     let first = "native_proof_requires_pinned_header_and_matching_typed_payload";
     for (case, expected, observed, outcome) in [
         ("match", 2, 2, "pass"),
+        ("bad-argv", 0, 0, "refused"),
         ("missing", 2, 1, "fail"),
         ("extra", 1, 2, "fail"),
         ("ignored", 2, 1, "unknown"),
@@ -189,6 +190,12 @@ fn native_population_requires_one_attempt_and_only_supports_its_target() {
         }
         put(&mut f, "list.json", list);
         f.insert("suite.xml".into(), xml.into_bytes());
+        if matches!(case, "match" | "bad-argv") {
+            let arg = if case == "match" { "check" } else { "other" };
+            f.get_mut("tool.toml")
+                .unwrap()
+                .extend_from_slice(format!("\nargv=['{arg}']\n").as_bytes());
+        }
         if !case.starts_with("undeclared") {
             f.get_mut("tool.toml")
                 .unwrap()
@@ -276,7 +283,14 @@ fn native_population_requires_one_attempt_and_only_supports_its_target() {
         );
         if outcome == "refused" {
             assert_eq!(e["code"], "invalid_relationship");
-            assert_eq!(e["pointer"], "/selection/expected_members");
+            assert_eq!(
+                e["pointer"],
+                if case == "bad-argv" {
+                    "/tool_receipt/argv"
+                } else {
+                    "/selection/expected_members"
+                }
+            );
             assert_eq!(e["next"], "fix_input");
             assert!(e.get("expected").is_none());
             continue;
@@ -1113,6 +1127,7 @@ fn clippy_terminal_covers_only_the_selected_files_target_and_features() {
     run["tool_receipt"]["tool"]["id"] = json!("cargo-clippy@toolchain");
     for mode in [
         "run",
+        "listed",
         "package-argv",
         "target-argv",
         "feature-argv",
@@ -1134,6 +1149,13 @@ fn clippy_terminal_covers_only_the_selected_files_target_and_features() {
             .unwrap()
             .extend(extra.iter().map(|a| json!(a)));
         let mut ctx = ctx.clone();
+        if mode == "listed" {
+            ctx["baseline"] = json!([site(file, "observed", lint)]);
+            ctx["suppressions"] = json!([]);
+            run["selection"]["scan_subjects"] = json!([file, "repo/src/lib.rs"]);
+            run["selection"]["inputs"]["source"] = run["selection"]["scan_subjects"].clone();
+            run["tool_receipt"]["inputs"] = run["selection"]["inputs"].clone();
+        }
         if mode == "selected-features" {
             run["selection"]["features"] = json!(["extra"]);
             ctx["features"] = json!(["extra"]);
@@ -1197,6 +1219,11 @@ fn clippy_terminal_covers_only_the_selected_files_target_and_features() {
         };
         if mismatch {
             assert_eq!(e["pointer"], "/lint_context/selection");
+            continue;
+        }
+        if mode == "listed" {
+            row(&e, "lint-ratchet", stream, "pass");
+            row(&e, "planned-cell", "cell-1", "pass");
             continue;
         }
         let check_site = |file, item, status, why| {

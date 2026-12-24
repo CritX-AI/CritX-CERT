@@ -9,11 +9,101 @@ use std::collections::{BTreeMap, BTreeSet};
 
 /// A test binary the list did not enumerate, with the status it reported.
 type Unlisted<'a> = (String, String, &'a Bytes);
-/// Each enumerated member, with the list that names it and whether it is ignored.
-type Population<'a> = BTreeMap<Vec<String>, (&'a Bytes, bool)>;
-/// Discovery is an original `cargo nextest list --message-format json` report. Only a suite
-/// whose `status` is `listed` was enumerated. A skipped suite, a status this reader does not
-/// know, or no status at all contributes no cases and leaves the population incomplete.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum SelectionState {
+    Required,
+    Ignored,
+    Filtered,
+}
+type Population<'a> = BTreeMap<Vec<String>, (&'a Bytes, SelectionState)>;
+
+pub(crate) const DISCOVERY: &str = "critx.test-discovery/1";
+
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Manifest {
+    format: String,
+    producer: String,
+    suites: Vec<DiscoveredSuite>,
+}
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct DiscoveredSuite {
+    suite: String,
+    status: String,
+    cases: Vec<Case>,
+}
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Case {
+    classname: String,
+    name: String,
+    ignored: bool,
+}
+
+fn manifest<'a>(
+    value: serde_json::Value,
+    list: &'a Bytes,
+    suites: &mut BTreeSet<String>,
+    expected: &mut Population<'a>,
+    unlisted: &mut Vec<Unlisted<'a>>,
+    remaining: &mut usize,
+) -> ExamResult<()> {
+    let bad = || Refusal::new(Code::MalformedInput, Some(list.key.clone()), "/discovery");
+    let m: Manifest = serde_json::from_value(value).map_err(|_shape| bad())?;
+    if m.format != DISCOVERY
+        || m.producer.trim().is_empty()
+        || m.producer.chars().count() > 256
+        || m.suites.is_empty()
+    {
+        return Err(bad());
+    }
+    for DiscoveredSuite {
+        suite,
+        status,
+        cases,
+    } in m.suites
+    {
+        if suite.trim().is_empty()
+            || !suites.insert(suite.clone())
+            || !matches!(status.as_str(), "listed" | "skipped" | "unavailable")
+        {
+            return Err(bad());
+        }
+        let mut seen = BTreeMap::new();
+        for case in cases {
+            if case.name.trim().is_empty()
+                || seen
+                    .insert((case.classname, case.name), case.ignored)
+                    .is_some()
+            {
+                return Err(bad());
+            }
+        }
+        if status != "listed" {
+            unlisted.push((suite, status, list));
+            continue;
+        }
+        for ((class, name), ignored) in seen {
+            *remaining = remaining
+                .checked_sub(suite.len())
+                .ok_or_else(|| Refusal::new(Code::Limit, Some(list.key.clone()), "/suites"))?;
+            expected.insert(
+                vec![suite.clone(), class, name],
+                (
+                    list,
+                    if ignored {
+                        SelectionState::Ignored
+                    } else {
+                        SelectionState::Required
+                    },
+                ),
+            );
+        }
+    }
+    Ok(())
+}
+
 fn discovery<'a>(
     discovery: &'a [Bytes],
     set: &ArtifactSet<'_>,
@@ -21,15 +111,28 @@ fn discovery<'a>(
 ) -> ExamResult<(Population<'a>, Vec<Unlisted<'a>>)> {
     let mut expected = BTreeMap::new();
     let mut unlisted = Vec::new();
+    let mut suites = BTreeSet::new();
+    let mut remaining = limits.json.max_bytes;
     for d in discovery {
         let v = critx_wire::parse_bounded_json(set.bind_bytes(d)?, limits.json)?;
+        if v.get("format").is_some() {
+            manifest(
+                v,
+                d,
+                &mut suites,
+                &mut expected,
+                &mut unlisted,
+                &mut remaining,
+            )?;
+            continue;
+        }
         let err = || Refusal::new(Code::MalformedInput, Some(d.key.clone()), "/rust-suites");
         for (suite, s) in v
             .get("rust-suites")
             .and_then(serde_json::Value::as_object)
             .ok_or_else(err)?
         {
-            if s.get("binary-id").is_some_and(|b| b != suite) {
+            if !suites.insert(suite.clone()) || s.get("binary-id").is_some_and(|b| b != suite) {
                 return Err(err());
             }
             match s.get("status") {
@@ -51,23 +154,31 @@ fn discovery<'a>(
                 .and_then(serde_json::Value::as_object)
                 .ok_or_else(err)?
             {
-                let excluded_as_ignored = match case.get("filter-match") {
-                    None => false,
-                    Some(m) => match m.get("status").and_then(serde_json::Value::as_str) {
-                        Some("matches") => false,
-                        Some("mismatch") if m.get("reason").is_some_and(|r| r == "ignored") => true,
-                        Some("mismatch") => continue,
-                        _ => return Err(err()),
-                    },
-                };
+                remaining = remaining.checked_sub(suite.len()).ok_or_else(|| {
+                    Refusal::new(Code::Limit, Some(d.key.clone()), "/rust-suites")
+                })?;
                 let ignored = case
                     .get("ignored")
                     .map(|v| v.as_bool().ok_or_else(err))
                     .transpose()?
-                    .unwrap_or(false)
-                    || excluded_as_ignored;
+                    .unwrap_or(false);
+                let mut state = if ignored {
+                    SelectionState::Ignored
+                } else {
+                    SelectionState::Required
+                };
+                if let Some(m) = case.get("filter-match") {
+                    match m.get("status").and_then(serde_json::Value::as_str) {
+                        Some("matches") => (),
+                        Some("mismatch") if m.get("reason").is_some_and(|r| r == "ignored") => {
+                            state = SelectionState::Ignored;
+                        }
+                        Some("mismatch") => state = SelectionState::Filtered,
+                        _ => return Err(err()),
+                    }
+                }
                 if expected
-                    .insert(vec![suite.clone(), name.clone()], (d, ignored))
+                    .insert(vec![suite.clone(), name.clone()], (d, state))
                     .is_some()
                 {
                     return Err(err());
@@ -121,7 +232,7 @@ pub(crate) fn apply(
         .push(info);
     if tests {
         test_population(obs, discovered, set, limits, out)?;
-        test_completion(obs, out);
+        report_completion(obs, out);
         Ok(())
     } else {
         scan_population(preset, obs, scope, whole_input, out)
@@ -132,7 +243,7 @@ fn evidence(obs: &Observations) -> Vec<Bytes> {
         .chain(obs.mapping.clone())
         .collect()
 }
-fn member_outcome(rows: &[&tool_report::Row]) -> (Outcome, &'static str) {
+pub(super) fn member_outcome(rows: &[&tool_report::Row]) -> (Outcome, &'static str) {
     let mut outcomes = rows.iter().flat_map(|r| &r.outcomes);
     let failed = outcomes.clone().any(|s| s == "failed" || s == "error");
     if failed && outcomes.clone().any(|s| s == "passed") {
@@ -141,11 +252,44 @@ fn member_outcome(rows: &[&tool_report::Row]) -> (Outcome, &'static str) {
         (Outcome::Fail, "failed")
     } else if rows.len() != 1 {
         (Outcome::Unknown, "ambiguous_member")
-    } else if outcomes.all(|s| s == "passed") {
+    } else if outcomes.clone().any(|s| s == "not_executed") {
+        (Outcome::Unknown, "not_executed")
+    } else if outcomes.clone().next().is_some() && outcomes.all(|s| s == "passed") {
         (Outcome::Pass, "observed_pass")
     } else {
         (Outcome::Unknown, "skipped")
     }
+}
+
+fn observed_cases<'a>(
+    obs: &'a Observations,
+    expected: &Population<'_>,
+    standalone: bool,
+) -> ExamResult<BTreeMap<Vec<String>, Vec<&'a tool_report::Row>>> {
+    let mut observed = BTreeMap::<Vec<String>, Vec<&tool_report::Row>>::new();
+    // A nextest list names the binary and test only. The portable manifest
+    // names the full JUnit triple, even when two classes share a case name.
+    let binaries: BTreeSet<_> = expected
+        .keys()
+        .filter_map(|id| match id.as_slice() {
+            [binary, _] => Some(binary),
+            _ => None,
+        })
+        .collect();
+    for row in obs.runs.iter().flat_map(|r| &r.rows) {
+        let id = if (obs.reader == "nextest-junit" && standalone)
+            || row.id.first().is_some_and(|suite| binaries.contains(suite))
+        {
+            let [suite, _, test] = row.id.as_slice() else {
+                return Err(invalid("/testcase"));
+            };
+            vec![suite.clone(), test.clone()]
+        } else {
+            row.id.clone()
+        };
+        observed.entry(id).or_default().push(row);
+    }
+    Ok(observed)
 }
 
 fn test_population(
@@ -167,18 +311,7 @@ fn test_population(
             vec![list.clone()],
         );
     }
-    let mut observed = BTreeMap::<Vec<String>, Vec<&tool_report::Row>>::new();
-    for row in obs.runs.iter().flat_map(|r| &r.rows) {
-        let id = if obs.reader == "nextest-junit" || !discovered.is_empty() {
-            let [suite, _, test] = row.id.as_slice() else {
-                return Err(invalid("/testcase"));
-            };
-            vec![suite.clone(), test.clone()]
-        } else {
-            row.id.clone()
-        };
-        observed.entry(id).or_default().push(row);
-    }
+    let observed = observed_cases(obs, &expected, discovered.is_empty())?;
     for id in expected.keys() {
         out.expected.push(Expected {
             id: json!(id).to_string(),
@@ -201,8 +334,21 @@ fn test_population(
         let target = json!(id).to_string();
         let declared = expected.get(id).copied();
         let rows = observed.get(id);
+        if let Some((list, SelectionState::Filtered)) = declared {
+            out.row(
+                "test-coverage",
+                &target,
+                Outcome::Unknown,
+                "filtered_out",
+                vec![list.clone()],
+            );
+            if rows.is_none() {
+                continue;
+            }
+        }
         if !discovered.is_empty()
-            && (declared.is_none() || (matches!(declared, Some((_, false))) && rows.is_none()))
+            && (declared.is_none()
+                || (matches!(declared, Some((_, SelectionState::Required))) && rows.is_none()))
         {
             let mut bindings = ev();
             if let Some((list, _)) = declared {
@@ -222,7 +368,9 @@ fn test_population(
         }
         let (status, why) = match rows {
             Some(rows) => member_outcome(rows),
-            None if matches!(declared, Some((_, true))) => (Outcome::Unknown, "ignored"),
+            None if matches!(declared, Some((_, SelectionState::Ignored))) => {
+                (Outcome::Unknown, "ignored")
+            }
             None => (Outcome::Unknown, "missing_member"),
         };
         out.row("test-member", &target, status, why, ev());
@@ -244,7 +392,7 @@ fn test_population(
     )
 }
 
-fn test_completion(obs: &Observations, out: &mut Examination) {
+fn report_completion(obs: &Observations, out: &mut Examination) {
     for run in &obs.runs {
         if run.completion == Some(false) {
             out.row(
@@ -296,6 +444,71 @@ fn report_members(
         json!({"discovered":discovered, "observed":observed, "outcome":outcome});
     Ok(())
 }
+fn finding(row: &tool_report::Row) -> ExamResult<(Outcome, &str)> {
+    let level = row
+        .outcomes
+        .first()
+        .ok_or_else(|| invalid("/outcomes"))?
+        .as_str();
+    // A suppression is the producer's assertion. This preset selects no
+    // independent exemption, including for a producer-marked "accepted".
+    Ok(
+        if matches!(
+            row.source.get("kind").and_then(serde_json::Value::as_str),
+            Some("review" | "open")
+        ) {
+            (Outcome::Unknown, "review_required")
+        } else if level == "error" {
+            if row
+                .source
+                .get("suppressions")
+                .and_then(serde_json::Value::as_array)
+                .is_some_and(|v| !v.is_empty())
+            {
+                (Outcome::Unknown, "suppressed_error_unreviewed")
+            } else {
+                (Outcome::Fail, level)
+            }
+        } else if matches!(level, "note" | "warning" | "none") {
+            (Outcome::NotChecked, level)
+        } else {
+            (Outcome::Unknown, "unspecified")
+        },
+    )
+}
+
+fn locate_error<'a>(
+    row: &'a tool_report::Row,
+    mapped: bool,
+    keys: &BTreeSet<&str>,
+    errors: &mut BTreeSet<&'a str>,
+) -> bool {
+    let mut located = false;
+    let mut unresolved = false;
+    for site in row.locations.as_array().into_iter().flatten() {
+        let file = if mapped {
+            site.pointer("/file/value")
+        } else if site
+            .pointer("/physicalLocation/artifactLocation/uriBaseId")
+            .is_none()
+        {
+            site.pointer("/physicalLocation/artifactLocation/uri")
+        } else {
+            None
+        };
+        if let Some(file) = file
+            .and_then(serde_json::Value::as_str)
+            .filter(|file| keys.contains(file))
+        {
+            errors.insert(file);
+            located = true;
+        } else {
+            unresolved = true;
+        }
+    }
+    located && !unresolved
+}
+
 fn scan_population(
     preset: &str,
     obs: &Observations,
@@ -311,55 +524,45 @@ fn scan_population(
     let mut omissions = BTreeSet::new();
     let whole_completed = whole_input
         && matches!(obs.runs.as_slice(), [run] if run.completion == Some(true) && run.completed_subjects.is_none());
+    let lint = preset == "lint-ratchet";
+    let mut complete = !obs.runs.is_empty();
     for run in &obs.runs {
         if run.completion == Some(true) {
             completed.extend(run.completed_subjects.iter().flatten());
+        } else {
+            complete = false;
         }
         omissions.extend(&run.omissions);
         for row in &run.rows {
-            let level = row.outcomes.first().ok_or_else(|| invalid("/outcomes"))?;
-            let violation = level == "error";
-            if violation {
-                let mut located = false;
-                for site in row.locations.as_array().into_iter().flatten() {
-                    if let Some(file) = site
-                        .pointer("/file/value")
-                        .or_else(|| site.pointer("/physicalLocation/artifactLocation/uri"))
-                        .and_then(|v| v.as_str())
-                        .filter(|file| {
-                            keys.contains(file)
-                                && site
-                                    .pointer("/physicalLocation/artifactLocation/uriBaseId")
-                                    .is_none()
-                        })
-                    {
-                        errors.insert(file);
-                        located = true;
-                    } else {
-                        unresolved = true;
-                    }
-                }
-                unresolved |= !located;
+            let (status, reason) = finding(row)?;
+            if status == Outcome::Fail {
+                unresolved |= !locate_error(row, obs.mapping.is_some(), &keys, &mut errors);
             }
-            unresolved |= level == "unspecified";
-            out.row(
-                "finding",
-                &json!(row.id).to_string(),
-                if violation {
-                    Outcome::Fail
-                } else {
-                    Outcome::NotChecked
-                },
-                level,
-                ev(),
-            );
+            unresolved |= status == Outcome::Unknown;
+            out.row("finding", &json!(row.id).to_string(), status, reason, ev());
             out.obligations
                 .last_mut()
                 .ok_or_else(|| invalid("/obligations"))?
-                .required = violation;
+                .required = status != Outcome::NotChecked;
         }
     }
-    if preset == "lint-ratchet" {
+    report_completion(obs, out);
+    if lint {
+        let observed = !obs.runs.is_empty() && obs.runs.iter().all(|run| !run.rows.is_empty());
+        let ok = observed && complete && omissions.is_empty() && !unresolved && errors.is_empty();
+        out.row(
+            preset,
+            obs.raw.key.as_str(),
+            if ok { Outcome::Pass } else { Outcome::Unknown },
+            if ok {
+                "completed_run"
+            } else if !observed {
+                "empty_run"
+            } else {
+                "incomplete_run"
+            },
+            ev(),
+        );
         return Ok(());
     }
     for b in scope {
@@ -367,7 +570,8 @@ fn scan_population(
             id: b.key.to_string(),
             binding: Some(b.clone()),
         });
-        let covered = (whole_completed || completed.contains(&b.key.to_string()))
+        let covered = complete
+            && (whole_completed || completed.contains(&b.key.to_string()))
             && !omissions.contains(&b.key.to_string());
         let error = errors.contains(b.key.as_str());
         out.row(
@@ -536,4 +740,41 @@ fn a_suite_that_was_not_listed_leaves_the_population_incomplete() {
             assert_eq!(gap.evidence, std::slice::from_ref(&list));
         }
     }
+}
+
+#[cfg(test)]
+#[test]
+fn lint_run_completion_requires_a_nonempty_unomitted_run() -> ExamResult<()> {
+    for (completion, omitted, expected) in [
+        (Some(true), false, Outcome::Pass),
+        (Some(false), false, Outcome::Unknown),
+        (None, false, Outcome::Unknown),
+        (Some(true), true, Outcome::Unknown),
+    ] {
+        let run = tool_report::ReportRun {
+            completion,
+            omissions: omitted.then(|| "a.rs".to_owned()).into_iter().collect(),
+            rows: vec![tool_report::Row {
+                id: vec!["clippy".into(), "check".into()],
+                outcomes: vec!["warning".into()],
+                source: json!({"kind":"fail"}),
+                locations: json!([]),
+            }],
+            ..Default::default()
+        };
+        let report = Observations {
+            reader: "sarif@2.1.0".into(),
+            raw: Bytes::of(Key::parse("report")?, b"report"),
+            mapping: None,
+            runs: vec![run],
+        };
+        let mut out = Examination::new(Purpose::Assess);
+        scan_population("lint-ratchet", &report, &[], false, &mut out)?;
+        assert!(
+            out.obligations
+                .iter()
+                .any(|r| r.required && r.criterion == "lint-ratchet" && r.outcome == expected)
+        );
+    }
+    Ok(())
 }

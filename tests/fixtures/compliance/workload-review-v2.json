@@ -1,0 +1,50 @@
+{
+  "applied": false,
+  "attestations": {
+    "projection_only": true,
+    "public_literals": true
+  },
+  "candidate": {
+    "bytes": 62,
+    "format": "nixos",
+    "name": "candidate.nixos.json",
+    "sha256": "1111111111111111111111111111111111111111111111111111111111111111"
+  },
+  "checks": {
+    "mount_conflicts": [],
+    "port_conflicts": [],
+    "readback_equal": true,
+    "secret_screen_passed": true
+  },
+  "decision": "projection-only-review",
+  "dispositions": {
+    "blocked": [],
+    "context_only": ["labels"],
+    "preserved": ["image", "args"],
+    "reconstructed": ["env"]
+  },
+  "excluded": [
+    "runtime equivalence",
+    "deployment authorization",
+    "image availability or integrity"
+  ],
+  "format": "critx.workload-review/2",
+  "profile": "critx.workload-spec/2",
+  "services": [
+    {
+      "id": "attic-7",
+      "image": "review.registry.invalid/staging/widget_v2@sha256:8899aabbccddeeff00112233445566778899aabbccddeeff0011223344556677"
+    }
+  ],
+  "source": {
+    "bytes": 74,
+    "format": "compose",
+    "sha256": "2222222222222222222222222222222222222222222222222222222222222222"
+  },
+  "supplement": {
+    "bytes": 59,
+    "evaluated": false,
+    "name": "candidate.nix",
+    "sha256": "3333333333333333333333333333333333333333333333333333333333333333"
+  }
+}

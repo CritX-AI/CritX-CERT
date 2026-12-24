@@ -1214,3 +1214,184 @@ fn qualified_members_are_identical_inline_and_rooted() {
         );
     }
 }
+
+#[test]
+fn catalog_and_flagship_docs_bind_to_producer_free_examiner() {
+    let repo = Path::new(ROOT);
+    let catalog_bytes = std::fs::read(repo.join("docs/artifact-catalog.json")).unwrap();
+    let catalog: serde_json::Value = serde_json::from_slice(&catalog_bytes).unwrap();
+    assert_eq!(catalog["format"], "critx-doc-artifacts/1");
+    for entry in catalog["artifacts"].as_array().unwrap() {
+        let rel = entry["source"].as_str().unwrap();
+        let bytes = std::fs::read(repo.join(rel)).unwrap();
+        assert!(!bytes.is_empty(), "{rel}");
+        if entry.get("schema").and_then(serde_json::Value::as_str)
+            == Some("cert-examination-schema")
+            && entry.get("kind").and_then(serde_json::Value::as_str) != Some("schema")
+        {
+            critx_cert::Examination::decode(&bytes, &critx_cert::Limits::default()).unwrap();
+        }
+    }
+
+    let valid_subcommands = [
+        "audit",
+        "report",
+        "assess",
+        "analyze",
+        "validate",
+        "verify",
+        "test",
+        "assurance-case-check",
+        "capabilities",
+        "--help",
+        "--version",
+    ];
+    for id in [
+        "satellite",
+        "automotive",
+        "medical",
+        "amr",
+        "isolette",
+        "cfs-monitor",
+        "fprime-health",
+        "score-delivery",
+    ] {
+        let page = std::fs::read_to_string(
+            repo.join("docs/content/en/pages/examples")
+                .join(format!("{id}.md")),
+        )
+        .unwrap();
+        assert!(page.contains(&format!("flagship = \"{id}\"")), "{id}");
+        assert!(page.contains(&format!(":::project-chain id={id}")), "{id}");
+        assert!(page.contains(":::project-note kind=measurement"), "{id}");
+        let mut diagrams = 0usize;
+        for block in page.split("```regen-diagram\n").skip(1) {
+            diagrams += 1;
+            let raw = block.split("\n```").next().unwrap();
+            let book: serde_json::Value = serde_json::from_str(raw).unwrap();
+            assert_eq!(book["format"], "regen.diagram/1", "{id}");
+            for view in book["views"].as_array().unwrap() {
+                assert!(view["nodes"].as_array().unwrap().len() <= 10, "{id}");
+            }
+        }
+        assert!(diagrams >= 1, "{id}");
+        for line in page.lines() {
+            if let Some(rest) = line.trim().strip_prefix("critx-cert ")
+                && let Some(verb) = rest.split_whitespace().next()
+            {
+                assert!(valid_subcommands.contains(&verb), "{id}: {verb}");
+            }
+        }
+    }
+
+    // Copy only inventoried GSN /2 and compliance originals into an isolated scratch
+    // directory outside any Git workspace, and run CLI + MCP with cleared environment.
+    let isolated = support::Scratch::new("producer-free-doc-check");
+    let iso_src = repo.join("examples/isolette-assurance");
+    let iso_dst = isolated.0.join("isolette");
+    std::fs::create_dir_all(&iso_dst).unwrap();
+    let inv_bytes = std::fs::read(iso_src.join("inventory.json")).unwrap();
+    std::fs::write(iso_dst.join("inventory.json"), &inv_bytes).unwrap();
+    let inv: serde_json::Value = serde_json::from_slice(&inv_bytes).unwrap();
+    for entry in inv["entries"].as_array().unwrap() {
+        let key = entry["key"].as_str().unwrap();
+        let target = iso_dst.join(key);
+        if let Some(parent) = target.parent() {
+            std::fs::create_dir_all(parent).unwrap();
+        }
+        std::fs::write(&target, std::fs::read(iso_src.join(key)).unwrap()).unwrap();
+    }
+    let comp_dst = isolated.0.join("compliance");
+    std::fs::create_dir_all(&comp_dst).unwrap();
+    let mut comp_entries = Vec::new();
+    for name in [
+        "events-otr-1.xml",
+        "sbom-cyclonedx-1.6.json",
+        "workload-review-v2.json",
+    ] {
+        let data = std::fs::read(repo.join("tests/fixtures/compliance").join(name)).unwrap();
+        let hex = critx_wire::sha256_digest(&data)
+            .as_str()
+            .trim_start_matches("sha256:")
+            .to_owned();
+        std::fs::write(comp_dst.join(name), &data).unwrap();
+        comp_entries.push(json!({"key": name, "byte_len": data.len(), "sha256": hex}));
+    }
+    std::fs::write(
+        comp_dst.join("inventory.json"),
+        serde_json::to_vec(&json!({"format": "critx.inventory/1", "entries": comp_entries}))
+            .unwrap(),
+    )
+    .unwrap();
+
+    let (gate_code, gate_cli) = command(
+        &iso_dst,
+        &[
+            "assurance-case-check",
+            "case.json",
+            "--input",
+            "inventory.json",
+        ],
+    );
+    assert_eq!(gate_code, 1);
+    let gate_mcp = server(
+        &["--root", iso_dst.to_str().unwrap()],
+        &[(
+            "critx_cert_evaluate",
+            json!({"operation":"analyze","entry":"case.json","options":{"input":"inventory.json","assurance_case_check":true}}),
+        )],
+    )
+    .remove(0);
+    assert!(!gate_mcp.is_error);
+    assert_eq!(gate_cli, gate_mcp.record);
+
+    let (assess_code, assess_cli) = command(
+        &iso_dst,
+        &[
+            "assess",
+            "case.json",
+            "--input",
+            "inventory.json",
+            "--policy",
+            "policy.json",
+        ],
+    );
+    assert_eq!(assess_code, 1);
+    // The saved assessment identifies the all-features build. Only the
+    // checker's feature list varies in the portable CLI/MCP matrix.
+    let saved = std::fs::read_to_string(iso_src.join("assess.json")).unwrap();
+    let recorded =
+        r#""checker":"critx-cert@0.2.0+archive,db-snapshots,review-graph,transformation-receipts""#;
+    assert_eq!(saved.matches(recorded).count(), 1);
+    let checker = format!(
+        r#""checker":"critx-cert@0.2.0{}""#,
+        env!("CERT_READER_FEATURES")
+    );
+    assert_eq!(assess_cli, saved.replace(recorded, &checker).as_bytes());
+
+    for (op, entry, reader) in [
+        ("test", "events-otr-1.xml", "otr@1"),
+        ("verify", "sbom-cyclonedx-1.6.json", "cyclonedx@1.6"),
+        (
+            "report",
+            "workload-review-v2.json",
+            "critx.workload-review/2",
+        ),
+    ] {
+        let (code, cli_bytes) = command(
+            &comp_dst,
+            &[op, entry, "--input", "inventory.json", "--reader", reader],
+        );
+        assert_eq!(code, 0, "{entry}");
+        let mcp_res = server(
+            &["--root", comp_dst.to_str().unwrap()],
+            &[(
+                "critx_cert_evaluate",
+                json!({"operation": op, "entry": entry, "options": {"input": "inventory.json", "reader": reader}}),
+            )],
+        )
+        .remove(0);
+        assert!(!mcp_res.is_error, "{entry}");
+        assert_eq!(cli_bytes, mcp_res.record, "{entry}");
+    }
+}

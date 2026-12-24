@@ -115,15 +115,21 @@ pub(crate) fn delivery<'v, 'a>(v: &'v BindingViews<'a>) -> ExamResult<&'v Artifa
 fn native_reader(id: &str) -> Option<&'static str> {
     match id {
         FORMAT | assurance_case::FORMAT | assurance_case::FORMAT_V1 => Some("critx-cert"),
-        "critx-native/2" | critx_wire::PROOF_RECEIPT_FORMAT | protocol::review::FORMAT => {
-            Some("critx-protocol")
-        }
+        "critx-native/2"
+        | critx_wire::PROOF_RECEIPT_FORMAT
+        | protocol::review::FORMAT
+        | crate::add_bundle::FORMAT => Some("critx-protocol"),
         id if capabilities::LIFECYCLE.contains(&id) => Some("critx-protocol"),
         id if crate::measurement::READERS.contains(&id) => Some("regen-core"),
         _ => None,
     }
 }
-pub(crate) fn decode_native(r: &RecordRef, body: &[u8], limits: &Limits) -> ExamResult<()> {
+pub(crate) fn decode_native(
+    r: &RecordRef,
+    body: &[u8],
+    limits: &Limits,
+    nodes: &mut usize,
+) -> ExamResult<()> {
     match r.format.as_str() {
         id if crate::measurement::READERS.contains(&id) => {
             crate::measurement::check(r, body, limits)?;
@@ -155,6 +161,9 @@ pub(crate) fn decode_native(r: &RecordRef, body: &[u8], limits: &Limits) -> Exam
         }
         protocol::review::FORMAT => {
             protocol::review::decode(body, limits)?;
+        }
+        crate::add_bundle::FORMAT => {
+            crate::add_bundle::decode(body, limits, nodes)?;
         }
         FORMAT => {
             Examination::decode(body, limits)?;
@@ -492,7 +501,14 @@ fn examine_selected(
     {
         return Err(invalid("/subjects"));
     }
-    let multi = s.subjects.iter().any(|r| r.format == assurance_set::FORMAT);
+    let multi = s.subjects.iter().any(|r| {
+        r.format == assurance_set::FORMAT
+            || (r.format == crate::add_bundle::FORMAT
+                && matches!(
+                    purpose,
+                    Purpose::Analyze | Purpose::Verify | Purpose::Validate
+                ))
+    });
     if multi {
         if s.subjects.len() != 1 {
             return Err(invalid("/subjects"));
@@ -725,7 +741,15 @@ fn examine_selected(
         if s.inventory.is_some() && !members.get(&r.key).is_some_and(|(b, _)| **b == raw(r)) {
             return Err(invalid("/subjects"));
         }
-        database::evaluate(r, set, db, s.policy.as_ref(), &s.parameters, &mut out)?;
+        database::evaluate(
+            r,
+            set,
+            db,
+            s.policy.as_ref(),
+            &s.parameters,
+            limits.json,
+            &mut out,
+        )?;
         return Ok(out);
     }
     for r in &s.subjects {
@@ -885,8 +909,10 @@ fn examine_selected(
                             .iter()
                             .all(|o| !o.required || o.outcome == Outcome::Pass)
                         && rows.iter().any(|o| {
-                            matches!(o.criterion.as_str(), "no-error-findings" | "test-member")
-                                && o.outcome == Outcome::Pass
+                            matches!(
+                                o.criterion.as_str(),
+                                "no-error-findings" | "test-member" | "lint-ratchet"
+                            ) && o.outcome == Outcome::Pass
                         })
                     {
                         Outcome::Pass
@@ -898,6 +924,23 @@ fn examine_selected(
                 if purpose != Purpose::Verify {
                     runs.push((r, run));
                 }
+            }
+            Purpose::Report | Purpose::Verify
+                if crate::workload::READERS.contains(&r.format.as_str()) =>
+            {
+                crate::workload::examine(r, body, &members, limits, &mut out)?;
+            }
+            Purpose::Report | Purpose::Verify if r.format == crate::sbom::FORMAT => {
+                crate::sbom::examine(r, body, limits, &mut out)?;
+            }
+            Purpose::Test | Purpose::Report | Purpose::Verify if r.format == crate::otr::FORMAT => {
+                crate::otr::examine(r, body, limits, &mut out)?;
+            }
+            Purpose::Verify if r.format == crate::coverage::FORMAT => {
+                crate::coverage::examine(r, body, &members, limits, &mut out)?;
+            }
+            Purpose::Verify if r.format == crate::requirement_trace::FORMAT => {
+                crate::requirement_trace::examine(r, body, &members, set, limits, &mut out)?;
             }
             Purpose::Report | Purpose::Assess => {
                 let decoded = cache.native(r, &ViewId::Delivery, set, limits);
@@ -926,6 +969,19 @@ fn examine_selected(
                     decoded.map_or_else(|e| reason(e, limits), |()| "typed structure".into()),
                     ev(),
                 );
+            }
+            Purpose::Analyze | Purpose::Verify | Purpose::Validate
+                if r.format == crate::add_bundle::FORMAT =>
+            {
+                crate::add_bundle::examine(
+                    r,
+                    body,
+                    set,
+                    &members,
+                    limits,
+                    &mut cache.nodes,
+                    &mut out,
+                )?;
             }
             Purpose::Analyze | Purpose::Verify | Purpose::Validate
                 if r.format == assurance_set::FORMAT =>
@@ -1159,25 +1215,45 @@ fn examine_selected(
             }
             #[cfg(feature = "transformation-receipts")]
             Purpose::Verify if r.format == transformation::INPUT_FORMAT => {
-                let m = transformation::Manifest::parse(body, std::path::Path::new(r.key.as_str()))
-                    .map_err(|error| {
-                        let code = match error {
-                            crate::CertError::BoundExceeded { .. } => Code::Limit,
-                            _ => Code::MalformedInput,
-                        };
-                        Refusal::new(code, Some(r.key.clone()), "/transformation")
-                    })?;
-                transformation::compare(r, set, &m, &mut out)?;
+                if body.len() > transformation::MAX_MANIFEST_BYTES {
+                    return Err(Refusal::new(
+                        Code::Limit,
+                        Some(r.key.clone()),
+                        "/transformation",
+                    ));
+                }
+                let value = critx_wire::parse_bounded_json(body, limits.json).map_err(|error| {
+                    let mut refusal = Refusal::from(error);
+                    refusal.key = Some(r.key.clone());
+                    if refusal.code != Code::Limit {
+                        refusal.pointer = "/transformation".into();
+                    }
+                    refusal
+                })?;
+                let m = transformation::Manifest::admit(
+                    value,
+                    body.len(),
+                    std::path::Path::new(r.key.as_str()),
+                )
+                .map_err(|error| {
+                    let code = match error {
+                        crate::CertError::BoundExceeded { .. } => Code::Limit,
+                        _ => Code::MalformedInput,
+                    };
+                    Refusal::new(code, Some(r.key.clone()), "/transformation")
+                })?;
+                transformation::compare(r, set, &m, limits.json, &mut out)?;
             }
             #[cfg(feature = "archive")]
             Purpose::Verify if r.format == "archive" => {
                 out.reader("critx-cert");
                 let inv = archive::inspect_archive(body).map_err(|error| {
-                    let pointer = match error {
-                        crate::CertError::Archive { pointer } => pointer,
-                        _ => "/archive".into(),
+                    let (code, pointer) = match error {
+                        crate::CertError::ArchiveLimit { pointer } => (Code::Limit, pointer),
+                        crate::CertError::Archive { pointer } => (Code::MalformedInput, pointer),
+                        _ => (Code::MalformedInput, "/archive".into()),
                     };
-                    Refusal::new(Code::MalformedInput, Some(r.key.clone()), pointer)
+                    Refusal::new(code, Some(r.key.clone()), pointer)
                 })?;
                 out.row(
                     "archive",
@@ -1186,8 +1262,11 @@ fn examine_selected(
                     "bounded archive; not restored",
                     ev(),
                 );
+                let mut missing: std::collections::BTreeSet<_> = members.keys().copied().collect();
+                missing.remove(&r.key);
                 for m in inv.members {
                     let key = Key::parse(&m.path)?;
+                    missing.remove(&key);
                     let expected = members.get(&key);
                     let outcome = expected.map_or(Outcome::NotChecked, |(b, _)| {
                         if b.byte_len == m.bytes
@@ -1209,6 +1288,15 @@ fn examine_selected(
                         .last_mut()
                         .ok_or_else(|| invalid("/obligations"))?
                         .required = expected.is_some();
+                }
+                for key in missing {
+                    out.row(
+                        "member",
+                        key.as_str(),
+                        Outcome::Fail,
+                        "missing_member",
+                        ev(),
+                    );
                 }
             }
             Purpose::Test | Purpose::Analyze if r.format == protocol::Run::FORMAT => {

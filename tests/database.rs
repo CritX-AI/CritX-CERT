@@ -1,5 +1,11 @@
 #![cfg(feature = "db-snapshots")]
 //! Authored pure fixtures, never observed native captures or qualification.
+#![expect(
+    clippy::indexing_slicing,
+    clippy::unwrap_used,
+    clippy::expect_used,
+    reason = "J-TEST: these synthetic fixtures require fixed keys and valid setup. A broken fixture must fail the test."
+)]
 use critx_cert::database::{self, Selection};
 use regen_core::{ArtifactReader, ArtifactStorage, BindingStorage, NeverCancel, ReadError};
 use regen_db::{Budget, Limits};
@@ -18,6 +24,18 @@ fn canonical(value: &Value) -> Vec<u8> {
     )
     .unwrap()
     .canonical(8 << 20)
+    .unwrap()
+}
+fn logical_digest(inventory: &Value) -> String {
+    regen_db::logical_digest(
+        &regen_db::json::parse(
+            &canonical(inventory),
+            &Budget::new(Limits::default(), &NeverCancel).unwrap(),
+            true,
+        )
+        .unwrap(),
+        1 << 20,
+    )
     .unwrap()
 }
 fn bind(id: &str, bytes: &[u8]) -> BindingStorage {
@@ -39,6 +57,15 @@ struct Source {
     path: String,
     reference: ArtifactStorage,
     bytes: Vec<u8>,
+}
+impl Source {
+    fn new(path: String, reference: ArtifactStorage, bytes: Vec<u8>) -> Self {
+        Self {
+            path,
+            reference,
+            bytes,
+        }
+    }
 }
 struct Fixture {
     sources: Vec<Source>,
@@ -64,8 +91,9 @@ impl Fixture {
                 json!({"name":format!("column-{ordinal}"),"ordinal":ordinal,"nullable":true,"native_type":ty})).collect::<Vec<_>>(),
             "constraints":[],"flags":flags}]}),
         );
+        let count = rows.len();
         let mut encoded = rows
-            .iter()
+            .into_iter()
             .map(|row| canonical(&json!(row)))
             .collect::<Vec<_>>();
         encoded.sort();
@@ -88,10 +116,10 @@ impl Fixture {
             regen_db::LAYOUT,
             &stream,
         );
-        let tables = json!([{"id":id,"schema_name":"public","table_name":"items","rows":rows.len(),"artifact":table_ref}]);
+        let tables = json!([{"id":id,"schema_name":"public","table_name":"items","rows":count,"artifact":table_ref}]);
         let inventory = json!({"format":"regen.db.logical-inventory/1","profile":profile,
             "schema":{"bytes":schema.len(),"sha256":regen_core::sha256(&schema)},
-            "tables":[{"id":id,"rows":rows.len(),"bytes":stream.len(),"sha256":regen_core::sha256(&stream)}]});
+            "tables":[{"id":id,"rows":count,"bytes":stream.len(),"sha256":regen_core::sha256(&stream)}]});
         let scope = b"{\"fixture\":\"synthetic pure data; not a native observation\"}\n".to_vec();
         let scope_ref = make(
             "scope",
@@ -124,6 +152,31 @@ impl Fixture {
             "regen.db.capture-receipt/1",
             &receipt,
         );
+        let (policy, policy_ref) = Self::codec_policy(profile);
+        let logical = logical_digest(&inventory);
+        let snapshot = canonical(
+            &json!({"format":"regen.db.snapshot/1","profile":profile,"layout":regen_db::LAYOUT,
+            "codec_policy":bind("regen.db.codec-policy/1", &policy),"schema":schema_ref,"tables":tables,
+            "logical_digest":logical,"omissions":omissions,"capture_receipt":receipt_ref}),
+        );
+        let snapshot_ref = make(
+            "snapshot",
+            "snapshot",
+            "application/json",
+            profile,
+            &snapshot,
+        );
+        let sources = vec![
+            Source::new("snapshot.json".into(), snapshot_ref, snapshot),
+            Source::new("schema.json".into(), schema_ref, schema),
+            Source::new(format!("{id}.jsonl"), table_ref, stream),
+            Source::new("scope.json".into(), scope_ref, scope),
+            Source::new("receipt.json".into(), receipt_ref, receipt),
+            Source::new("policy.json".into(), policy_ref, policy),
+        ];
+        Self::package(sources, vec!["rows".into()])
+    }
+    fn codec_policy(profile: &str) -> (Vec<u8>, ArtifactStorage) {
         let policy = canonical(
             &json!({"format":"regen.db.codec-policy/1","canonicalization":regen_db::CANONICAL,
             "specification":{"sha256":regen_core::sha256(regen_db::provider::SPECIFICATION_BYTES),"bytes":regen_db::provider::SPECIFICATION_BYTES.len()},
@@ -140,64 +193,14 @@ impl Fixture {
             &policy,
         )
         .unwrap();
-        let logical = regen_db::logical_digest(
-            &regen_db::json::parse(
-                &canonical(&inventory),
-                &Budget::new(Limits::default(), &NeverCancel).unwrap(),
-                true,
-            )
-            .unwrap(),
-            1 << 20,
-        )
-        .unwrap();
-        let snapshot = canonical(
-            &json!({"format":"regen.db.snapshot/1","profile":profile,"layout":regen_db::LAYOUT,
-            "codec_policy":bind("regen.db.codec-policy/1", &policy),"schema":schema_ref,"tables":tables,
-            "logical_digest":logical,"omissions":omissions,"capture_receipt":receipt_ref}),
-        );
-        let snapshot_ref = make(
-            "snapshot",
-            "snapshot",
-            "application/json",
-            profile,
-            &snapshot,
-        );
-        let sources = vec![
-            Source {
-                path: "snapshot.json".into(),
-                reference: snapshot_ref,
-                bytes: snapshot,
-            },
-            Source {
-                path: "schema.json".into(),
-                reference: schema_ref,
-                bytes: schema,
-            },
-            Source {
-                path: format!("{id}.jsonl"),
-                reference: table_ref,
-                bytes: stream,
-            },
-            Source {
-                path: "scope.json".into(),
-                reference: scope_ref,
-                bytes: scope,
-            },
-            Source {
-                path: "receipt.json".into(),
-                reference: receipt_ref,
-                bytes: receipt,
-            },
-            Source {
-                path: "policy.json".into(),
-                reference: policy_ref,
-                bytes: policy,
-            },
-        ];
+        (policy, policy_ref)
+    }
+    fn package(sources: Vec<Source>, tables: Vec<String>) -> Self {
+        let (policy, artifacts) = sources.split_last().unwrap();
         let mapping = |source: &Source| json!({"path":source.path,"artifact":source.reference});
         let manifest = serde_json::to_vec(&json!({"format":database::INPUT_FORMAT,
-            "artifacts":sources[..5].iter().map(mapping).collect::<Vec<_>>(),
-            "resources":[mapping(&sources[5])]}))
+            "artifacts":artifacts.iter().map(mapping).collect::<Vec<_>>(),
+            "resources":[mapping(policy)]}))
         .unwrap();
         Self {
             sources,
@@ -206,7 +209,7 @@ impl Fixture {
                 snapshot: "snapshot".into(),
                 schema: "schema".into(),
                 policy: "policy".into(),
-                tables: vec!["rows".into()],
+                tables,
             },
             maximum_request: Cell::new(0),
         }
@@ -238,7 +241,7 @@ impl ArtifactReader for Fixture {
         if !source.reference.matches(artifact) {
             return Err(ReadError::ChangedBytes);
         }
-        let offset = usize::try_from(offset).map_err(|_| ReadError::OutOfBounds)?;
+        let offset = usize::try_from(offset).map_err(|_overflow| ReadError::OutOfBounds)?;
         let bytes = source.bytes.get(offset..).ok_or(ReadError::OutOfBounds)?;
         let count = bytes.len().min(buffer.len()).min(17); // split every kind of record/UTF-8 boundary
         buffer[..count].copy_from_slice(&bytes[..count]);
@@ -327,7 +330,7 @@ fn full_native_cell_population_preserves_exact_sources_duplicates_and_empty_tabl
         regen_core::sha256(regen_core::COMMON_SCHEMA_BYTES)
     );
     assert_eq!(result.native_events, "not_authenticated_or_reexecuted");
-    assert!(fixture.maximum_request.get() <= Limits::default().frame_bytes as usize);
+    assert!(fixture.maximum_request.get() as u64 <= Limits::default().frame_bytes);
     let empty = Fixture::new(&[pg("text")], vec![], false)
         .examine()
         .unwrap();
@@ -742,16 +745,7 @@ impl Fixture {
         .unwrap();
         let inventory = json!({"format":"regen.db.logical-inventory/1","profile":regen_db::PG,
             "schema":{"bytes":schema_bytes.len(),"sha256":regen_core::sha256(&schema_bytes)},"tables":inventories});
-        let logical = regen_db::logical_digest(
-            &regen_db::json::parse(
-                &canonical(&inventory),
-                &Budget::new(Limits::default(), &NeverCancel).unwrap(),
-                true,
-            )
-            .unwrap(),
-            1 << 20,
-        )
-        .unwrap();
+        let logical = logical_digest(&inventory);
         let mut receipt: Value = serde_json::from_slice(&base.sources[4].bytes).unwrap();
         receipt["schema_sha256"] = json!(regen_core::sha256(&schema_bytes));
         receipt["captured_inventory"] = json!({"schema":schema_ref,"tables":records});
@@ -780,51 +774,28 @@ impl Fixture {
         )
         .unwrap();
         let mut sources = vec![
-            Source {
-                path: "snapshot.json".into(),
-                reference: snapshot_ref,
-                bytes: snapshot_bytes,
-            },
-            Source {
-                path: "schema.json".into(),
-                reference: schema_ref,
-                bytes: schema_bytes,
-            },
+            Source::new("snapshot.json".into(), snapshot_ref, snapshot_bytes),
+            Source::new("schema.json".into(), schema_ref, schema_bytes),
         ];
         sources.extend(streams);
         let original = &base.sources[3];
-        sources.push(Source {
-            path: original.path.clone(),
-            reference: original.reference.clone(),
-            bytes: original.bytes.clone(),
-        });
-        sources.push(Source {
-            path: "receipt.json".into(),
-            reference: receipt_ref,
-            bytes: receipt_bytes,
-        });
+        sources.push(Source::new(
+            original.path.clone(),
+            original.reference.clone(),
+            original.bytes.clone(),
+        ));
+        sources.push(Source::new(
+            "receipt.json".into(),
+            receipt_ref,
+            receipt_bytes,
+        ));
         let original = &base.sources[5];
-        sources.push(Source {
-            path: original.path.clone(),
-            reference: original.reference.clone(),
-            bytes: original.bytes.clone(),
-        });
-        let mapping = |source: &Source| json!({"path":source.path,"artifact":source.reference});
-        let manifest = serde_json::to_vec(&json!({"format":database::INPUT_FORMAT,
-            "artifacts":sources[..sources.len()-1].iter().map(mapping).collect::<Vec<_>>(),
-            "resources":[mapping(sources.last().unwrap())]}))
-        .unwrap();
-        Self {
-            sources,
-            manifest,
-            selection: Selection {
-                snapshot: "snapshot".into(),
-                schema: "schema".into(),
-                policy: "policy".into(),
-                tables: selected,
-            },
-            maximum_request: Cell::new(0),
-        }
+        sources.push(Source::new(
+            original.path.clone(),
+            original.reference.clone(),
+            original.bytes.clone(),
+        ));
+        Self::package(sources, selected)
     }
 }
 

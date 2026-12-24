@@ -1,178 +1,178 @@
 +++
-title = "Open-source integrations"
-description = "Examine two flight software examples, an incubator alarm and a supplier exchange using the original records and their limits."
+title = "Assess open-source projects"
+description = "Interactive receiving-side workbenches for pinned INSPECTA Isolette, NASA cFS, NASA F Prime, and Eclipse S-CORE handoffs."
 template = "page.html"
 slug = "integrations"
 nav = "integrations"
 parent_url = "/cert/"
 parent_title = "CERT"
-crumb = "Open-source integrations"
+crumb = "Assess open-source projects"
 +++
 
 :::lead
-Trace an integration claim to the assertion a test reached, the property a proof covered or the values a transfer preserved.
+Open any of the four open-source integration workbenches below to test boundary trials, trace requirement conversions across ReqIF, SysML v2, CSV, and Sphinx-Needs, and run `critx-cert` offline against pinned artifacts.
 :::
 
-Compare each change in [Workflow](https://critx.ai/workflow/examples/) with the original design and recorded result. Use the difference to specify what you still need from the developer or integrator. For target behavior, see the [four system scenarios](/cert/examples/).
+Each integration pairs pinned upstream specifications or headers with local evidence bundles you can examine without compiling upstream software or connecting to a build server. For system-level incident reconstructions, see [Assess system changes](/cert/examples/).
 
-:::index
-- [cFS: a counter wraps](#cfs-monitor) :: Separate a local C monitor from the services it expects from NASA’s core Flight Executive.
-- [F Prime: a test returns early](#fprime-health) :: Compare the Health component design with the assertions a passing C++ test reached.
-- [Isolette: an alarm at the limit](#isolette) :: Trace the Rust alarm logic for an INSPECTA incubator model to its proof and two assumptions.
-- [S-CORE: a default changes](#score) :: Compare two editions of a local supplier rule against Eclipse S-CORE middleware requirements.
+## Open an interactive integration workbench
+
+:::native-projects integrations=true
 :::
 
-:::heading level=2 id=cfs-monitor
-cFS: did the counter wrap or reset?
-:::
+## Trace integration claims to CERT obligations
 
-A spacecraft monitor reads 65,534 and then 2. A 16-bit counter can advance by four across that boundary. The same readings could conceal a reset or a whole unobserved cycle.
+Select an integration in the diagram below and choose **Open** (or press **Shift+Enter**) to inspect which artifacts CERT verifies directly and which system, service, review, or storage assumptions remain open.
 
-Compare a wrap with a reset in [Workflow’s cFS host monitor](https://critx.ai/workflow/examples/cfs-monitor/). Which distinction can the local code make from the two readings alone? Check the [cFE service requirements](https://github.com/nasa/cFE/blob/0c0f521ddf63cbc8177142c624e7b18b38590777/docs/cFE_FunctionalRequirements.csv) and separate the 17 service assumptions from the ten local monitor requirements.
+```regen-diagram
+{
+  "format": "regen.diagram/1",
+  "id": "integration-evidence-map",
+  "title": "Four open-source handoffs under offline examination",
+  "description": "Drill into each project to compare verified software or packet rows against open service, review, or system obligations.",
+  "root": "overview",
+  "views": [
+    {
+      "id": "overview",
+      "title": "What does each integration check leave open?",
+      "description": "Compare proof boundaries, stubbed services, early test returns, and supplier wire packets.",
+      "size": "fit",
+      "layout": {"kind": "architecture", "direction": "down"},
+      "nodes": [
+        {"id": "cert", "label": "CERT examiner", "focal": true, "data": {"kind": "component", "role": "store"}, "description": "Evaluates inventoried originals offline and keeps unmet, unknown, and not_checked rows distinct."},
+        {"id": "iso", "label": "Isolette", "technical": "assurance-case/2", "child": "iso-view", "description": "Kani proof and 10 nextest cases pass; installed alarm path (G5) and clinical timing (G6) stay undeveloped."},
+        {"id": "cfs", "label": "cFS monitor", "technical": "sarif@2.1.0", "child": "cfs-view", "description": "15 host C tests and 80/80 app branches pass; 6 cppcheck locations and 17 stubbed cFE services remain open."},
+        {"id": "fprime", "label": "F Prime Health", "technical": "trace-plan/1", "child": "fprime-view", "description": "11 GoogleTest XML cases pass; WarningTlm returns at line 181 before reaching its warning assertions."},
+        {"id": "score", "label": "S-CORE", "technical": "critx-wire.packet/1", "child": "score-view", "description": "94 of 96 packet obligations pass; signature receipt, plan reader, and C++ opening policy hold integration."}
+      ],
+      "edges": [
+        {"id": "e1", "from": "cert", "to": "iso", "label": "GSN policy"},
+        {"id": "e2", "from": "cert", "to": "cfs", "label": "Coverage/SARIF"},
+        {"id": "e3", "from": "cert", "to": "fprime", "label": "Trace & review"},
+        {"id": "e4", "from": "cert", "to": "score", "label": "Wire packet"}
+      ]
+    },
+    {
+      "id": "iso-view",
+      "title": "Isolette: proof vs clinical path",
+      "description": "Sixteen policy obligations pass while G5 and G6 keep completeness Unknown.",
+      "size": "fit",
+      "layout": {"kind": "architecture", "direction": "down"},
+      "nodes": [
+        {"id": "kani", "label": "Dispatch proof", "technical": "REQ_MA_2..4", "data": {"kind": "component", "role": "input"}, "description": "Kani verifies upper-endpoint retention over -128..134 °F."},
+        {"id": "tests", "label": "10 passes", "technical": "nextest.xml", "data": {"kind": "component", "role": "store"}, "description": "Covers upper-endpoint regression and startup resets."},
+        {"id": "sys", "label": "G5 & G6 open", "technical": "Unknown", "data": {"kind": "component", "role": "external"}, "description": "Shared sensor fault tolerance, caregiver alarm delivery, and clinical response time remain undeveloped."}
+      ],
+      "edges": [
+        {"id": "i1", "from": "kani", "to": "tests", "label": "Bound in case"},
+        {"id": "i2", "from": "tests", "to": "sys", "label": "Still needed"}
+      ]
+    },
+    {
+      "id": "cfs-view",
+      "title": "cFS monitor: host app vs flight executive",
+      "description": "Modulo-65,536 rollover passes on host stubs while cFE bus assumptions stay unexecuted.",
+      "size": "fit",
+      "layout": {"kind": "architecture", "direction": "down"},
+      "nodes": [
+        {"id": "app", "label": "80/80 branches", "technical": "coverage.json", "data": {"kind": "component", "role": "store"}, "description": "Source-bound gcov branch counts on monitor.c and decision.c."},
+        {"id": "scan", "label": "6 findings", "technical": "sarif@2.1.0", "data": {"kind": "component", "role": "store"}, "description": "Static diagnostics require review and whole-input run scope."},
+        {"id": "bus", "label": "17 services", "technical": "cSB4308", "data": {"kind": "component", "role": "external"}, "description": "Requires platform integration tests against real NASA cFE services."}
+      ],
+      "edges": [
+        {"id": "c1", "from": "app", "to": "scan", "label": "Assess SARIF"},
+        {"id": "c2", "from": "scan", "to": "bus", "label": "Still needed"}
+      ]
+    },
+    {
+      "id": "fprime-view",
+      "title": "F Prime Health: XML pass vs early return",
+      "description": "Recorded requirement markers link HTH-002 to WarningTlm, where code review catches an early return.",
+      "size": "fit",
+      "layout": {"kind": "architecture", "direction": "down"},
+      "nodes": [
+        {"id": "map", "label": "7 links", "technical": "ISF-HTH-002", "data": {"kind": "component", "role": "input"}, "description": "Human mapping avoids prefix-inferred links (inferred_link_unverified)."},
+        {"id": "gtest", "label": "11 XML passes", "technical": "health.xml", "data": {"kind": "component", "role": "store"}, "description": "XML reports execution completion for WarningTlm."},
+        {"id": "early", "label": "Early return", "technical": "critx.review/1", "data": {"kind": "component", "role": "external"}, "description": "Source review shows WarningTlm returns at line 181 before cycle-count and warning assertions."}
+      ],
+      "edges": [
+        {"id": "f1", "from": "map", "to": "gtest", "label": "Trace verified"},
+        {"id": "f2", "from": "gtest", "to": "early", "label": "Review needed"}
+      ]
+    },
+    {
+      "id": "score-view",
+      "title": "S-CORE: wire packet vs store policy",
+      "description": "Receiver pins verify 94 packet rows while holding integration for kvs default loading.",
+      "size": "fit",
+      "layout": {"kind": "architecture", "direction": "down"},
+      "nodes": [
+        {"id": "regen", "label": "104 ReqIF vals", "technical": "metrics/2", "data": {"kind": "component", "role": "input"}, "description": "Carries SUP_DEFAULT change with declared loss policy on return."},
+        {"id": "pkt", "label": "94/96 rows", "technical": "2 not_checked", "data": {"kind": "component", "role": "store"}, "description": "45 occurrences match; signature receipt and independent plan reader absent."},
+        {"id": "kvs", "label": "Store policy", "technical": "kvs_types.h", "data": {"kind": "component", "role": "external"}, "description": "Confirm target store loads defaults and authenticate sender before integration."}
+      ],
+      "edges": [
+        {"id": "s1", "from": "regen", "to": "pkt", "label": "Wire delivery"},
+        {"id": "s2", "from": "pkt", "to": "kvs", "label": "Still needed"}
+      ]
+    }
+  ]
+}
+```
 
-In the [Workflow records for the C monitor](https://critx.ai/workflow/examples/cfs-monitor/#trace), `REQ-MON-4` failed before the patch. All 15 tests then passed under GCC and under Clang with sanitizers. CBMC covered 13 properties of one monitor invocation. The 80 exercised branches do not establish MC/DC; six cppcheck locations still need assessment.
+### Summary of integration examinations
 
-Trace the report index to the actual compiler runs. The packaged syntax check reads the index, not the C program. The service assumptions still need tests on the intended platform before flight integration.
-
-:::heading level=2 id=fprime-health
-F Prime: did the test check the warning?
-:::
-
-F Prime’s Health component pings monitored components and counts outstanding replies. To credit its passing warning test, check whether execution reached the assertion on elapsed cycles.
-
-Follow a missing reply through the scheduler in [Workflow’s F Prime Health project](https://critx.ai/workflow/examples/fprime-health/). Match `HTH-002` in the [design](https://github.com/nasa/fprime/blob/f22ce8f2f2943e641d454e9daa7f129e6c878d32/Svc/Health/docs/sdd.md) to `ISF-HTH-002` in the test using the reviewer’s seven correspondences. Keep those mappings with their source lines instead of inferring them from a prefix.
-
-All eleven cases passed in the [GoogleTest record and trace](https://critx.ai/workflow/examples/fprime-health/#trace). Seven carry markers; four lack requirement links. Read [HealthTester.cpp at line 181](https://github.com/nasa/fprime/blob/f22ce8f2f2943e641d454e9daa7f129e6c878d32/Svc/Health/test/ut/HealthTester.cpp#L181): `WarningTlm` returns before the cycle-count and warning assertions. Its pass cannot support them. Compare the reachable checks in `FaultTlm` at lines 216–221.
+| Workbench | Primary CERT command | Key finding |
+| --- | --- | --- |
+| [Isolette](/cert/examples/isolette/) | `critx-cert assess case.json --input examples/isolette-assurance/inventory.json --policy policy.json` | 16 obligations pass (structure, bindings, Kani proof, nextest, Clippy); `completeness` is `Unknown` due to undeveloped `G5` and `G6` (exit `1`). |
+| [cFS monitor](/cert/examples/cfs-monitor/) | `critx-cert verify coverage.json --input inventory.json --reader critx.coverage-report/1` | Source-bound branch counts (80/80) check out on the two C files, while `sarif@2.1.0` surfaces six `cppcheck` locations and 17 cFE services remain stubbed. |
+| [F Prime Health](/cert/examples/fprime-health/) | `critx-cert verify trace.json --input inventory.json --reader critx.trace-plan/1` | Enforces `origin: "recorded"` on `HTH-002` -> `ISF-HTH-002`; pairs with `critx.review/1` to flag `WarningTlm`'s early return at `HealthTester.cpp:181`. |
+| [S-CORE delivery](/cert/examples/score-delivery/) | `critx-cert analyze packet.json --input examples/score-exchange/inventory.json --reader critx-wire.packet/1 ...` | 94 of 96 obligations pass across 45 occurrences; missing signature receipt and plan-content reader leave two rows `not_checked` (exit `1`). |
 
 :::heading level=2 id=isolette
-Isolette: when can the alarm clear?
+Isolette: alarm hysteresis and undeveloped system goals
 :::
 
-An earlier version of the incubator model cleared the alarm when the temperature fell to the upper limit. The requirement preserves the previous command at that boundary.
-
-In [Workflow’s Isolette model](https://critx.ai/workflow/examples/isolette/), use the limits of 96 and 102 °F. Move the temperature from 103 to 102 °F. The alarm stays on at the limit. Move it to 101 °F to clear the alarm. Compare that transition with the earlier failure below. The model illustrates one dispatch, not the behavior of installed firmware.
-
-In Normal mode, Monitor turns the alarm on outside the interval and off strictly inside it. At either endpoint, `REQ_MA_3` requires the previous command. The recorded counterexample uses a different lower limit, 101 °F. At the same upper endpoint of 102 °F the alarm must still stay on.
-
-The [earlier counterexample](/cert/artifacts/isolette-before.txt) records `previous=On` and `got Off`. The [corrected Kani record](/cert/artifacts/isolette-proof.txt) reports that `monitor_dispatch` passed. Keep the two editions separate. The proof covers one dispatch with ordered limits, either previous command and whole-degree samples from −128 to 134 °F. These are model bounds, not clinical thresholds.
-
-### Follow the argument from G1
-
-The [full Goal Structuring Notation case](/cert/artifacts/isolette-case.json) asks whether the incubator protects the infant against overheating and cooling without warning (G1). A missed excursion, an early reset or a stale command at startup can defeat that claim (C1). Strategy S1 separates the alarm logic from heater regulation. Monitor does not read heater commands, but both channels use the same temperature reading.
-
-```regen-diagram
-{
-  "format":"regen.diagram/1", "id":"isolette-alarm", "title":"One proof and two assumptions",
-  "description":"Selected branches of S1. Compare the supported software goal with the two undeveloped system goals.",
-  "root":"case", "views":[{
-    "id":"case", "title":"From the alarm command to the caregiver",
-    "description":"G2 cites a proof. G5 and G6 have no supporting solutions. The test and lint branches appear below.",
-    "size":"fit", "layout":{"kind":"assurance_case"},
-    "nodes":[
-      {"id":"G1","label":"Protect the infant","data":{"kind":"goal","statement":"The incubator protects the infant against overheating and cooling without warning.","status":"in_progress","undeveloped":false}},
-      {"id":"S1","label":"Separate channels","data":{"kind":"strategy","statement":"Separate the Monitor decision from Regulate: the alarm does not read heater commands. Examine the shared sensor, mode selection and clinical response separately."}},
-      {"id":"G2","label":"Alarm decision","data":{"kind":"goal","statement":"For one Normal dispatch the monitor signals an excursion, retains its command at either limit and clears inside (REQ_MA_2 through REQ_MA_4).","status":"supported","undeveloped":false}},
-      {"id":"Sn1","label":"Kani proof","data":{"kind":"solution","statement":"The corrected monitor_dispatch harness passed under Kani 0.68.0.","status":"supported","evidence":{"path":"evidence/kani.txt","sha256":"7f04966ed614290fcc82f18ed77a8ba802b94fba423a7a068023318360f76bf1","kind":"proof"}}},
-      {"id":"G5","label":"Alarm path","data":{"kind":"goal","statement":"The shared reading and selected modes remain valid under regulator faults, and the installed alarm reaches the caregiver.","status":"planned","undeveloped":true}},
-      {"id":"G6","label":"Clinical timing","data":{"kind":"goal","statement":"Alarm thresholds and response times keep the infant within clinically safe limits.","status":"planned","undeveloped":true}}
-    ],
-    "edges":[
-      {"id":"L-S1","from":"G1","to":"S1","relation":"supported_by"},
-      {"id":"L-G2","from":"S1","to":"G2","relation":"supported_by"},
-      {"id":"L-Sn1","from":"G2","to":"Sn1","relation":"supported_by"},
-      {"id":"L-G5","from":"S1","to":"G5","relation":"supported_by"},
-      {"id":"L-G6","from":"S1","to":"G6","relation":"supported_by"}
-    ]
-  }]
-}
-```
-
-| Software goal under S1 | Bound evidence in `examples/isolette-assurance/evidence/` |
-| --- | --- |
-| G2: one Normal dispatch within C2’s model bounds | Sn1 cites `kani.txt` for excursions, endpoints and recovery (`REQ_MA_2` through `REQ_MA_4`). |
-| G3: regression and startup behavior | Sn2 cites `nextest.xml`: ten passes, five per channel, including the upper endpoint and both startup resets. |
-| G4: Clippy completion | Sn3 cites the [mapped findings](/cert/artifacts/isolette-findings.json); Sn4 cites `clippy.jsonl`. They describe the same run, not two independent checks. |
-
-[Inspect all four bindings](/cert/artifacts/explore/isolette-case/) by searching for `evidence` or `sha256`. The test and proof subject lists agree on requirements and Rust sources; the proof list also binds the toolchain file.
+Cooling an INSPECTA incubator thermostat model from 103 to 102 °F with the alarm active previously cleared the alarm prematurely. A bounded Kani proof (`monitor_dispatch`), ten `nextest` cases, and Clippy close the software branches in `examples/isolette-assurance/case.json`, yet CERT exits `1` because two system goals remain undeveloped. [Open the interactive Isolette workbench](/cert/examples/isolette/).
 
 :::heading level=3 id=g5
-G5: assume the installed alarm reaches the caregiver
+G5: installed alarm delivery under regulator faults
 :::
 
-Assume the shared reading and selected modes remain valid under regulator faults and the installed alarm delivers the warning. A wrong reading could mislead both channels; a broken annunciator could silence a correct command.
-
-The system integrator must validate the sensor, mode transitions and end-to-end alarm path under representative faults on the installed configuration. Until then, the software results support a command given an input, not a warning a caregiver receives.
+Monitor and Regulate share one temperature sensor in the single-sensor architecture. Closing `G5` requires target fault-injection evidence showing that sensor readings, mode selection, and physical caregiver annunciation remain valid under regulator faults.
 
 :::heading level=3 id=g6
-G6: assume the caregiver has time to act
+G6: clinical thresholds and caregiver response margin
 :::
 
-Even if G5 holds, the warning could come too late. Assume the thresholds and elapsed time through detection, notification and intervention keep the infant within clinically safe limits.
-
-Clinical safety and human factors specialists must justify the limits for the intended population and validate response times with representative caregivers and workflows. Without that evidence, delivery of an alarm cannot establish protection. Changing the thresholds, staffing or response procedure calls for reassessment.
+Integer model bounds (−128 to 134 °F) neither justify clinical alarm thresholds nor measure elapsed detection, notification, and caregiver intervention times.
 
 :::heading level=3 id=assessment
-Why completeness is unknown
+Why `assess` reports `Unknown` completeness
 :::
 
-G5 and G6 are assumptions for reasoning about the example. In the native case both remain **undeveloped goals** with status `planned`. The [analysis](/cert/artifacts/isolette-analysis.json) reports `undeveloped` for each and `support_beneath_incomplete` for G1. The [assessment policy](/cert/artifacts/isolette-policy.json) requires support down to bound solutions.
+Because `G5` and `G6` are `planned` and `undeveloped`, [`analyze.json`](/cert/artifacts/isolette-analysis.json) reports `support_beneath_incomplete` on `G1` and [`assess.json`](/cert/artifacts/isolette-assessment.json) keeps `completeness` `Unknown`. [Reproduce all three commands](/cert/examples/isolette/) from the CERT checkout.
 
-:::project-note kind=measurement
-The [assessment](/cert/artifacts/isolette-assessment.json) records 16 passes, including structure and evidence binding. Completeness is `unknown`. [Run the three commands](/cert/#first-case) to see why an intact inventory still leads to exit `1`.
+:::heading level=2 id=cfs-monitor
+cFS monitor: modular counter rollover vs flight services
 :::
 
-Hold the system claim. The [Workflow example](https://critx.ai/workflow/examples/isolette/) records the separate review and decision. The [INSPECTA models](https://github.com/loonwerks/INSPECTA-models), [six project references](/cert/artifacts/isolette-sources.json) and [FAA handbook, Appendix A](https://www.faa.gov/sites/faa.gov/files/aircraft/air_cert/design_approvals/air_software/AR-08-32.pdf) inform this instructional model; the Rust implementation does not establish equivalence to the upstream design or clinical fitness.
+Advancing a 16-bit counter from 65,534 to 2 is a legal four-step increment (`REQ-MON-4`) or an unobserved cycle/reset. Fifteen GCC and Clang-sanitized host tests, 13 CBMC assertions, and 80 `gcov` branches verify the local monitor, while six `cppcheck` diagnostics and 17 stubbed NASA cFE service requirements hold flight integration. [Open the interactive cFS monitor workbench](/cert/examples/cfs-monitor/).
+
+:::heading level=2 id=fprime-health
+F Prime Health: GoogleTest markers vs reachable assertions
+:::
+
+Seven human-reviewed correspondences connect `HTH-001` through `HTH-007` in NASA F Prime's `Svc.Health` design to `ISF-HTH-*` markers across 11 passing GoogleTest cases. Inspecting `HealthTester.cpp` at line 181 reveals that `WarningTlm` returns before checking elapsed cycles or warning events. [Open the interactive F Prime Health workbench](/cert/examples/fprime-health/).
 
 :::heading level=2 id=score
-S-CORE: which default did the supplier deliver?
+S-CORE delivery: ReqIF packet analysis and receiver policy
 :::
 
-A supplier changes how a store handles a missing key. Compare a missing entry with an explicit zero; the receiver must still be able to distinguish them.
-
-In [Workflow’s S-CORE exchange](https://critx.ai/workflow/examples/score-delivery/), trace the setting from supplier to receiver. Compare the two editions of `SUP_DEFAULT` in the [requirement change](/cert/artifacts/score-delta.json) for a missing key and for an explicit zero.
-
-Only the local rule changes, not [Eclipse S-CORE](https://github.com/eclipse-score/score). A written value, including zero, takes precedence. A missing key now selects the predefined default or, if neither exists, no value. The upstream `ASIL_B` field describes only the two adapted [Eclipse S-CORE requirements](/cert/artifacts/score-sources.json). This is a local exercise, not a production deployment or a conformity assessment.
-
-```regen-diagram
-{
-  "format":"regen.diagram/1", "id":"delivery", "title":"Two editions, two responsibilities",
-  "description":"The receiver keeps an independent baseline, policy and pins.", "root":"exchange",
-  "views":[{
-    "id":"exchange", "title":"From a requirement to a review", "description":"Compare the received text with the original after checking the packet.", "size":"fit",
-    "layout":{"kind":"data_flow", "lanes":[{"id":"supplier","label":"Supplier","description":"Writes the delivery."},{"id":"receiver","label":"Receiver","description":"Owns the comparison and the decision."}], "steps":[{"id":"write","label":"Edit"},{"id":"send","label":"Send"},{"id":"receive","label":"Examine"},{"id":"compare","label":"Review"}]},
-    "nodes":[
-      {"id":"source","label":"Sphinx-Needs","group":"supplier","stage":"write"},
-      {"id":"export","label":"ReqIF + records","group":"supplier","stage":"send","focal":true},
-      {"id":"read","label":"CERT + pins","group":"receiver","stage":"receive"},
-      {"id":"delta","label":"Human review","group":"receiver","stage":"compare"}
-    ],
-    "edges":[{"id":"source-export","from":"source","to":"export","label":"Export"},{"id":"export-read","from":"export","to":"read","label":"Delivery"},{"id":"read-delta","from":"read","to":"delta","label":"Digest"}]
-  }]
-}
-```
-
-The supplied [ReGen measurements and traces](/cert/transformation-receipts/) report 104 of 104 typed values carried to ReqIF. On return they report 104 of 308; the loss policy excludes 204 exchange-only values. Export and return also exclude seven and ten spelling units respectively. Three Rust tests, Clippy and one Kani harness cover the local lookup. The [persistency API](https://github.com/eclipse-score/persistency/blob/6392041115ee7cbc98e5ef40fb45cbe476e1b780/score/kvs/kvs_types.h) allows a store to ignore defaults. Check the opening policy before relying on one.
-
-### Examine the received packet
-
-From the CERT checkout, use the receiver’s plan digest, pins and time. The [wire packet](/cert/artifacts/score-packet.json) contains 43 supplier files, a plan copy and a synthetic unsigned declaration. The receiver’s policy and pins stay outside it. [Explore the packet fields](/cert/artifacts/explore/score-packet/) to compare the baseline and delivery occurrences.
-
-```sh
-critx-cert analyze packet.json --input examples/score-exchange/inventory.json --reader critx-wire.packet/1 --carrier declaration.json=critx-wire.attestation/1 --pins pins.json --as-of 1797076800000 --packet-plan-sha256 d0c29ede0909294b7213c7e13c320548936f7e98453bf9c5335dd9cf0d0ab1df
-```
-
-Expect exit `1`. All 45 occurrences match and the packaging rule passes. Of 96 obligations, 94 pass. The optional signature receipt is absent; the required plan content check has no independently selected reader. Both are `not_checked`. Compare any difference with the [original examination](/cert/artifacts/score-examination.json), not with a new digest taken from the packet. Establish sender identity separately before integration.
+In a simulated Eclipse S-CORE persistency exchange, the supplier updates `SUP_DEFAULT` so missing keys return a default while written zeros remain zero, carrying 104 typed values through ReqIF (`regen.transformation-metrics/2`). Analyzing [`packet.json`](/cert/artifacts/score-packet.json) with receiver-owned `pins.json` and `policy.json` passes 94 of 96 obligations and leaves signature and plan-content rows `not_checked`. [Open the interactive S-CORE delivery workbench](/cert/examples/score-delivery/).
 
 :::heading level=3 id=transfer-faults
-Five ways the transfer can differ
+Five tampered transfers verified in CI
 :::
 
-| Change to the local copy | Finding and next action |
-| --- | --- |
-| New ReqIF in the baseline slot | Baseline binding fails. Recover the receiver’s previous edition. |
-| Missing test receipt | Its occurrence is unknown and closure fails. Request the original. |
-| Changed `SUP_DEFAULT` with the same byte count | The delivery digest differs. Restore the bound ReqIF before comparing text. |
-| Declaration names the previous delivery | Member hashes match, but subject binding fails. Obtain the declaration for this revision. |
-| Script text replaces the test receipt | CERT detects a byte mismatch, not intent. Treat the replacement as data. |
-
-[Inspect the five finding sets and digests](/cert/artifacts/score-variants.json) or [reproduce the examinations](/cert/testing/#reproduce). The [Workflow exchange](https://critx.ai/workflow/examples/score-delivery/) follows the separate integration decision.
+`examples/verify_examples.py` exercises five synthetic transfer faults ([`attacks/index.json`](/cert/artifacts/score-variants.json)) — swapped baseline ReqIF, omitted test receipt, same-length ReqIF edit, stale attestation digest, and script payload substitution — confirming that CERT refuses or fails closed on every altered bundle. [Inspect the fault matrix](/cert/examples/score-delivery/#transfer-faults) or [run the verifier](/cert/testing/#reproduce).

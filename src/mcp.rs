@@ -72,14 +72,14 @@ pub fn evaluate(r: Request, root: Option<&Path>) -> (u8, Vec<u8>) {
     let Ok(root) = root.map(frontend::Root::open).transpose() else {
         return frontend::response(Err(examine::invalid("/root")));
     };
-    evaluate_root(r, root.as_ref())
+    evaluate_root(r, root.as_ref(), true)
 }
 #[expect(
     clippy::map_err_ignore,
     reason = "J-INTERFACE: provider messages are not part of the record."
 )]
-fn evaluate_root(r: Request, root: Option<&frontend::Root>) -> (u8, Vec<u8>) {
-    let pair = frontend::response((|| {
+fn evaluate_root(r: Request, root: Option<&frontend::Root>, present: bool) -> (u8, Vec<u8>) {
+    let result = (|| {
         let purpose = serde_json::from_value(Value::String(r.operation))
             .map_err(|_| examine::invalid("/operation"))?;
         if r.artifacts.is_empty()
@@ -91,9 +91,15 @@ fn evaluate_root(r: Request, root: Option<&frontend::Root>) -> (u8, Vec<u8>) {
         let mut total = 0usize;
         for a in r.artifacts {
             let key = Key::parse(&a.path)?;
+            if a.content_base64
+                .as_ref()
+                .is_some_and(|s| s.len() > 6 * 1024 * 1024)
+            {
+                return Err(Refusal::new(Code::Limit, Some(key), "/artifacts"));
+            }
             let bytes = match (a.content, a.content_base64) {
                 (Some(s), None) => s.into_bytes(),
-                (None, Some(s)) if s.len() <= 6 * 1024 * 1024 => STANDARD
+                (None, Some(s)) => STANDARD
                     .decode(s)
                     .map_err(|_| examine::invalid("/content_base64"))?,
                 _ => return Err(examine::invalid("/content")),
@@ -117,7 +123,12 @@ fn evaluate_root(r: Request, root: Option<&frontend::Root>) -> (u8, Vec<u8>) {
             .collect();
         ArtifactSet::new(&sealed, critx_wire::ArtifactLimits::default())?;
         frontend::evaluate(Some(&Supplied(files)), purpose, &r.entry, &r.options)
-    })());
+    })();
+    let pair = if present {
+        frontend::present(result, r.options.format.as_deref())
+    } else {
+        frontend::response(result)
+    };
     if pair.1.len() > 64 * 1024 * 1024 {
         frontend::response(Err(Refusal::new(Code::Limit, None, "/output")))
     } else {
@@ -171,7 +182,7 @@ impl CertMcp {
         };
         let result = tokio::task::spawn_blocking(move || {
             let _permit = permit;
-            on_examination_stack(|| evaluate_root(r, root.as_deref()))
+            on_examination_stack(|| evaluate_root(r, root.as_deref(), false))
         })
         .await;
         let mut projected =

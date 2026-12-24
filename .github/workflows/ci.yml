@@ -140,7 +140,7 @@ jobs:
           fi
           cd "$GITHUB_WORKSPACE/$PRODUCT"
           test -f rust-toolchain.toml
-          echo 'ea2f04558a17dc0ff7bce2d6f74dec1ea73a49ab1a7d412abb6d73aeb4499135  ci/nextest.toml' | "${sum[@]}" -c -
+          echo 'bb628cd9c843f8699e8a2a05f9fc2522bb7788bf3e0a999a5da111c6f605bdb1  ci/nextest.toml' | "${sum[@]}" -c -
           # rustup reads the checked-in pin and components in this directory.
           channel=$(awk -F '"' '/^channel[[:space:]]*=/ { print $2 }' rust-toolchain.toml)
           test "$(rustup show active-toolchain | cut -d' ' -f1)" = "$channel-$TARGET"

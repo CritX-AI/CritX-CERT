@@ -39,6 +39,10 @@ pub enum CertError {
     #[error("invalid CERT archive at {pointer}")]
     Archive { pointer: String },
 
+    #[cfg(feature = "archive")]
+    #[error("CERT archive bound exceeded at {pointer}")]
+    ArchiveLimit { pointer: String },
+
     #[error("invalid CERT policy: {detail}")]
     InvalidPolicy { detail: &'static str },
 
@@ -69,6 +73,8 @@ impl CertError {
             Self::InvalidInput { .. } => "invalid_input",
             #[cfg(feature = "archive")]
             Self::Archive { .. } => "invalid_input",
+            #[cfg(feature = "archive")]
+            Self::ArchiveLimit { .. } => "limit_exceeded",
             Self::InvalidPolicy { .. } => "invalid_policy",
             Self::InvalidConfiguration { .. } => "invalid_configuration",
             Self::UnsafePath { .. } => "unsafe_path",
@@ -1263,23 +1269,9 @@ pub(crate) fn assess_export(
     policy_ref: &RecordRef,
     params: &[String],
     out: &mut Examination,
-) -> Result<(), crate::database::DatabaseError> {
-    use crate::database::{ArtifactMapping, DatabaseError};
-    use regen_core::{ArtifactReader, NeverCancel};
-    use regen_db::{Budget, codec};
-    fn mappings(e: &crate::database::Examination) -> impl Iterator<Item = &ArtifactMapping> {
-        e.artifacts.iter().chain(&e.resources)
-    }
-    fn read_document(
-        m: &ArtifactMapping,
-        r: &dyn ArtifactReader,
-        b: &Budget<'_>,
-        max: u64,
-    ) -> Result<Vec<u8>, DatabaseError> {
-        Ok(m.artifact
-            .with_view(|a| codec::read_artifact(r, a, b, max))?)
-    }
-    let unsupported = |detail| CertError::CapabilityUnavailable { detail };
+) -> Result<(), DatabaseError> {
+    use regen_core::NeverCancel;
+    use regen_db::Budget;
     let invalid = |detail| CertError::InvalidInput { detail };
     let policy_source = examination
         .resources
@@ -1299,49 +1291,103 @@ pub(crate) fn assess_export(
             .checked_mul(16)
             .ok_or_else(regen_db::limit)?,
     )?;
-    let policy_bytes = read_document(
+    let policy_bytes = read_export_document(
         policy_source,
         reader,
         &policy_budget,
         (MAX_CONFIG_BYTES as u64).min(examination.limits.control_bytes),
     )?;
-    let bindings = mappings(examination)
+    let bindings = export_mappings(examination)
         .map(|mapping| BindingSpec {
             path: mapping.path.clone(),
         })
         .collect::<Vec<_>>();
-    let context = PolicyContext {
-        artifacts: mappings(examination)
-            .map(|m| {
-                (
-                    m.artifact.id(),
-                    PolicyArtifact {
-                        path: &m.path,
-                        required_validity: examination
-                            .artifacts
-                            .iter()
-                            .any(|a| a.artifact.id() == m.artifact.id()),
-                    },
-                )
-            })
-            .collect(),
-        bindings: &bindings,
-        criterion_limit: 1024,
-    };
+    let context = export_context(examination, &bindings);
     let policy = parse_policy(
         &policy_bytes,
         &context,
         &RuntimeOptions { parameters: params },
     )?;
     let native = |id: &str| {
-        examination
+        context
             .artifacts
-            .iter()
-            .any(|mapping| mapping.artifact.id() == id)
+            .get(id)
+            .is_some_and(|a| a.required_validity)
             || id == examination.selection.policy
             || id == policy_source.artifact.id()
     };
-    let mut documents = BTreeMap::new();
+
+    let paths = export_paths(&policy, &context, native)?;
+    let documents = export_documents(
+        examination,
+        reader,
+        &budget,
+        policy_bytes.capacity() as u64 * 16,
+        paths,
+    )?;
+    let files = export_mappings(examination)
+        .map(|mapping| PolicyFile {
+            path: &mapping.path,
+            bytes: documents.get(mapping.path.as_str()).map(Vec::as_slice),
+            digest_match: true,
+            length_match: true,
+            policy_criteria_limit: (mapping.artifact.id() == policy_source.artifact.id())
+                .then_some(context.criterion_limit),
+            native_json: (mapping.artifact.id() == examination.selection.snapshot
+                || mapping.artifact.id() == examination.selection.schema
+                || mapping.artifact.id() == examination.selection.policy
+                || examination
+                    .capture_receipt_artifact_ordinal
+                    .and_then(|ordinal| examination.artifacts.get(ordinal))
+                    .is_some_and(|receipt| receipt.artifact.id() == mapping.artifact.id()))
+            .then(critx_wire::JsonLimits::default),
+        })
+        .collect::<Vec<_>>();
+    let native_results = context
+        .artifacts
+        .keys()
+        .filter(|id| native(id))
+        .map(|id| ((*id).into(), NativeOutcome(true)))
+        .collect();
+
+    record_export(
+        examination,
+        &context,
+        &policy,
+        &files,
+        &native_results,
+        policy_ref,
+        out,
+    );
+    budget.check()?;
+    Ok(())
+}
+
+#[cfg(feature = "db-snapshots")]
+use crate::database::{ArtifactMapping, DatabaseError};
+
+#[cfg(feature = "db-snapshots")]
+fn export_mappings(e: &crate::database::Examination) -> impl Iterator<Item = &ArtifactMapping> {
+    e.artifacts.iter().chain(&e.resources)
+}
+#[cfg(feature = "db-snapshots")]
+fn read_export_document(
+    m: &ArtifactMapping,
+    r: &dyn regen_core::ArtifactReader,
+    b: &regen_db::Budget<'_>,
+    max: u64,
+) -> Result<Vec<u8>, DatabaseError> {
+    Ok(m.artifact
+        .with_view(|a| regen_db::codec::read_artifact(r, a, b, max))?)
+}
+
+#[cfg(feature = "db-snapshots")]
+fn export_paths<'a>(
+    policy: &'a PolicyConfig,
+    context: &PolicyContext<'a>,
+    native: impl Fn(&str) -> bool,
+) -> Result<BTreeSet<&'a str>, DatabaseError> {
+    let unsupported = |detail| CertError::CapabilityUnavailable { detail };
     let mut needed = BTreeSet::new();
     for criterion in &policy.criteria {
         if criterion
@@ -1380,9 +1426,23 @@ pub(crate) fn assess_export(
             }
         }
     }
-    let mut reserved = policy_bytes.capacity() as u64 * 16;
+
+    Ok(needed)
+}
+
+#[cfg(feature = "db-snapshots")]
+fn export_documents<'a>(
+    examination: &crate::database::Examination,
+    reader: &dyn regen_core::ArtifactReader,
+    budget: &regen_db::Budget<'_>,
+    mut reserved: u64,
+    needed: BTreeSet<&'a str>,
+) -> Result<BTreeMap<&'a str, Vec<u8>>, DatabaseError> {
+    let mut documents = BTreeMap::new();
+    let unsupported = |detail| CertError::CapabilityUnavailable { detail };
+    let invalid = |detail| CertError::InvalidInput { detail };
     for path in needed {
-        let mapping = mappings(examination)
+        let mapping = export_mappings(examination)
             .find(|mapping| mapping.path == path)
             .ok_or_else(|| invalid("policy source mapping unavailable"))?;
         if examination
@@ -1414,38 +1474,27 @@ pub(crate) fn assess_export(
         } else {
             examination.limits.control_bytes
         };
-        let bytes = read_document(mapping, reader, &document_budget, maximum.min(8 << 20))?;
+        let bytes = read_export_document(mapping, reader, &document_budget, maximum.min(8 << 20))?;
         documents.insert(path, bytes);
     }
-    let files = mappings(examination)
-        .map(|mapping| PolicyFile {
-            path: &mapping.path,
-            bytes: documents.get(mapping.path.as_str()).map(Vec::as_slice),
-            digest_match: true,
-            length_match: true,
-            policy_criteria_limit: (mapping.artifact.id() == policy_source.artifact.id())
-                .then_some(context.criterion_limit),
-            native_json: (mapping.artifact.id() == examination.selection.snapshot
-                || mapping.artifact.id() == examination.selection.schema
-                || mapping.artifact.id() == examination.selection.policy
-                || examination
-                    .capture_receipt_artifact_ordinal
-                    .and_then(|ordinal| examination.artifacts.get(ordinal))
-                    .is_some_and(|receipt| receipt.artifact.id() == mapping.artifact.id()))
-            .then(critx_wire::JsonLimits::default),
-        })
-        .collect::<Vec<_>>();
-    let native_results = context
-        .artifacts
-        .keys()
-        .filter(|id| native(id))
-        .map(|id| ((*id).into(), NativeOutcome(true)))
-        .collect();
 
+    Ok(documents)
+}
+
+#[cfg(feature = "db-snapshots")]
+fn record_export(
+    examination: &crate::database::Examination,
+    context: &PolicyContext<'_>,
+    policy: &PolicyConfig,
+    files: &[PolicyFile<'_>],
+    native_results: &BTreeMap<String, NativeOutcome>,
+    policy_ref: &RecordRef,
+    out: &mut Examination,
+) {
     let n = examination.artifacts.len() as u64;
     let counts = [
-        bindings.len() as u64,
-        mappings(examination).map(|m| m.artifact.len()).sum(),
+        context.bindings.len() as u64,
+        export_mappings(examination).map(|m| m.artifact.len()).sum(),
         0,
         n,
         n,
@@ -1457,8 +1506,8 @@ pub(crate) fn assess_export(
         .zip(counts)
         .map(|(k, n)| (k.into(), Some(n.into())))
         .collect();
-    let (rows, _) = evaluate_criteria(&policy, &context, &files, &native_results, &mut metrics);
-    let compared = record_metrics(&policy, &metrics, bindings.len(), out);
+    let (rows, _) = evaluate_criteria(policy, context, files, native_results, &mut metrics);
+    let compared = record_metrics(policy, &metrics, context.bindings.len(), out);
     for row in rows {
         out.row(
             &row.id,
@@ -1502,6 +1551,29 @@ pub(crate) fn assess_export(
         "parameters".into(),
         serde_json::json!(policy.runtime.parameters),
     );
-    budget.check()?;
-    Ok(())
+}
+
+#[cfg(feature = "db-snapshots")]
+fn export_context<'a>(
+    examination: &'a crate::database::Examination,
+    bindings: &'a [BindingSpec],
+) -> PolicyContext<'a> {
+    PolicyContext {
+        artifacts: export_mappings(examination)
+            .map(|m| {
+                (
+                    m.artifact.id(),
+                    PolicyArtifact {
+                        path: &m.path,
+                        required_validity: examination
+                            .artifacts
+                            .iter()
+                            .any(|a| a.artifact.id() == m.artifact.id()),
+                    },
+                )
+            })
+            .collect(),
+        bindings,
+        criterion_limit: 1024,
+    }
 }

@@ -5,11 +5,11 @@
 
 # CritX CERT
 
-CritX CERT is tooling designed to validate deliveries and verify claims without any mutating operations on the delivery scope files. It is designed to carry a small footprint, making it usable for independent read-only checks during development, as part of CI runs, or for audits and assessments.
+CritX CERT checks a delivery offline against the results you require. A CI job can report success after it skips a test suite. CERT compares the saved report with an independent test list and identifies each missing, disabled or failed case.
 
-CERT checks SHA-256 digests against inventories, examines `critx.assurance-case/2` arguments and linked `critx.assurance-set/1` sets, validates evidence bindings, and evaluates policies you select. It also reads tool reports in various established formats. Optional readers verify transformation receipts and examine typed database snapshots offline.
+For a supplier handoff, check the original files against the inventory, then follow requirements to tests, coverage and assurance arguments. For a coding agent, return the unmet obligations through the CLI or MCP and check the next revision against the same expectations. CERT reads the supplied bytes without modifying them, contacting a service or rerunning the producers.
 
-Choose the expected results, reader and policy independently of the supplied files. CERT runs no producers and opens no external connections.
+Choose the reader and policy independently of the delivery. Optional readers also examine archives, transformation receipts and typed database exports.
 
 Read the documentation at [critx.ai/cert](https://critx.ai/cert/) or [build from source](#get-the-source-libraries).
 

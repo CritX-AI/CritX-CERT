@@ -1,0 +1,49 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.6",
+  "serialNumber": "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79",
+  "version": 1,
+  "metadata": {
+    "component": {
+      "type": "application",
+      "name": "monitor-service",
+      "bom-ref": "app-monitor",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+      ]
+    }
+  },
+  "components": [
+    {
+      "type": "library",
+      "name": "clock-core",
+      "bom-ref": "lib-clock-core",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        }
+      ]
+    }
+  ],
+  "dependencies": [
+    {
+      "ref": "app-monitor",
+      "dependsOn": ["lib-clock-core"]
+    },
+    {
+      "ref": "lib-clock-core",
+      "dependsOn": []
+    }
+  ],
+  "compositions": [
+    {
+      "bom-ref": "comp-complete",
+      "aggregate": "complete",
+      "assemblies": ["app-monitor"]
+    }
+  ]
+}

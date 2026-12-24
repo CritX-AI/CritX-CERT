@@ -1,0 +1,108 @@
+{
+  "format": "critx.assurance-case/2",
+  "case": {
+    "id": "Alarm",
+    "title": "Threshold comparison",
+    "subject": "Synthetic alarm",
+    "root_goal": "G1",
+    "modules": [],
+    "revision": {
+      "number": 1,
+      "predecessor_sha256": null
+    }
+  },
+  "nodes": [
+    {
+      "id": "G1",
+      "kind": "goal",
+      "statement": "The alarm trips at 80 and stays silent at 79.",
+      "claim_kind": "design_goal",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false
+    },
+    {
+      "id": "Sn1",
+      "kind": "solution",
+      "statement": "The synthetic boundary example distinguishes >= from >.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false,
+      "evidence": {
+        "kind": "synthetic",
+        "dimension": "evidence_linked",
+        "path": "../checks/boundary.txt",
+        "sha256": "sha256:aa65bd3880fef25e500f4ee69d6ab3a2569fcce64e87595c9385cd494bd20f63",
+        "class": "design_record"
+      }
+    },
+    {
+      "id": "C1",
+      "kind": "context",
+      "statement": "The alarm threshold is 80 on an integer scale.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false
+    },
+    {
+      "id": "A1",
+      "kind": "assumption",
+      "statement": "The input uses the same units as the threshold.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false
+    },
+    {
+      "id": "CSn1",
+      "kind": "solution",
+      "statement": "A check at 79 alone also passes for a comparison that excludes 80.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false,
+      "evidence": {
+        "kind": "synthetic",
+        "dimension": "evidence_linked",
+        "path": "../checks/boundary.txt",
+        "sha256": "sha256:aa65bd3880fef25e500f4ee69d6ab3a2569fcce64e87595c9385cd494bd20f63",
+        "class": "design_record"
+      }
+    }
+  ],
+  "links": [
+    {
+      "id": "L1",
+      "kind": "supported_by",
+      "from": "G1",
+      "to": "Sn1"
+    },
+    {
+      "id": "L2",
+      "kind": "in_context_of",
+      "from": "G1",
+      "to": "C1"
+    },
+    {
+      "id": "L3",
+      "kind": "in_context_of",
+      "from": "G1",
+      "to": "A1"
+    },
+    {
+      "id": "L4",
+      "kind": "challenges",
+      "from": "CSn1",
+      "to": "G1",
+      "defeated": true
+    },
+    {
+      "id": "L5",
+      "kind": "challenges",
+      "from": "Sn1",
+      "to": "L4"
+    }
+  ],
+  "authority_boundary": {
+    "domain_acceptance": false,
+    "external_authority": false
+  }
+}

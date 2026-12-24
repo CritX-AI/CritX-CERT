@@ -1,36 +1,36 @@
 +++
-title = "Rust library and public readers"
-description = "Embed the read-only examiner, select a reader by purpose and check an existing examination against a binding."
+title = "Embed the Rust examiner"
+description = "Call critx_cert::examine in memory with isolated BindingViews, select public readers by purpose, and run the strict GSN /2 case check in Rust."
 template = "page.html"
 slug = "library"
 nav = "library"
 parent_url = "/cert/"
 parent_title = "CERT"
-crumb = "Rust library and readers"
+crumb = "Rust library"
 +++
 
-Use `critx_cert` to examine original bytes in memory. Supply the purpose, selection, binding views and limits explicitly. The library needs neither an MCP session nor a CLI subprocess.
+Import `critx_cert` (`--no-default-features`) when a Rust host already holds sealed artifact bytes in memory and needs canonical `critx.examination/1` results without spawning CLI subprocesses or MCP stdio servers.
 
-## Call the examiner
+## Evaluate sealed views on the examination stack
 
-Keep the input [views](/cert/inputs/) separate, including each attempt that used the same logical file name. Choose the [reader](#readers) from your assessment requirements. A record’s `format` field describes what its author supplied; it cannot select the operation.
+Keep [`BindingViews`](/cert/inputs/) (`Delivery`, `Baseline`, `Attempt`, and `Inputs`) isolated per stage, and select both `Purpose` and reader explicitly from your host requirements; an untrusted input's `format` field never selects the examination purpose (`AoU-6`).
 
-1. With the [source libraries](/cert/getting-started/) in place, run the minimal consumer. Expect exit `0`: `examples/read_only.rs` asserts that an explicitly empty audit is complete. If Cargo tries to resolve a different sibling version, check the pinned revisions.
+1. With the [pinned sibling sources](/cert/getting-started/) available, run the minimal read-only consumer example from the CERT checkout root. Expect exit `0` confirming that an explicitly empty inventory audit completes cleanly:
 
 ```sh
 cargo --config ci/cargo-siblings.toml run --locked --no-default-features --example read_only
 ```
 
-2. For a real audit, replace the empty inventory with the original inventory bytes and supply its members as `SealedArtifact` values in an `ArtifactSet`. Put that set in `BindingViews` under `ViewId::Delivery`. Check that `Selection.inventory` references the inventory itself. A missing member must remain visible; never regenerate the inventory from the files that happened to arrive.
-3. Call `examine(Purpose::Audit, &selection, views, &limits)` inside `on_examination_stack`. Handle the outer thread error separately from `ExamResult<Examination>`, which can return a `Refusal`. Use the 8 MiB examination stack for other purposes too: an unoptimized packet review can exceed the default 1 MiB main-thread stack on Windows.
+2. Construct `SealedArtifact` entries inside an `ArtifactSet` for `ViewId::Delivery`, ensuring `Selection.inventory` references the original `critx.inventory/1` bytes rather than a manifest synthesized from whichever files arrived.
+3. Wrap `critx_cert::examine(Purpose::Audit, &selection, views, &limits)` inside `critx_cert::on_examination_stack` so deep packet or GSN traversals execute on an 8 MiB stack (avoiding Windows's default 1 MiB main-thread limit), and handle thread spawn errors separately from `ExamResult<Examination>` (`Ok(Examination)` vs `Err(Refusal)`).
 
-`Examination::complete()` checks required rows. `canonical_bytes()` validates and encodes the result. For a received record, `Examination::decode` checks bounded JSON and record relationships; `Examination::read_bound` additionally checks the reference against the supplied set and requires canonical bytes. See [how to retain a result](/cert/integration/).
+Call `Examination::complete()` to test whether every required obligation passed, `Examination::canonical_bytes()` to serialize canonical JSON, and `Examination::read_bound` (or `Examination::decode`) to validate a previously saved examination record.
 
 :::heading level=2 id=case-check-rust
-Require a complete argument in Rust
+Run the strict GSN `/2` case gate in Rust
 :::
 
-For the [whole-case check](/cert/assurance-cases/#case-check), use `Purpose::Analyze` and set `Selection::gsn` explicitly. Supply a `critx.inventory/1` reference as `inventory_ref` and a `critx.assurance-case/2` reference as `case_ref`. Put the inventory, case and cited originals in the delivery view. Inside the examination thread, use:
+To execute [`assurance-case-check`](/cert/assurance-cases/#case-check) in memory, pair `Purpose::Analyze` with `GsnSelection::case_check`, placing `inventory_ref`, `case_ref`, and every cited Solution or Context original inside `ViewId::Delivery`:
 
 ```rust
 use critx_cert::{GsnSelection, Purpose, Selection, examine};
@@ -41,32 +41,27 @@ let selection = Selection {
     gsn: Some(GsnSelection::case_check(None)?),
     ..Selection::default()
 };
-let result = examine(Purpose::Analyze, &selection, views, &limits)?;
-let complete = result.complete();
+let examination = examine(Purpose::Analyze, &selection, views, &limits)?;
+let passed = examination.complete();
 ```
 
-`None` inside `case_check` omits the trace, not the check. To trace the release index example’s restart goal, set `gsn` to `Some(GsnSelection::case_check(Some("G-restart"))?)`. Both selections retain every required row.
-
-Keep the examination even when `complete` is false. For a matching case, missing or mismatched evidence leaves an unmet obligation. An invalid selection or a case that cannot be bound returns a `Refusal` instead.
+Passing `None` to `GsnSelection::case_check` omits only the `options.gsn` focus trace while enforcing every graph, binding, claim-point, and external-module obligation; pass `Some("G-restart")` to attach a focus trace while preserving all required rows. Retain `examination` even when `passed` is `false`.
 
 :::heading level=2 id=readers
-Select a reader by purpose
+Select a reader contract by purpose
 :::
 
-Consult `capabilities::record()` or `critx-cert capabilities` for the exact reader IDs in this build. Choose from `purposes` first. The `output_validators`, `validate_native` and `carriers` arrays apply to different parts of a request.
+Inspect `critx_cert::capabilities::record()` for the exact reader identifiers compiled into your crate configuration:
 
-| Original | Reader boundary |
+| Artifact family | Public reader boundary |
 | --- | --- |
-| Flat [inventory](term:inventory) | `audit` binds `critx.inventory/1` without following packet references. `verify` with `bytes` compares supplied originals. |
-| Workflow Hephaestus records | `report` reads structure. `validate` checks relationships for profiles, plans, runs, critic verdicts, decisions and release authorizations across [selected views](/cert/inputs/). Attach `--native KEY=FORMAT` to require content validation of a reference. |
-| Assurance case | `assurance_case::examine` separates local structure, evidence binding and support. Select the matching [case version](/cert/assurance-cases/) for `report`, `assess` or `analyze`. For focused `/2` analysis, set `Selection::gsn` to a parsed local node or link ID. A local reading cannot establish imported support. |
-| Assurance set | Use `assurance_set::FORMAT` for the one subject in `Selection.subjects`, bind `Selection.inventory` and supply the originals in `ViewId::Delivery`. Call `examine` with `Purpose::Analyze`, `Purpose::Verify` or `Purpose::Validate` to check [cross-case dependencies and local evidence](/cert/reference/#assurance-set). |
-| Test or scan | `tool_report::read` reads `junit`, `nextest-junit` or `sarif@2.1.0`. `assess` applies a preset; `test` reconciles JUnit members against discovery. A JSON, JSON Lines, YAML or TOML mapping describes how to read a source, not which tests to expect. |
-| Saved review | `analyze` reads `critx.review/1`. Supply requirements to compare [review units](term:review-unit) and [host bindings](/cert/reference/#examine-a-delegated-review) for independent credit. |
-| Packet | `packet::analyze` examines `critx-wire.packet/1`. Select `carrier::Carrier` interpretations by key. A declaration inside the packet cannot install a reader. [Inspect an exchange](/cert/integrations/#score). |
-| ReGen measurement or trace | `report` checks [ReGen 2.1 products](/cert/transformation-receipts/) with the selected `/2` schema. `assess` can compare declared values against a separate policy. |
-| Proof or earlier examination | `report` checks native structure, including `critx.examination/1`. The `critx-native/2` envelope reader accepts the proof receipt kind only. `verify` checks proof bindings, not the truth of the theorem. |
+| Flat [`critx.inventory/1`](term:inventory) | `Purpose::Audit` checks listed byte bindings without traversing internal references; `Purpose::Verify` with `bytes` compares supplied bodies directly. |
+| Workflow lifecycle records | `Purpose::Report` checks typed structure; `Purpose::Validate` verifies multi-view relationships across `plan`, `run`, `critic`, `decision`, and `release` records (attach `native` bindings for content validation). |
+| GSN `/1` and `/2` cases | `assurance_case::examine` evaluates structure, Solution/Context SHA-256 bindings, and support; use `GsnSelection` for `/2` focus or whole-case checks. |
+| Multi-case sets | Bind one `assurance_set::FORMAT` (`critx.assurance-set/1`) subject and its member `/2` cases in `ViewId::Delivery` under `Analyze`, `Verify`, or `Validate` to verify [cross-case Away Goals and Modules](/cert/reference/#assurance-set). |
+| Test, OTR, SARIF, and SBOM reports | `tool_report::read` and compliance readers handle `junit`, `nextest-junit`, `otr@1`, `sarif@2.1.0`, `cyclonedx@1.6`, `critx.coverage-report/1`, and `critx.trace-plan/1`. |
+| Saved reviews and wire packets | `Purpose::Analyze` evaluates `critx.review/1` against [review units](term:review-unit) and optional [dispatch host pins](/cert/reference/#examine-a-delegated-review), and `packet::analyze` inspects `critx-wire.packet/1` with caller-selected `carrier::Carrier` mappings. |
+| ReGen transformations and workloads | `Purpose::Report` and `Purpose::Verify` validate `/2` conversion metrics, element traces, `regen.roundtrip/2`, `regen.requirement-set/1`, `critx.workload-review/2`, `critx.public-workload/1`, `critx.stack-verdict/1`, and `critx.rollout-review/1`. |
+| Proofs and saved examinations | `Purpose::Report` validates `critx.examination/1` and `critx-native/2` proof envelopes; `Purpose::Verify` checks proof input digests without re-proving theorems or claiming V5 code equivalence. |
 
-The [optional readers](/cert/features/) expose `review::inspect`, `archive::inspect_archive`, `database::examine` and `transformation::verify_receipt`. Use the common `examine` entry when you need the same obligation record as the frontends. Preserve historical bytes and select their matching reader instead of translating a refused revision.
-
-For direct access to `ReviewInputs` or `review_set`, enable `review` on `critx-protocol` and import them from `critx_protocol::review::packet`. `Finding::severity` uses `critx_protocol::review::Severity`.
+Enabling [optional crate features](/cert/features/) additionally exposes `review::inspect`, `archive::inspect_archive`, `database::examine`, and `transformation::verify_receipt`; prefer `critx_cert::examine` whenever you want canonical obligation parity with the CLI and MCP frontends.

@@ -27,6 +27,11 @@ fn invalid(reason: &str) -> CertError {
     }
 }
 fn member(name: &[u8], reason: &str) -> CertError {
+    CertError::Archive {
+        pointer: member_pointer(name, reason),
+    }
+}
+fn member_pointer(name: &[u8], reason: &str) -> String {
     use std::fmt::Write;
     let mut pointer = String::from("/archive/members/");
     for &byte in name {
@@ -41,8 +46,22 @@ fn member(name: &[u8], reason: &str) -> CertError {
     }
     pointer.push('/');
     pointer.push_str(reason);
-    CertError::Archive { pointer }
+    pointer
 }
+fn conflicts<T>(members: &BTreeMap<String, T>, name: &str) -> bool {
+    // Siblings such as a-b can sort between a and a/c. Search for the
+    // first possible descendant and probe each complete ancestor.
+    let prefix = format!("{name}/");
+    members.contains_key(name)
+        || name
+            .match_indices('/')
+            .any(|(i, _)| members.contains_key(name.split_at(i).0))
+        || members
+            .range(prefix.clone()..)
+            .next()
+            .is_some_and(|(key, _)| key.starts_with(&prefix))
+}
+
 /// # Errors
 /// Returns an error for malformed archives, invalid member keys and exceeded size or member limits.
 #[expect(
@@ -51,7 +70,9 @@ fn member(name: &[u8], reason: &str) -> CertError {
 )]
 pub fn inspect_archive(bytes: &[u8]) -> Result<Inventory, CertError> {
     if bytes.len() > 64 * 1024 * 1024 {
-        return Err(invalid("raw_bytes_limit_67108864"));
+        return Err(CertError::ArchiveLimit {
+            pointer: "/archive/raw_bytes_limit_67108864".into(),
+        });
     }
     let decoded = decoded_tar(bytes)?;
     let tar_bytes = decoded.as_deref().unwrap_or(bytes);
@@ -66,8 +87,11 @@ pub fn inspect_archive(bytes: &[u8]) -> Result<Inventory, CertError> {
     for entry in entries {
         let mut entry = entry.map_err(|_| invalid("tar_header"))?;
         let raw_name = entry.path_bytes();
+        let limit = |reason| CertError::ArchiveLimit {
+            pointer: member_pointer(&raw_name, reason),
+        };
         if members.len() >= 256 {
-            return Err(member(&raw_name, "member_limit_256"));
+            return Err(limit("member_limit_256"));
         }
         if !entry.header().entry_type().is_file() {
             return Err(member(
@@ -81,26 +105,17 @@ pub fn inspect_archive(bytes: &[u8]) -> Result<Inventory, CertError> {
         critx_wire::Key::parse(&name)
             .and_then(|key| key.check_destination())
             .map_err(|_| member(&raw_name, "destination_key"))?;
-        if members.contains_key(&name)
-            || members.keys().any(|other| {
-                other
-                    .strip_prefix(name.as_str())
-                    .is_some_and(|tail| tail.starts_with('/'))
-                    || name
-                        .strip_prefix(other.as_str())
-                        .is_some_and(|tail| tail.starts_with('/'))
-            })
-        {
+        if conflicts(&members, &name) {
             return Err(member(&raw_name, "duplicate_or_conflicting_key"));
         }
         let size = entry.size();
         let at = |reason: &str| member(name.as_bytes(), reason);
         if size > 8 * 1024 * 1024 {
-            return Err(at("member_bytes_limit_8388608"));
+            return Err(limit("member_bytes_limit_8388608"));
         }
         aggregate += size;
         if aggregate > 64 * 1024 * 1024 {
-            return Err(at("total_bytes_limit_67108864"));
+            return Err(limit("total_bytes_limit_67108864"));
         }
         let mut hasher = Sha256::new();
         let mut observed = 0u64;
@@ -163,7 +178,9 @@ fn decoded_tar(bytes: &[u8]) -> Result<Option<Vec<u8>>, CertError> {
             .read_to_end(&mut decoded)
             .map_err(|_| invalid("zstd"))?;
         if decoded.len() > 64 * 1024 * 1024 {
-            return Err(invalid("decoded_bytes_limit_67108864"));
+            return Err(CertError::ArchiveLimit {
+                pointer: "/archive/decoded_bytes_limit_67108864".into(),
+            });
         }
         Ok(Some(decoded))
     } else {

@@ -28,9 +28,11 @@ Use `critx-cert assurance-case-check CASE --input INVENTORY [--gsn ID] [--format
 
 Exit 0 means every required row passed, 1 means unmet or unknown obligations, and 2 means refusal, usage error or failed output. Discard partial output on a write error. Workflow's `assurance-case-inspect` can succeed on a valid draft. CERT needs neither Workflow nor a workspace.
 
-With an MCP root containing the inventory and originals, call `critx_cert_evaluate` with `{"operation":"analyze","entry":"case.json","options":{"input":"inventory.json","assurance_case_check":true,"gsn":"S1"}}`. Omit `gsn` for no trace. In Rust, set `Selection::gsn` to `Some(GsnSelection::case_check(None)?)` or pass `Some("S1")` instead of `None`. Bind the inventory and one `/2` subject in `selection`, then call `critx_cert::examine(Purpose::Analyze, &selection, views, &limits)?`.
+With an MCP root containing the inventory and originals, call `critx_cert_evaluate` with `{"operation":"analyze","entry":"case.json","options":{"input":"inventory.json","assurance_case_check":true,"gsn":"S1"}}`. Omit `gsn` for no trace. For Rust, set `Selection::gsn` to `Some(GsnSelection::case_check(None)?)` and bind one `/2` subject and its inventory for `Purpose::Analyze`.
 
-## Examine linked claims and durable handoffs
+## Examine linked claims and handoffs
+
+Use `critx-cert verify bundle.json --reader critx.add-bundle/1 --input inventory.json` to check the lock, GSN challenges, graph freshness, trace counts and six ADD gates offline. Deferred gates exit 1. A pass grants no release authority.
 
 From the inventory directory, use `critx-cert verify set.json --reader critx.assurance-set/1 --input inventory.json --format json` for an argument with separately maintained cases. `analyze` and `validate` accept the same explicit reader. Check each local goal together with its case ID. A matched reference does not establish support.
 

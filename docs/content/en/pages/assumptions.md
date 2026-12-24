@@ -1,36 +1,36 @@
 +++
-title = "Report what remains open"
-description = "Write a finding against the examined revision, identify counterevidence and separate technical support from the decision to act."
+title = "State boundaries and open gaps"
+description = "Report only what bound evidence establishes, separate counterevidence from missing observations, and keep technical findings distinct from release authority."
 template = "page.html"
 slug = "assumptions"
 nav = "assumptions"
 parent_url = "/cert/"
 parent_title = "CERT"
-crumb = "Decision boundary"
+crumb = "Boundaries and open gaps"
 +++
 
-Report the narrowest conclusion the originals support. Cite the requirement, revision, target and [examination](/cert/integration/). State which observation supports the conclusion and which assumption connects it to the intended use.
+State the narrowest technical conclusion the bound originals actually support (`CX-DOC-CLAIMS`). Cite the governing requirement, target configuration, revision digest, and canonical [`critx.examination/1`](/cert/integration/) record, then state the environmental or operational assumptions connecting that check to the intended system.
 
-Separate a contradiction from an absence of evidence. A failed assertion is counterevidence on those inputs. An omitted test leaves its result unknown. Name the missing observation and the claims that depend on it. If the team supplies a new run, preserve the earlier finding and reassess the affected claims against the new revision.
+Keep observed contradictions distinct from absent evidence. A failed assertion is counterevidence on its tested inputs; a skipped or omitted suite leaves its outcome `Unknown`. When an engineering team supplies a subsequent run, retain the earlier examination alongside the new revision rather than overwriting historical findings.
 
-## Example: report a spacecraft handover
+## Worked example: bound a spacecraft handover finding
 
-The [monitor test](/cert/setup/#system) rejects a repeated acquisition. The flight team needs to establish that the spacecraft keeps pointing during handover.
+In [Time Out of Orbit](/cert/examples/satellite/), the host C suite verifies replay failover while the orbital incident occurred on flight hardware at eclipse entry.
 
-1. Cite the requirement and exact originals. For `SAT-R01`, identify the adapter and monitor revision, the host test input and the observed transition to the secondary tracker. Include the [canonical examination](/cert/integration/) for any bindings you checked.
-2. State the counterevidence. The test repeats sequence 3, not acquisition 4102 from telemetry. The descriptor model reproduces a possible cause. Neither establishes that the flight driver followed that schedule.
-3. Identify the observation that would change the judgment. Request time-correlated acquisition and driver traces with reset epochs and clock uncertainty, plus a closed-loop hold and handover test on the intended configuration.
+1. Cite the verified software behavior and exact originals: identify the `monitor.c` and adapter digests, the synthetic sequence-3 failover vector in `test_monitor.c`, and the canonical `critx.examination/1` SHA-256 covering the delivery inventory.
+2. Separate the plausible cause from flight proof: note that `test_replay_failover_recovery` constructs sequence 3 rather than replaying orbital acquisition 4102, and that `dma_model.py` demonstrates a possible descriptor race without inspecting the flight driver's ISR schedule.
+3. Specify the discriminating target observations required before uplink: request time-correlated flight-driver descriptor and acquisition traces with reboot epochs and clock-skew bounds, together with a closed-loop 500 ms hold trial on the flight configuration.
 
-## Make the engineering judgment explicit
+## Keep human accountability separate from technical checks
 
-In [Time Out of Orbit](/cert/examples/#satellite), the team keeps activation on hold. The host result supports replay rejection for the exercised inputs. Target timing, stability and recovery remain open. A passing run after a limit change would apply to the new inputs; it would not rewrite the earlier observation.
+CERT evaluates byte bindings, schemas, policies, and GSN graph rules. A SHA-256 match identifies exact bytes without authenticating who authored them, and an empty error array never proves that every required binary or target ran unless compared against an independent selection (`XPopulation`).
 
-For a safety-related tool, ask what defect the tool could conceal. If discovery and reporting both drop a binary, even perfect agreement misses the omission. Compare the selected population against the independent plan and inspect [CERT’s own evidence](/cert/product-case/) for the reader in use.
+Accountable engineers and domain owners retain [Domain Acceptance](term:domain-acceptance) and [release authorization](term:release-authorization) (`AoU-5`). Passing examinations describe only the examined bytes; no CERT exit code certifies a product, deploys infrastructure, or authorizes publication.
 
-## Keep authority separate from technical findings
+## Assumptions of use (`AoU-1` through `AoU-6`)
 
-CERT reports technical findings. A digest identifies bytes without authenticating the sender. The assessor judges whether the evidence is relevant and sufficient for the intended use. The responsible people retain [Domain Acceptance](term:domain-acceptance) and [release authorization](term:release-authorization) as separate decisions. No examination certifies a system, activates a patch or grants permission to publish.
+CERT operates under the six [CritX guidelines](https://critx.ai/guidelines/) assumptions of use:
 
-:::details summary="Operating assumptions"
-Use a trusted machine, account, filesystem and pinned tools. Examine a stable handoff. If you extract originals from a checkout, trust the Git installation and keep one writer per working tree. Distributed observations depend on the enrolled runner and selected environment. Treat supplied records as bounded data: they cannot install a reader, select an executable or lower the policy you chose. See the [CritX guidelines](https://critx.ai/guidelines/).
-:::
+- **Trusted host and pinned offline builds (`AoU-1`, `AoU-3`).** Run CERT on a trusted OS, account, filesystem, and pinned Rust toolchain over a stable handoff directory.
+- **Enrolled runners and single writer (`AoU-2`, `AoU-4`).** Distributed observations examined by CERT come from explicitly enrolled runners, and one writer modifies a working tree at a time so originals do not mutate mid-read.
+- **Controlled publication and bounded untrusted data (`AoU-5`, `AoU-6`).** Outgoing releases require explicit owner acknowledgment beyond passing checks; all examined records are parsed as bounded, fail-closed data (`CX-RUST-REFUSE`, `CX-RUST-BOUNDS`) that can never select an executable, install a reader, or weaken caller-chosen policy.

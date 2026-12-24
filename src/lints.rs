@@ -5,6 +5,9 @@ use crate::{
 };
 use serde::Deserialize;
 use std::collections::{BTreeMap, BTreeSet};
+
+mod attribute;
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Context {
@@ -73,7 +76,7 @@ pub(super) fn compare(
     }
     let scope = if let Some((run, sel, whole)) = invocation {
         if run.target != c.target
-            || sel.features.iter().collect::<BTreeSet<_>>() != c.features.iter().collect()
+            || sel.features.iter().cloned().collect::<BTreeSet<_>>() != c.features
         {
             return Err(invalid("/lint_context/selection"));
         }
@@ -136,32 +139,22 @@ fn suppressions(
                 .ok_or_else(|| invalid("/classes/id"))
         })
         .collect::<ExamResult<_>>()?;
+    let mut left = l.json.max_bytes;
     for s in &c.suppressions {
         let slice = set
             .bind_bytes(&s.source)?
             .get(s.start..s.end)
             .and_then(|s| std::str::from_utf8(s).ok())
             .ok_or_else(|| invalid("/suppressions/range"))?;
-        if !slice.starts_with("#[expect(") || !slice.ends_with(")]") {
-            return Err(invalid("/suppressions/range"));
-        }
+        left = left.checked_sub(slice.len()).ok_or_else(|| {
+            Refusal::new(Code::Limit, Some(s.source.key.clone()), "/suppressions")
+        })?;
+        let reason = attribute::reason(slice).ok_or_else(|| invalid("/suppressions/range"))?;
         let classified = s.class.as_deref().is_some_and(|id| {
             classes.contains(id)
-                && slice
-                    .split(',')
-                    .skip(1)
-                    .find_map(|arg| {
-                        arg.trim_start()
-                            .strip_prefix("reason")?
-                            .trim_start()
-                            .strip_prefix('=')
-                    })
-                    .and_then(|v| v.trim_start().strip_prefix('"'))
-                    .is_some_and(|reason| {
-                        reason
-                            .strip_prefix(id)
-                            .is_some_and(|suffix| suffix.starts_with([':', ' ']))
-                    })
+                && reason
+                    .strip_prefix(id)
+                    .is_some_and(|suffix| suffix.starts_with([':', ' ']))
         });
         out.row(
             "suppression-class",
@@ -237,9 +230,10 @@ fn observations<'a>(
         }
         omitted.extend(run.omissions.iter().map(String::as_str));
         for row in &run.rows {
-            let pkg = row
-                .source
-                .pointer("/fields/target/value")
+            let pkg = obs
+                .mapping
+                .as_ref()
+                .and_then(|_| row.source.pointer("/fields/target/value"))
                 .and_then(|v| v.as_str());
             let lint = row.id.last().ok_or_else(|| invalid("/fields/rule"))?;
             let sites = row

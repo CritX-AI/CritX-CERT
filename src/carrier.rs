@@ -18,13 +18,6 @@ fn relation(relation: RelationName, target: Who, digest: Digest) -> Stated {
         target_bytes: None,
     }
 }
-#[expect(
-    clippy::map_err_ignore,
-    reason = "J-INTERFACE: this boundary reports a fixed failure category; provider messages are not part of the record."
-)]
-fn native_json(bytes: &[u8]) -> Result<Value, &'static str> {
-    critx_wire::parse_bounded_json(bytes, critx_wire::JsonLimits::default()).map_err(|_| UNREADABLE)
-}
 /// `{path, sha256}` of an evidence binding or a citation.
 fn case_binding(value: &Value) -> Result<Stated, &'static str> {
     let path = value
@@ -43,8 +36,7 @@ fn case_binding(value: &Value) -> Result<Stated, &'static str> {
     ))
 }
 
-fn read_assurance_case(bytes: &[u8]) -> Result<Vec<Stated>, &'static str> {
-    let value = native_json(bytes)?;
+fn read_assurance_case(value: &Value) -> Result<Vec<Stated>, &'static str> {
     if value.get("format").and_then(Value::as_str) != Some(ASSURANCE_CASE_READER) {
         return Err(UNREADABLE);
     }
@@ -75,11 +67,9 @@ pub(crate) struct SignedArtifact {
     pub sha256: Digest,
 }
 
-/// The artifact list of a signed-release manifest, `/1` or `/2`, and the
-/// manifest as parsed. The digests keep `ReGen`'s unprefixed spelling inside
+/// The artifact list of a signed-release manifest, `/1` or `/2`. The digests keep `ReGen`'s unprefixed spelling inside
 /// the file and are converted with the crate's adapter.
-pub(crate) fn signed_release(bytes: &[u8]) -> Result<(Value, Vec<SignedArtifact>), &'static str> {
-    let value = native_json(bytes)?;
+pub(crate) fn signed_release(value: &Value) -> Result<Vec<SignedArtifact>, &'static str> {
     if !matches!(
         value.get("format").and_then(Value::as_str),
         Some("critx-signed-release/1" | "critx-signed-release/2")
@@ -112,13 +102,12 @@ pub(crate) fn signed_release(bytes: &[u8]) -> Result<(Value, Vec<SignedArtifact>
             sha256: digest.to_artifact_digest(),
         });
     }
-    Ok((value, artifacts))
+    Ok(artifacts)
 }
 
 /// The one primary output a `regen.outputs/1` inventory lists: its artifact
 /// identifier, length and digest.
-pub(crate) fn regen_primary_output(bytes: &[u8]) -> Result<SignedArtifact, &'static str> {
-    let value = native_json(bytes)?;
+pub(crate) fn regen_primary_output(value: &Value) -> Result<SignedArtifact, &'static str> {
     if value.get("format").and_then(Value::as_str) != Some("regen.outputs/1") {
         return Err(UNREADABLE);
     }
@@ -168,8 +157,7 @@ pub(crate) fn entry_id(text: &str) -> bool {
 /// The entry identifiers of a `regen.glossary/1` document, or why the bytes
 /// are not one whose entry identifiers are unique. Only `format` and the
 /// `id` of each entry are read; every other member is `ReGen`'s.
-pub(crate) fn glossary_entries(bytes: &[u8]) -> Result<BTreeSet<String>, &'static str> {
-    let value = native_json(bytes)?;
+pub(crate) fn glossary_entries(value: &Value) -> Result<BTreeSet<String>, &'static str> {
     if value.get("format").and_then(Value::as_str) != Some(GLOSSARY_READER) {
         return Err(UNREADABLE);
     }
@@ -191,8 +179,8 @@ pub(crate) fn glossary_entries(bytes: &[u8]) -> Result<BTreeSet<String>, &'stati
     Ok(ids)
 }
 
-fn read_signed_release(bytes: &[u8]) -> Result<Vec<Stated>, &'static str> {
-    let (_, artifacts) = signed_release(bytes)?;
+fn read_signed_release(value: &Value) -> Result<Vec<Stated>, &'static str> {
+    let artifacts = signed_release(value)?;
     Ok(artifacts
         .into_iter()
         .map(|artifact| Stated {
@@ -219,12 +207,12 @@ impl ContentReader for Carrier {
         reason = "J-INTERFACE: this boundary reports a fixed failure category; provider messages are not part of the record."
     )]
     fn statements(&self, bytes: &[u8], limits: &Limits) -> W<Vec<Stated>> {
-        critx_wire::parse_bounded_json(bytes, limits.json)?;
+        let value = critx_wire::parse_bounded_json(bytes, limits.json)?;
         match self {
-            Self::Case => read_assurance_case(bytes),
-            Self::Signed => read_signed_release(bytes),
-            Self::Glossary => glossary_entries(bytes).map(|_| vec![]),
-            Self::Outputs => regen_primary_output(bytes).map(|a| {
+            Self::Case => read_assurance_case(&value),
+            Self::Signed => read_signed_release(&value),
+            Self::Glossary => glossary_entries(&value).map(|_| vec![]),
+            Self::Outputs => regen_primary_output(&value).map(|a| {
                 vec![Stated {
                     target_bytes: Some(a.bytes),
                     ..relation(RelationName::Verifies, Who::Native(a.name), a.sha256)

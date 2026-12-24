@@ -61,18 +61,26 @@ impl Manifest {
                 detail: "transformation input exceeds 1 MiB custody",
             });
         }
-        critx_wire::parse_bounded_json(
+        let value = critx_wire::parse_bounded_json(
             bytes,
             critx_wire::JsonLimits {
                 max_bytes: MAX_MANIFEST_BYTES,
                 ..Default::default()
             },
         )
-        .map_err(|_| CertError::InvalidInput {
+        .map_err(|_json| CertError::InvalidInput {
             detail: "invalid closed transformation input",
         })?;
+        Self::admit(value, bytes.len(), entry)
+    }
+
+    pub(crate) fn admit(
+        value: serde_json::Value,
+        size: usize,
+        entry: &Path,
+    ) -> Result<Self, CertError> {
         let mut manifest: Self =
-            serde_json::from_slice(bytes).map_err(|_| CertError::InvalidInput {
+            serde_json::from_value(value).map_err(|_shape| CertError::InvalidInput {
                 detail: "invalid native transformation artifact mappings",
             })?;
         if manifest.format != INPUT_FORMAT && manifest.format != WORKFLOW_INPUT_FORMAT {
@@ -80,7 +88,7 @@ impl Manifest {
                 detail: "unsupported transformation input format",
             });
         }
-        manifest.validate(entry, bytes.len())?;
+        manifest.validate(entry, size)?;
         manifest.admitted = true;
         Ok(manifest)
     }
@@ -90,7 +98,7 @@ impl Manifest {
                 detail: "transformation input population",
             });
         }
-        critx_wire::Key::parse(entry.to_str().unwrap_or("")).map_err(|_| {
+        critx_wire::Key::parse(entry.to_str().unwrap_or("")).map_err(|_key| {
             CertError::UnsafePath {
                 detail: "transformation input requires a portable source key",
             }
@@ -105,10 +113,10 @@ impl Manifest {
             mapping
                 .artifact
                 .validate()
-                .map_err(|_| CertError::InvalidInput {
+                .map_err(|_shape| CertError::InvalidInput {
                     detail: "invalid original native ArtifactRef",
                 })?;
-            critx_wire::Key::parse(&mapping.path).map_err(|_| CertError::UnsafePath {
+            critx_wire::Key::parse(&mapping.path).map_err(|_key| CertError::UnsafePath {
                 detail: "transformation mapping must be a portable relative key",
             })?;
             if mapping.path.len() > 4096
@@ -135,7 +143,7 @@ impl Manifest {
                 detail: "transformation closure exceeds 64 MiB custody",
             });
         }
-        crate::check_keys(&paths).map_err(|_| CertError::UnsafePath {
+        crate::check_keys(&paths).map_err(|_conflict| CertError::UnsafePath {
             detail: "transformation mappings have a file-prefix conflict",
         })?;
         let selections = [&self.report, &self.plan, &self.invocation];
@@ -299,10 +307,48 @@ fn examine_with<'a>(
     })
 }
 
+// Project only after the native reader has admitted the receipt and its
+// closure. A completed invocation can still report a failed comparison.
+fn verdicts(
+    assurance: &serde_json::Value,
+    evidence: &[crate::Bytes],
+    out: &mut crate::Examination,
+) -> crate::ExamResult<()> {
+    use crate::{Outcome, examine::invalid};
+    for (pointer, criterion) in [
+        ("/provider/dimensions", "dimension"),
+        ("/host/byte_comparisons", "byte-comparison"),
+    ] {
+        let entries = assurance
+            .pointer(pointer)
+            .and_then(serde_json::Value::as_array)
+            .ok_or_else(|| invalid(pointer))?;
+        for (index, entry) in entries.iter().enumerate() {
+            let at = format!("{pointer}/{index}");
+            let target = entry
+                .get("dimension")
+                .and_then(serde_json::Value::as_str)
+                .unwrap_or(&at);
+            let verdict = entry
+                .get("verdict")
+                .and_then(serde_json::Value::as_str)
+                .ok_or_else(|| invalid(&at))?;
+            let status = match verdict {
+                "pass" => Outcome::Pass,
+                "fail" => Outcome::Fail,
+                _ => Outcome::Unknown,
+            };
+            out.row(criterion, target, status, verdict, evidence.to_vec());
+        }
+    }
+    Ok(())
+}
+
 pub(crate) fn compare(
     r: &crate::RecordRef,
     set: &ArtifactSet<'_>,
     m: &Manifest,
+    json: critx_wire::JsonLimits,
     out: &mut crate::Examination,
 ) -> crate::ExamResult<()> {
     use crate::{Bytes, Code, Key, Outcome, Refusal};
@@ -322,7 +368,25 @@ pub(crate) fn compare(
             let report = x.assurance();
             let disposition = serde_json::json!(report.disposition);
             // Keep the database wrapper's cases and losses alongside the embedded assurance.
-            let original = critx_wire::parse_bounded_json(body, critx_wire::JsonLimits::default())?;
+            let original = critx_wire::parse_bounded_json(body, json)?;
+            let assurance = match &x.native {
+                VerifiedTransformation::Database(_) => original
+                    .get("assurance")
+                    .ok_or_else(|| crate::examine::invalid("/assurance"))?,
+                VerifiedTransformation::Assurance(_) => &original,
+            };
+            verdicts(assurance, &evidence, out)?;
+            for missing in &report.missing_dimensions {
+                let name = serde_json::json!(missing);
+                out.row(
+                    "dimension",
+                    name.as_str()
+                        .ok_or_else(|| crate::examine::invalid("/missing_dimensions"))?,
+                    Outcome::Unknown,
+                    "missing_dimension",
+                    evidence.clone(),
+                );
+            }
             let verified = serde_json::Map::from_iter([
                 ("binding".into(), serde_json::json!(report_binding)),
                 ("disposition".into(), disposition.clone()),

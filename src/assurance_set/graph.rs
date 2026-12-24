@@ -169,15 +169,16 @@ fn project(cases: &BTreeMap<String, Case>) -> BTreeMap<&str, Graph<'_>> {
     graphs
 }
 
-pub(super) fn single(case: Case, focus: Option<&Focus>, out: &mut Examination) -> ExamResult<()> {
+pub(super) fn single(case: Case, focus: Option<&Focus>, out: &mut Examination) -> ExamResult<bool> {
     let cases = BTreeMap::from([(String::new(), case)]);
     let graphs = project(&cases);
     let graph = graphs.get("").ok_or_else(|| invalid("/gsn"))?;
     let result = graph.evaluate(&BTreeMap::new(), out);
+    let supported = graph.root_supported(&result);
     if let Some(focus) = focus {
         focus::record(focus, "", &graphs, &BTreeMap::from([("", result)]), out)?;
     }
-    Ok(())
+    Ok(supported)
 }
 
 pub(super) fn evaluate(
@@ -187,7 +188,7 @@ pub(super) fn evaluate(
     cases: &BTreeMap<String, Case>,
     focus: Option<&Focus>,
     out: &mut Examination,
-) -> ExamResult<()> {
+) -> ExamResult<bool> {
     let mut graphs = project(cases);
     let (edges, mut valid) = references(&mut graphs, cases, selected, out);
     let sequence = order(&edges);
@@ -274,7 +275,11 @@ pub(super) fn evaluate(
             focus.unexamined(out, "case graph not established");
         }
     }
-    Ok(())
+    Ok(valid
+        && graphs
+            .get(root)
+            .zip(results.get(root))
+            .is_some_and(|(graph, result)| graph.root_supported(result)))
 }
 
 fn verdict(ok: bool) -> Outcome {
@@ -297,6 +302,14 @@ struct ResultSet<'a> {
 }
 
 impl<'a> Graph<'a> {
+    fn root_supported(&self, result: &ResultSet<'_>) -> bool {
+        let root = field(&self.case.document, "/case/root_goal");
+        result
+            .support
+            .get(root)
+            .is_some_and(|support| support.stands)
+    }
+
     fn row(&self, out: &mut Examination, criterion: &str, node: &str, ok: bool, why: &str) {
         out.row(
             criterion,

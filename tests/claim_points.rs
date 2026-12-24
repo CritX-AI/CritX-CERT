@@ -54,6 +54,17 @@ fn point(id: &str, confidence: &str) -> Value {
 /// The Workflow test's case: claim points on the `SupportedBy` from G1 to its
 /// Strategy (CP1), an `InContextOf` (CP2), a Solution (CP3) and a Context (CP4).
 fn case_value() -> Value {
+    let mut cq1 = goal("CQ1", "design_goal");
+    cq1["status"] = json!("supported");
+    let mut snq1 = solution(
+        "SnQ1",
+        "review.txt",
+        REVIEW,
+        "review",
+        "independently_reviewed",
+        "human_review",
+    );
+    snq1["status"] = json!("supported");
     let mut c1 = plain("C1", "context");
     c1["claim_point"] = point("CP4", "CQ4");
     let mut sn1 = solution(
@@ -73,7 +84,7 @@ fn case_value() -> Value {
         "case": {"id": "claims", "title": "Claim points", "subject": "A test subject", "root_goal": "G1",
             "revision": {"number": 1, "predecessor_sha256": null}, "modules": [{"id": "Confidence", "title": "Confidence arguments"}]},
         "nodes": [goal("G1", "design_goal"), c1, plain("S1", "strategy"), goal("G2", "observed"), undeveloped("G3"), sn1,
-            goal("CQ1", "design_goal"), solution("SnQ1", "review.txt", REVIEW, "review", "independently_reviewed", "human_review"),
+            cq1, snq1,
             undeveloped("CQ2"), undeveloped("CQ3"), undeveloped("CQ4")],
         "links": [g1_s1, g1_c1, link("L-S1-G2", "supported_by", "S1", "G2"), link("L-S1-G3", "supported_by", "S1", "G3"),
             link("L-G2-Sn1", "supported_by", "G2", "Sn1"), link("L-CQ1-SnQ1", "supported_by", "CQ1", "SnQ1")],
@@ -398,4 +409,31 @@ fn a_context_cites_artifacts_bound_like_evidence() {
     let mut empty = case;
     node_mut(&mut empty, "C1")["cites"] = json!([]);
     defect(&empty, "cites", "C1");
+}
+
+#[test]
+fn defeated_confidence_root_is_an_unsupported_goal() {
+    let mut case = case_value();
+    let confidence = node_mut(&mut case, "CQ1");
+    confidence["status"] = json!("challenged");
+    confidence["defeated"] = json!(true);
+    case["nodes"].as_array_mut().unwrap().push(solution(
+        "CSn1",
+        "design.txt",
+        DESIGN,
+        "design",
+        "evidence_linked",
+        "design_record",
+    ));
+    case["links"]
+        .as_array_mut()
+        .unwrap()
+        .push(link("X", "challenges", "CSn1", "CQ1"));
+    let e = examine(&case);
+    assert!(e.binding_ok(), "{:?}", e.defects);
+    assert!(
+        e.unsupported_goals
+            .iter()
+            .any(|g| g.goal == "CQ1" && g.reason == "confidence_incomplete")
+    );
 }
