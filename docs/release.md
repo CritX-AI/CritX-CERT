@@ -1,6 +1,6 @@
-# CERT 0.2.0 release notes
+# CERT 0.3.0 release notes
 
-CritX CERT 0.2.0 examines caller-selected evidence without re-executing external producers across seven read-only commands: `audit` compares byte lengths and SHA-256 digests, `report` checks native record structure, `assess` evaluates a bound policy or preset, `analyze` exposes gaps in a saved review, assurance case, packet, or recorded outcome, `validate` verifies cross-record lifecycle relationships, `verify` compares a target against stated evidence, and `test` accounts for expected test members in a recorded run. Every command emits a canonical `critx.examination/1` JSON record; `--format text` and `--format junit` render views of that record together with its digest.
+CritX CERT 0.3.0 examines caller-selected evidence without re-executing external producers across seven read-only commands: `audit` compares byte lengths and SHA-256 digests, `report` checks native record structure, `assess` evaluates a bound policy or preset, `analyze` exposes gaps in a saved review, assurance case, packet, or recorded outcome, `validate` verifies cross-record lifecycle relationships, `verify` compares a target against stated evidence, and `test` accounts for expected test members in a recorded run. Every command emits a canonical `critx.examination/1` JSON record; `--format text` and `--format junit` render views of that record together with its digest.
 
 ## Report readers and presets
 

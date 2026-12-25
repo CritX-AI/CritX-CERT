@@ -1,4 +1,64 @@
 //! This build's read-only purposes and explicitly selected readers.
+use std::collections::BTreeSet;
+
+/// Contract version governing `critx.examination/1` and run-reader compatibility.
+pub const CONTRACT_VERSION: &str = "1";
+
+/// Compatible `major.minor` reader series accepted in recorded `critx.run/1` selections.
+pub const COMPATIBLE_READER_SERIES: &[&str] = &["0.2", "0.3"];
+
+/// Returns `true` when `version` is a strict `major.minor.patch` SemVer in
+/// [`COMPATIBLE_READER_SERIES`] and `build` matches `critx-cert@{version}`
+/// (with an optional `+<comma-separated-features>` suffix).
+#[must_use]
+pub fn is_compatible_reader(version: &str, build: &str) -> bool {
+    let Some((major, minor, _patch)) = parse_strict_semver(version) else {
+        return false;
+    };
+    let series = format!("{major}.{minor}");
+    if !COMPATIBLE_READER_SERIES.contains(&series.as_str()) {
+        return false;
+    }
+    let Some(rest) = build
+        .strip_prefix("critx-cert@")
+        .and_then(|s| s.strip_prefix(version))
+    else {
+        return false;
+    };
+    if rest.is_empty() {
+        return true;
+    }
+    let Some(features) = rest.strip_prefix('+') else {
+        return false;
+    };
+    !features.is_empty()
+        && features.split(',').all(|token| {
+            !token.is_empty()
+                && token
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+        })
+}
+
+fn parse_strict_semver(version: &str) -> Option<(u64, u64, u64)> {
+    let mut parts = version.split('.');
+    let major = parse_semver_num(parts.next()?)?;
+    let minor = parse_semver_num(parts.next()?)?;
+    let patch = parse_semver_num(parts.next()?)?;
+    if parts.next().is_some() {
+        return None;
+    }
+    Some((major, minor, patch))
+}
+
+fn parse_semver_num(s: &str) -> Option<u64> {
+    if s.is_empty() || (s.len() > 1 && s.starts_with('0')) || !s.bytes().all(|b| b.is_ascii_digit())
+    {
+        return None;
+    }
+    s.parse::<u64>().ok()
+}
+
 pub(crate) const LIFECYCLE: &[&str] = &[
     critx_protocol::Plan::FORMAT,
     critx_protocol::Profile::FORMAT,
@@ -96,5 +156,35 @@ pub fn record() -> serde_json::Value {
         "mcp":{"operation":"analyze","options":{"assurance_case_check":true}},
         "result":"/options/assurance_case_check", "limits":"/limits/examination/gsn"
     });
-    serde_json::json!({"format":"critx-cert-capabilities/1","result":crate::FORMAT,"presentations":["json","text","junit"],"purposes":{"audit":[critx_wire::INVENTORY_FORMAT],"report":report,"assess":assess,"analyze":analyze,"validate":validate,"verify":verify,"test":[critx_protocol::Run::FORMAT,"junit","nextest-junit",crate::otr::FORMAT]},"review_selection":selection,"gsn_selection":gsn,"assurance_case_check":check,"validate_native":native,"output_validators":READERS.iter().chain(&native).copied().collect::<Vec<_>>(),"mapping":{"sources":["json","jsonl","yaml","toml"],"dialects":["sarif@2.1.0","junit"]},"tool_readers":READERS,"discovery":["nextest-population",crate::report_policy::DISCOVERY],"policy_presets":PRESETS,"relations":["exact-bytes","member-outcomes"],"carriers":["critx-wire.digest-mention/1","critx.assurance-case/2","critx-signed-release","regen.outputs","regen.glossary/1",critx_wire::packet::ATTESTATION_FORMAT,critx_wire::packet::DERIVATION_FORMAT,critx_wire::packet::DISCLOSURE_FORMAT],"limits":{"examination":common,"cli":"examination","mcp_root":{"input":"examination","max_output_bytes":67_108_864},"mcp_inline":{"max_files":65536,"max_file_bytes":4_194_304,"max_total_bytes":67_108_864,"max_output_bytes":67_108_864}},"authority":"not_established"})
+    let test_formats = [
+        critx_protocol::Run::FORMAT,
+        "junit",
+        "nextest-junit",
+        crate::otr::FORMAT,
+    ];
+    let discovery = ["nextest-population", crate::report_policy::DISCOVERY];
+    let carriers = [
+        "critx-wire.digest-mention/1",
+        "critx.assurance-case/2",
+        "critx-signed-release",
+        "regen.outputs",
+        "regen.glossary/1",
+        critx_wire::packet::ATTESTATION_FORMAT,
+        critx_wire::packet::DERIVATION_FORMAT,
+        critx_wire::packet::DISCLOSURE_FORMAT,
+    ];
+    let supported_formats: Vec<&str> = [critx_wire::INVENTORY_FORMAT, "critx-cert-policy/1"]
+        .into_iter()
+        .chain(report.iter().copied())
+        .chain(assess.iter().copied())
+        .chain(analyze.iter().copied())
+        .chain(validate.iter().copied())
+        .chain(verify.iter().copied())
+        .chain(test_formats)
+        .chain(discovery)
+        .chain(carriers)
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .collect();
+    serde_json::json!({"format":"critx-cert-capabilities/1","version":env!("CARGO_PKG_VERSION"),"contract_version":CONTRACT_VERSION,"compatible_reader_series":COMPATIBLE_READER_SERIES,"supported_formats":supported_formats,"result":crate::FORMAT,"presentations":["json","text","junit"],"purposes":{"audit":[critx_wire::INVENTORY_FORMAT],"report":report,"assess":assess,"analyze":analyze,"validate":validate,"verify":verify,"test":test_formats},"review_selection":selection,"gsn_selection":gsn,"assurance_case_check":check,"validate_native":native,"output_validators":READERS.iter().chain(&native).copied().collect::<Vec<_>>(),"mapping":{"sources":["json","jsonl","yaml","toml"],"dialects":["sarif@2.1.0","junit"]},"tool_readers":READERS,"discovery":discovery,"policy_presets":PRESETS,"relations":["exact-bytes","member-outcomes"],"carriers":carriers,"limits":{"examination":common,"cli":"examination","mcp_root":{"input":"examination","max_output_bytes":67_108_864},"mcp_inline":{"max_files":65536,"max_file_bytes":4_194_304,"max_total_bytes":67_108_864,"max_output_bytes":67_108_864}},"authority":"not_established"})
 }

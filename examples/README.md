@@ -6,7 +6,7 @@ An incubator alarm can clear too early even when every unit test passes. Start w
 
 The [CERT manual](../docs/content/en/pages/integrations.md) includes the alarm argument and exchange in one chapter. [Build the manual offline](../docs/content/en/pages/testing.md#build-the-manual) and open `integrations/index.html`. The [four system stories](../docs/content/en/pages/examples.md) use the [Workflow example projects](https://critx.ai/workflow/examples/).
 
-To compare the recorded examinations with fresh CLI output, use CERT 0.2.0 built with `cli,mcp,review-graph,archive,db-snapshots,transformation-receipts`. From the checkout root:
+To compare the recorded examinations with fresh CLI output, use CERT 0.3.0 built with `cli,mcp,review-graph,archive,db-snapshots,transformation-receipts`. From the checkout root:
 
 ```sh
 python3 examples/verify_examples.py --cert /path/to/critx-cert

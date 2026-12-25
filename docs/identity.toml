@@ -16,7 +16,7 @@ glossary_page = "glossary"
 # Stated once, in the footer of every page. The release name is the identity.
 [[versions]]
 label = "CERT package"
-value = "0.2.0"
+value = "0.3.0"
 
 [[versions]]
 label = "Supported Workflow release"

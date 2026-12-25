@@ -743,7 +743,7 @@ impl SupportCache {
             self.record(r, view, set, limits).map(|_| ())
         } else {
             self.spend_bytes(r, r.byte_len)?;
-            examine::decode_native(r, body, limits, &mut self.nodes)
+            examine::decode_native(r, body, set, limits, &mut self.nodes)
         };
         let result = result.map_err(|e| examine::bound_location(e, limits.artifacts.max_key_bytes));
         self.native_results.insert(key, result.clone());

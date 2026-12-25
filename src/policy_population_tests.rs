@@ -145,3 +145,37 @@ fn owning_metadata_uses_native_population_bounds_not_policy_value_bounds() {
         "owning metadata is still duplicate-key-free"
     );
 }
+
+#[test]
+fn policy_release_accepts_bounded_product_names_and_rejects_malformed_tokens() {
+    let ids = vec!["plan".to_owned()];
+    let paths = vec!["plan.json".to_owned()];
+    let ordinary = context(&ids, &paths, MAX_SELECTED_FILES);
+    for allowed in [
+        "Hephaestus",
+        "CritX Foundation",
+        "White Rabbit 2027.01",
+        "v0.3.0",
+    ] {
+        let mut doc = policy(&ids);
+        doc["release"] = json!(allowed);
+        assert!(
+            parse(&doc, &ordinary).is_ok(),
+            "expected {allowed:?} to pass"
+        );
+    }
+    for rejected in [
+        "",
+        " Hephaestus",
+        "CritX Foundation ",
+        "bad\nline",
+        &"x".repeat(129),
+    ] {
+        let mut doc = policy(&ids);
+        doc["release"] = json!(rejected);
+        assert!(
+            parse(&doc, &ordinary).is_err(),
+            "expected {rejected:?} to fail"
+        );
+    }
+}

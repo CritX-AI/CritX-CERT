@@ -3,7 +3,7 @@
   "case": {
     "id": "critx-cert",
     "title": "CritX CERT: read-only evidence examination",
-    "subject": "CritX CERT 0.2.0: inventories, Assurance-Driven Design handoffs, packet dependencies and attestations, saved reviews, run comparisons, test discovery, JUnit, Open Test Reporting and SARIF reports, CycloneDX SBOMs, requirement links, file coverage, workload decisions, tar archives, and GSN /2 sets",
+    "subject": "CritX CERT 0.3.0: inventories, Assurance-Driven Design handoffs, packet dependencies and attestations, saved reviews, run comparisons, test discovery, JUnit, Open Test Reporting and SARIF reports, CycloneDX SBOMs, requirement links, file coverage, workload decisions, tar archives, and GSN /2 sets",
     "root_goal": "G1",
     "revision": {
       "number": 5,
@@ -110,7 +110,7 @@
       "uninstantiated": false,
       "evidence": {
         "path": "src/examine.rs",
-        "sha256": "sha256:f86d487bb8314ee335b266fb177f8292b0951e69d012a6f8789a93127e938d2a",
+        "sha256": "sha256:62503384e130ce72ae98a7e82bc5edb8d05cc966139131903df94f8dd8003f95",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
@@ -158,13 +158,13 @@
     {
       "id": "Sn12",
       "kind": "solution",
-      "statement": "Compliance tests verify CycloneDX 1.5 and 1.6 graph closure, closed Open Test Reporting trees, ReGen 2.2 coverage-report bindings, 10-format workload-review/2 trace bindings, missing-member tars, and exact-bytes versus member-outcomes newline discrimination.",
+      "statement": "Compliance tests verify CycloneDX 1.5 and 1.6 graph closure, closed Open Test Reporting trees, ReGen 2.2 coverage-report bindings, 10-format workload-review/2 trace bindings, missing-member tars, exact-bytes versus member-outcomes newline discrimination, and contract-based run-reader series compatibility across 0.2.x and 0.3.x.",
       "status": "supported",
       "undeveloped": false,
       "uninstantiated": false,
       "evidence": {
         "path": "tests/compliance_readers.rs",
-        "sha256": "sha256:cb0fea4dda4b57998d29626a87e0ab9fb4fff909e9c01819805414d020c2075c",
+        "sha256": "sha256:1dbd3c721436712b3256be7b650bdbe48c486dab7f97ce29b71fd4c7a4312861",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
@@ -188,7 +188,7 @@
       "uninstantiated": false,
       "evidence": {
         "path": "tests/fixtures/examination-check.json",
-        "sha256": "sha256:8db292708a1588344b781f598b1b3a424c972dbcccbb3fa4109f3403f45dedf8",
+        "sha256": "sha256:0c67b02a4014462cc541de17f4bbdb4c9cff867f6380d16f5b3bbc96111aac7e",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
@@ -441,7 +441,7 @@
       "uninstantiated": false,
       "evidence": {
         "path": "tests/parity.rs",
-        "sha256": "sha256:2da6f201d4972117241e883bfc455eeafb39e33518932275e82a9c7e9d8301e5",
+        "sha256": "sha256:93ab7e6fce09b75d8d398e983c3e3a3a7a8edf54a71c8482334a2f86006b2b75",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"

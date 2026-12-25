@@ -127,6 +127,7 @@ fn native_reader(id: &str) -> Option<&'static str> {
 pub(crate) fn decode_native(
     r: &RecordRef,
     body: &[u8],
+    set: &ArtifactSet<'_>,
     limits: &Limits,
     nodes: &mut usize,
 ) -> ExamResult<()> {
@@ -172,7 +173,9 @@ pub(crate) fn decode_native(
             protocol::checks::ProofReceipt::decode(body, limits)?;
         }
         assurance_case::FORMAT | assurance_case::FORMAT_V1 => {
-            let case = assurance_case::examine(r.key.as_str(), body, &|_| None);
+            let case = assurance_case::examine(r.key.as_str(), body, &|k| {
+                Key::parse(k).ok().and_then(|key| set.get(&key).ok())
+            });
             if !case.structure_ok()
                 || critx_wire::parse_bounded_json(body, limits.json)?
                     .get("format")

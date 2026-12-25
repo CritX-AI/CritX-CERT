@@ -1,4 +1,4 @@
-# CritX CERT 0.2.0
+# CritX CERT 0.3.0
 
 Copyright © 2026 Jan Toennemann <jt@critx.ai>
 

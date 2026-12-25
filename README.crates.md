@@ -1,10 +1,10 @@
 # CritX CERT
 
-CritX CERT checks a delivery offline against the results you require. A CI job can report success after it skips a test suite. CERT compares the saved report with an independent test list and identifies each missing, disabled or failed case.
+CritX CERT checks a delivery offline against the results you require. A CI job can report success after it skips a test suite. CERT compares the saved report with an independent test list and identifies each missing, disabled, or failed case.
 
-For a supplier handoff, check the original files against the inventory, then follow requirements to tests, coverage and assurance arguments. For a coding agent, return the unmet obligations through the CLI or MCP and check the next revision against the same expectations. CERT reads the supplied bytes without modifying them, contacting a service or rerunning the producers.
+For a supplier handoff, check the original files against the inventory, then follow requirements to tests, coverage, and assurance arguments. For a coding agent, return the unmet obligations through the CLI or MCP and check the next revision against the same expectations. CERT reads the supplied bytes without modifying them, contacting a service, or rerunning the producers.
 
-Choose the reader and policy independently of the delivery. Optional readers also examine archives, transformation receipts and typed database exports.
+CERT builds on [CritX Foundation](https://critx.ai/foundation/) ([source repository](https://github.com/CritX-AI/critx-foundation)), which provides the `critx-wire` byte-binding manifests (`critx.inventory/1`) and bounded parsers, the `critx-protocol` lifecycle and handoff schemas (`critx.add-bundle/1`), and the suite's core values and assurance-driven design philosophy. Choose the reader and policy independently of the delivery; optional readers also examine archives, ReGen transformation receipts, and typed database exports.
 
 ## Install from crates.io
 

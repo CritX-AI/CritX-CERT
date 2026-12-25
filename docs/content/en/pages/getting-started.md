@@ -9,9 +9,19 @@ parent_title = "CERT"
 crumb = "Getting started"
 +++
 
-Begin an assessment by fixing the claims, target configurations, and expected check populations independently of the producer's reports. You can [define the handoff contract before implementation starts](#new-project) or [audit an existing artifact bundle](#existing-project). Once `critx-cert` is installed, you need only the delivered originals and their [`critx.inventory/1`](term:inventory) manifest; neither a Git repository nor a Workflow runtime is required on the assessing machine.
+Begin an assessment by fixing the claims, target configurations, and expected check populations independently of the producer's reports. You can [define the handoff contract before implementation starts](#new-project), [audit an existing artifact bundle](#existing-project), or [scale adoption incrementally](#stepwise-adoption). Once `critx-cert` is installed, you need only the delivered originals and their [`critx.inventory/1`](term:inventory) manifest; neither a Git repository nor a Workflow runtime is required on the assessing machine.
 
 If you need to compile the binaries from source, start at [Supported systems](#supported-systems). With an installed binary, run `critx-cert capabilities` to inspect compiled [purposes and readers](/cert/library/#readers). Unless noted otherwise, commands run identically in PowerShell and POSIX shells.
+
+:::heading level=2 id=stepwise-adoption
+Adopt offline examination in three steps
+:::
+
+Solo engineers and engineering organizations can adopt CERT progressively as verification maturity grows:
+
+1. **Step 1 — Day-one report and byte auditing:** Seal existing JUnit XML, SARIF 2.1.0, Open Test Reporting XML (`otr@1`), or CycloneDX 1.6 SBOMs into a `critx.inventory/1` manifest and pair JUnit reports with a `critx.test-discovery/1` list so skipped or exit-77 suites fail explicitly offline.
+2. **Step 2 — Generated policy and deployment gates in CI:** Use `critx-workflow add policy` (powered by ReGen conversions across ReqIF, Sphinx-Needs, SysML v2, and ten deployment formats) to generate deterministic `critx-cert-policy/1` and `critx.inventory/1` bundles, pin the policy SHA-256 in CI, and verify `critx.workload-review/2` projections alongside `critx-cert assess`.
+3. **Step 3 — Full Assurance-Driven Design handoffs and GSN `/2` sets:** Examine complete `critx.add-bundle/1` deliveries, single-case `critx.assurance-case/2` arguments (`assurance-case-check`), and multi-module `critx.assurance-set/1` packages across independent review and release gates.
 
 :::heading level=2 id=new-project
 Prepare a new project handoff
@@ -56,7 +66,7 @@ You can examine saved reviews, wire packets, SBOMs, ReGen transformation receipt
 Supported systems
 :::
 
-CERT 0.2.0 builds offline against pinned Foundation 0.3.0 (`critx-wire`, `critx-protocol`) and ReGen 2.1.1 libraries using `rustup` and Rust 1.100.1. Qualification claims in CERT's CI matrix cover the three native configurations below; compiling on another target triple does not qualify that platform automatically.
+CERT 0.3.0 builds offline against pinned Foundation 0.3.0 (`critx-wire`, `critx-protocol`) and ReGen 2.1.1 libraries using `rustup` and Rust 1.100.1. Qualification claims in CERT's CI matrix cover the three native configurations below; compiling on another target triple does not qualify that platform automatically.
 
 | System | Shell and native toolchain | Rust target |
 | --- | --- | --- |
@@ -111,7 +121,7 @@ critx-cert audit examples/assurance-case/inventory.json --format text
 ```
 
 ```text
-Audit — critx.examination/1 (sha256:6f8e5ca0d3b2ff2b1cb62ae103e1cdc61c2e5776a2208d334da9d0fd5371a49e)
+Audit — critx.examination/1 (sha256:4f16f4e0188b4424953509820263d136ccc4236bd6327aec9d8ed1209a7fe471)
 bytes [case.json] Pass: matched
 bytes [evidence/index-run.txt] Pass: matched
 bytes [evidence/schema-check.txt] Pass: matched

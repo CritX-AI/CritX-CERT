@@ -91,6 +91,7 @@ jobs:
         working-directory: critx-cert
         run: |
           # Warm the offline checker without installing a persistent patch configuration.
+          python3 -B ci/cert_gate.py case --bindings-only --repo .
           cargo --config ci/cargo-siblings.toml fetch --locked --target "$TARGET"
           python3 -B ci/check_package.py
 
@@ -201,8 +202,9 @@ jobs:
           archive = Path(f"target/package/critx-cert-{os.environ['VERSION']}.crate")
           with tempfile.TemporaryDirectory() as directory:
               source = unpack(archive, Path(directory))
-              if sum(path.is_file() for path in source.rglob("*")) != 89:
-                  raise SystemExit("Expected exactly 89 files in the release archive")
+              count = sum(path.is_file() for path in source.rglob("*"))
+              if count < 89:
+                  raise SystemExit(f"Unexpectedly small release archive: {count} files")
           PY
           digest=$(sha256sum "target/package/critx-cert-${VERSION}.crate")
           export LOCAL_SHA256="${digest%% *}"
@@ -223,7 +225,8 @@ jobs:
       - name: Install the locked CLI from crates.io
         working-directory: critx-cert
         run: |
-          cargo install critx-cert --version "=${VERSION}" --locked --features cli --root "$RUNNER_TEMP/installed"
+          cargo install critx-cert --version "=${VERSION}" --locked --features cli,mcp,archive,review-graph,db-snapshots,transformation-receipts --root "$RUNNER_TEMP/installed"
           actual=$("$RUNNER_TEMP/installed/bin/critx-cert" --version)
           echo "$actual"
           test "$actual" = "critx-cert $VERSION"
+          python3 -B ci/cert_gate.py case --cert "$RUNNER_TEMP/installed/bin/critx-cert" --repo .

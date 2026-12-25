@@ -11,7 +11,17 @@ crumb = "Examination purposes"
 
 Pick the examination purpose that can falsify the specific hazard or omission you need to catch. An [inventory audit](#audit) detects altered or missing files, a [discovery-backed test check](#ci) catches skipped suites and flaky retries, a [review analysis](#assessor) checks witnessed code judgments, and a [release or workload verification](#release) separates static deployment projections from observed execution.
 
-In the White Rabbit suite, **ReGen 2.2** transforms requirements and ten deployment or configuration formats, **CritX Workflow 0.2** sets up verification infrastructure (`critx-workflow infra`), executes pinned runners, orchestrates cross-family review delegation, and exports handoff bundles, and **CritX CERT 0.2** examines those frozen records offline. Query `critx-cert capabilities` to inspect every compiled reader on your binary; no CERT command ever contacts a runner, opens a database socket, or invokes a producer.
+In the White Rabbit suite, **ReGen 2.2** transforms requirements and ten deployment or configuration formats, **CritX Workflow 0.2** generates deterministic assessment policies (`critx-workflow add policy`), stages verification infrastructure (`critx-workflow infra`), executes pinned runners, orchestrates cross-family review delegation, and exports handoff bundles, and **CritX CERT 0.3** examines those frozen records offline. Query `critx-cert capabilities` to inspect every compiled reader and compatible run-reader contract series (`0.2`, `0.3`) on your binary; no CERT command ever contacts a runner, opens a database socket, or invokes a producer.
+
+:::heading level=2 id=stepwise-adoption
+Stepwise adoption for solo engineers and organizations
+:::
+
+Teams can adopt CERT incrementally without restructuring existing CI pipelines up front. Each step keeps examination offline and deterministic while broadening the set of omissions it catches.
+
+1. **Step 1 — Standalone report and transfer auditing (day one):** Seal existing JUnit XML, Open Test Reporting XML (`otr@1`), SARIF 2.1.0, or CycloneDX 1.6 (`cyclonedx@1.6`) artifacts into a `critx.inventory/1` manifest and run `critx-cert audit`, `test`, `assess`, or `verify` offline. Pair JUnit outputs with a `critx.test-discovery/1` manifest so skipped binaries and exit-77 test suites register as explicit failures rather than silent passes.
+2. **Step 2 — Generated policy gates and deployment checks in CI:** Generate `critx-cert-policy/1` and `critx.inventory/1` bundles directly from imported requirements (ReqIF, Sphinx-Needs, SysML v2), ten deployment formats, or GSN `/2` cases via `critx-workflow add policy` (or ReGen normalization), review and pin the policy SHA-256 in CI, and verify `critx.workload-review/2` alongside `critx-cert assess` on every pull request.
+3. **Step 3 — Full Assurance-Driven Design handoffs and linked GSN `/2` sets:** Verify `critx.add-bundle/1` packages across guidelines `policy_sha256` locks, repository trace freshness, six lifecycle gates, and Dialectical GSN `/2` arguments (`critx.assurance-case/2`), and join separately maintained subsystem arguments offline with `critx.assurance-set/1`.
 
 :::heading level=2 id=ci
 CI: reconcile assurance arguments, test populations, and scans

@@ -970,3 +970,148 @@ fn regen_v22_coverage_report_binds_sources_and_refuses_null_or_tampered() {
         Code::MalformedInput
     );
 }
+
+#[test]
+fn contract_reader_compatibility_metadata_and_semver_bounds() {
+    let caps = capabilities::record();
+    assert_eq!(caps["version"], json!(env!("CARGO_PKG_VERSION")));
+    assert_eq!(caps["contract_version"], json!("1"));
+    assert_eq!(caps["compatible_reader_series"], json!(["0.2", "0.3"]));
+    let supported = caps["supported_formats"].as_array().unwrap();
+    assert!(supported.contains(&json!("critx.inventory/1")));
+    assert!(supported.contains(&json!("critx-cert-policy/1")));
+    assert!(supported.contains(&json!("critx.run/1")));
+    assert!(supported.contains(&json!("critx.add-bundle/1")));
+
+    for (ver, build) in [
+        ("0.2.0", "critx-cert@0.2.0"),
+        ("0.2.9", "critx-cert@0.2.9+archive"),
+        ("0.3.0", "critx-cert@0.3.0"),
+        (
+            "0.3.0",
+            "critx-cert@0.3.0+archive,db-snapshots,review-graph,transformation-receipts",
+        ),
+        ("0.3.4", "critx-cert@0.3.4+review-graph"),
+    ] {
+        assert!(
+            capabilities::is_compatible_reader(ver, build),
+            "expected ({ver}, {build}) to be compatible"
+        );
+    }
+
+    for (ver, build) in [
+        ("0.1.0", "critx-cert@0.1.0"),
+        ("0.4.0", "critx-cert@0.4.0"),
+        ("1.0.0", "critx-cert@1.0.0"),
+        ("0.3", "critx-cert@0.3"),
+        ("0.03.0", "critx-cert@0.03.0"),
+        ("0.3.0-rc1", "critx-cert@0.3.0-rc1"),
+        ("0.3.0", "critx-cert@0.2.0"),
+        ("0.2.0", "critx-cert@0.3.0"),
+        ("0.3.0", "other-tool@0.3.0"),
+        ("0.3.0", "critx-cert@0.3.0+"),
+        ("0.3.0", "critx-cert@0.3.0+archive,"),
+        ("0.3.0", "critx-cert@0.3.0+bad/token"),
+    ] {
+        assert!(
+            !capabilities::is_compatible_reader(ver, build),
+            "expected ({ver}, {build}) to be rejected"
+        );
+    }
+}
+
+#[cfg(feature = "cli")]
+#[test]
+fn run_compare_accepts_compatible_reader_series_and_rejects_incompatible_readers() {
+    let run_with_readers = |r1_reader: Value, r2_reader: Value| -> std::process::Output {
+        let template = prepared_run_files();
+        let mut base = template.clone();
+        base.insert("repo/src/lib.rs".into(), b"A".to_vec());
+
+        let mut run1_record: Value =
+            serde_json::from_slice(include_bytes!("support/run/run-1.json")).unwrap();
+        let mut run2_record = run1_record.clone();
+        run1_record["selection"]["reader"] = r1_reader;
+        run2_record["selection"]["reader"] = r2_reader;
+        run1_record["id"] = json!("previous");
+        rebind_run_outputs(&template, &mut run1_record);
+        rebind_run_outputs(&template, &mut run2_record);
+
+        let mut run1_files = template.clone();
+        run1_files.insert(
+            "run1.json".into(),
+            serde_json::to_vec(&run1_record).unwrap(),
+        );
+        let mut run2_files = template;
+        run2_files.insert(
+            "run1.json".into(),
+            serde_json::to_vec(&run1_record).unwrap(),
+        );
+        run2_files.insert(
+            "run2.json".into(),
+            serde_json::to_vec(&run2_record).unwrap(),
+        );
+
+        let dir = Scratch::new("xreader-compat");
+        write_sealed_dir(&dir.0, "base", base);
+        write_sealed_dir(&dir.0, "run1", run1_files);
+        write_sealed_dir(&dir.0, "run2", run2_files);
+        verify_run_relation(&dir.0, "member-outcomes")
+    };
+
+    for (r1, r2) in [
+        (
+            json!({"id": "nextest-junit", "version": "0.2.0", "build": "critx-cert@0.2.0"}),
+            json!({"id": "nextest-junit", "version": "0.2.0", "build": "critx-cert@0.2.0"}),
+        ),
+        (
+            json!({"id": "nextest-junit", "version": "0.3.0", "build": "critx-cert@0.3.0"}),
+            json!({"id": "nextest-junit", "version": "0.3.0", "build": "critx-cert@0.3.0"}),
+        ),
+        (
+            json!({"id": "nextest-junit", "version": "0.2.0", "build": "critx-cert@0.2.0"}),
+            json!({
+                "id": "nextest-junit",
+                "version": "0.3.0",
+                "build": "critx-cert@0.3.0+archive,review-graph"
+            }),
+        ),
+    ] {
+        let out = run_with_readers(r1.clone(), r2.clone());
+        assert_eq!(
+            out.status.code(),
+            Some(0),
+            "expected readers ({r1}, {r2}) to pass: {}",
+            String::from_utf8_lossy(&out.stdout)
+        );
+    }
+
+    for rejected in [
+        json!({"id": "nextest-junit", "version": "0.1.0", "build": "critx-cert@0.1.0"}),
+        json!({"id": "nextest-junit", "version": "1.0.0", "build": "critx-cert@1.0.0"}),
+        json!({"id": "nextest-junit", "version": "0.3.0", "build": "critx-cert@0.2.0"}),
+        json!({"id": "nextest-junit", "version": "0.3.0", "build": "other@0.3.0"}),
+        json!({"id": "unknown-junit", "version": "0.3.0", "build": "critx-cert@0.3.0"}),
+    ] {
+        let out = run_with_readers(rejected.clone(), rejected.clone());
+        assert_ne!(
+            out.status.code(),
+            Some(0),
+            "expected reader {rejected} to fail closed"
+        );
+        let exam: Value = serde_json::from_slice(&out.stdout).unwrap();
+        let failed_output = exam["obligations"].as_array().unwrap().iter().any(|row| {
+            row["criterion"] == "required-output"
+                && row["outcome"] == "fail"
+                && row["reason"]
+                    .as_str()
+                    .unwrap_or_default()
+                    .contains("/selection/reader")
+        });
+        assert!(
+            failed_output,
+            "expected /selection/reader failure for {rejected}, got: {}",
+            String::from_utf8_lossy(&out.stdout)
+        );
+    }
+}

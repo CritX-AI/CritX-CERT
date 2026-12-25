@@ -90,8 +90,7 @@ impl<'v, 'a> Attempt<'v, 'a> {
             .into());
         }
         if sel.reader.id != id
-            || sel.reader.version != env!("CARGO_PKG_VERSION")
-            || sel.reader.build != concat!("critx-cert@", env!("CARGO_PKG_VERSION"))
+            || !crate::capabilities::is_compatible_reader(&sel.reader.version, &sel.reader.build)
         {
             return Err(invalid("/selection/reader").into());
         }
@@ -478,11 +477,7 @@ impl RunCheck<'_, '_> {
             let argv_matches = entry
                 .get("argv")
                 .and_then(toml::Value::as_array)
-                .is_some_and(|argv| {
-                    argv.iter()
-                        .map(toml::Value::as_str)
-                        .eq(receipt.argv.iter().map(|s| Some(s.as_str())))
-                });
+                .is_some_and(|argv| matches_catalog_argv(argv, &receipt.argv, run, sel));
             if preset == "required-tests-passed" {
                 if entry.get("argv").is_some() && !argv_matches {
                     return Err(Refusal::new(
@@ -784,7 +779,7 @@ impl RunCheck<'_, '_> {
         let distinct = analysis::attempt_id(old) != analysis::attempt_id(run);
         compare("distinct-attempt", Some(distinct));
         let inputs = old_a.entries == a.entries
-            && old.selection == run.selection
+            && compatible_selections(old.selection.as_ref(), run.selection.as_ref())
             && old.target == run.target
             && old.activity == run.activity
             && old.role == run.role
@@ -927,6 +922,103 @@ fn stage_attempt(run: &p::Run) -> Option<&str> {
         .strip_suffix(run.stage_id.as_deref()?)?
         .strip_suffix('-')
         .filter(|s| !s.is_empty())
+}
+
+fn compatible_selections(old: Option<&p::Selection>, current: Option<&p::Selection>) -> bool {
+    let (Some(left), Some(right)) = (old, current) else {
+        return old == current;
+    };
+    if left.reader.id != right.reader.id
+        || !crate::capabilities::is_compatible_reader(&left.reader.version, &left.reader.build)
+        || !crate::capabilities::is_compatible_reader(&right.reader.version, &right.reader.build)
+    {
+        return false;
+    }
+    let mut aligned = left.clone();
+    aligned.reader.clone_from(&right.reader);
+    aligned == *right
+}
+
+fn matches_catalog_argv(
+    pattern: &[toml::Value],
+    actual: &[String],
+    run: &p::Run,
+    sel: &p::Selection,
+) -> bool {
+    let mut rest = actual;
+    for item in pattern {
+        let Some(tok) = item.as_str() else {
+            return false;
+        };
+        if matches!(tok, "{common}" | "{cli-common}") {
+            let Some(after) = consume_common_argv(rest, tok == "{common}", run, sel) else {
+                return false;
+            };
+            rest = after;
+        } else {
+            let Some((head, tail)) = rest.split_first() else {
+                return false;
+            };
+            if head != tok {
+                return false;
+            }
+            rest = tail;
+        }
+    }
+    rest.is_empty()
+}
+
+fn consume_common_argv<'a>(
+    mut rest: &'a [String],
+    allow_packages: bool,
+    run: &p::Run,
+    sel: &p::Selection,
+) -> Option<&'a [String]> {
+    if let Some((first, tail)) = rest.split_first()
+        && first == "--config"
+    {
+        let (overlay, after_overlay) = tail.split_first()?;
+        if overlay != "<host-overlay>" {
+            return None;
+        }
+        rest = after_overlay;
+    }
+    for expected in ["--locked", "--offline", "--target", run.target.as_str()] {
+        let (head, tail) = rest.split_first()?;
+        if head != expected {
+            return None;
+        }
+        rest = tail;
+    }
+    if allow_packages {
+        while let Some((flag, tail)) = rest.split_first()
+            && flag == "-p"
+        {
+            let (pkg, after_pkg) = tail.split_first()?;
+            if pkg.is_empty() || pkg.starts_with('-') {
+                return None;
+            }
+            rest = after_pkg;
+        }
+    }
+    if let Some((flag, tail)) = rest.split_first()
+        && flag == "--no-default-features"
+    {
+        rest = tail;
+    }
+    if !sel.features.is_empty() {
+        let joined = sel.features.join(",");
+        let (flag, tail) = rest.split_first()?;
+        if flag != "--features" {
+            return None;
+        }
+        let (feats, after_feats) = tail.split_first()?;
+        if feats != &joined {
+            return None;
+        }
+        rest = after_feats;
+    }
+    Some(rest)
 }
 
 fn members(

@@ -144,7 +144,8 @@ pub(super) fn assess(
     let case = ctx.get(text(idx.pointer("/checks/assurance_case"))?)?;
     let case_ref = reference(case, assurance_case::FORMAT);
     let mut nodes = l.json.max_nodes;
-    let valid = examine::decode_native(&case_ref, set.bind_bytes(case)?, l, &mut nodes).is_ok();
+    let valid =
+        examine::decode_native(&case_ref, set.bind_bytes(case)?, set, l, &mut nodes).is_ok();
     out.options
         .insert("guidelines_case".into(), serde_json::json!(case_ref));
     Ok((all, case.clone(), valid))

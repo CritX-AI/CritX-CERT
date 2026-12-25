@@ -1361,10 +1361,10 @@ fn catalog_and_flagship_docs_bind_to_producer_free_examiner() {
     // checker's feature list varies in the portable CLI/MCP matrix.
     let saved = std::fs::read_to_string(iso_src.join("assess.json")).unwrap();
     let recorded =
-        r#""checker":"critx-cert@0.2.0+archive,db-snapshots,review-graph,transformation-receipts""#;
+        r#""checker":"critx-cert@0.3.0+archive,db-snapshots,review-graph,transformation-receipts""#;
     assert_eq!(saved.matches(recorded).count(), 1);
     let checker = format!(
-        r#""checker":"critx-cert@0.2.0{}""#,
+        r#""checker":"critx-cert@0.3.0{}""#,
         env!("CERT_READER_FEATURES")
     );
     assert_eq!(assess_cli, saved.replace(recorded, &checker).as_bytes());

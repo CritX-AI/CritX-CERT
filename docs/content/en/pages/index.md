@@ -15,10 +15,10 @@ CritX CERT lets CI pipelines, receiving integrators, and independent assessors v
 
 Inside the White Rabbit lifecycle, each tool holds one distinct responsibility:
 
-- **Guidelines and Foundation** fix normative rules, risk floors (`policy_sha256`), and raw-byte [`critx.inventory/1`](term:inventory) and wire-packet contracts.
+- **[CritX Foundation](https://critx.ai/foundation/) ([source](https://github.com/CritX-AI/critx-foundation)) and Guidelines** define the suite's core values and assurance-driven design philosophy, fix normative rules and risk floors (`policy_sha256`), and provide `critx-wire` byte-binding manifests ([`critx.inventory/1`](term:inventory)), bounded parsers, and `critx-protocol` lifecycle and handoff schemas (`critx.add-bundle/1`).
 - **ReGen 2.2** executes deterministic two-way conversions and multi-hop chains across documents, requirements, and ten deployment or configuration formats, emitting typed metrics, element traces, round-trip verdicts, and static rollout projections.
-- **CritX Workflow 0.2** provisions runner and verification infrastructure (`critx-workflow infra`, consuming ReGen deployment projections), runs pinned checks (`critx-runners`), dispatches isolated cross-family reviews (`critx-workflow delegate`), captures Review Studio judgments, and packages `critx-workflow handoff` bundles.
-- **CritX CERT 0.2** examines those frozen originals completely offline; it flags skipped test suites, altered bytes, unresolved SARIF or SBOM gaps, blocked workload dispositions, and undeveloped GSN goals without executing ReGen, Workflow, or any target runner.
+- **CritX Workflow 0.2** synthesizes `critx-cert-policy/1` bundles (`critx-workflow add policy`), provisions runner and verification infrastructure (`critx-workflow infra`), runs pinned checks (`critx-runners`), dispatches isolated cross-family reviews (`critx-workflow delegate`), captures Review Studio judgments, and packages `critx-workflow handoff` bundles.
+- **CritX CERT 0.3** examines those frozen originals completely offline; it flags skipped test suites, altered bytes, unresolved SARIF or SBOM gaps, blocked workload dispositions, and undeveloped GSN goals without executing ReGen, Workflow, or any target runner.
 
 :::actions primary
 - [Set up an offline assessment](/cert/getting-started/)

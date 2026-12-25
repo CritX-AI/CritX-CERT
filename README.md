@@ -5,11 +5,11 @@
 
 # CritX CERT
 
-CritX CERT checks a delivery offline against the results you require. A CI job can report success after it skips a test suite. CERT compares the saved report with an independent test list and identifies each missing, disabled or failed case.
+CritX CERT checks a delivery offline against the results you require. A CI job can report success after it skips a test suite. CERT compares the saved report with an independent test list and identifies each missing, disabled, or failed case.
 
-For a supplier handoff, check the original files against the inventory, then follow requirements to tests, coverage and assurance arguments. For a coding agent, return the unmet obligations through the CLI or MCP and check the next revision against the same expectations. CERT reads the supplied bytes without modifying them, contacting a service or rerunning the producers.
+For a supplier handoff, check the original files against the inventory, then follow requirements to tests, coverage, and assurance arguments. For a coding agent, return the unmet obligations through the CLI or MCP and check the next revision against the same expectations. CERT reads the supplied bytes without modifying them, contacting a service, or rerunning the producers.
 
-Choose the reader and policy independently of the delivery. Optional readers also examine archives, transformation receipts and typed database exports.
+CERT builds on [CritX Foundation](https://critx.ai/foundation/) ([source repository](https://github.com/CritX-AI/critx-foundation)), which provides the underlying `critx-wire` byte-binding manifests (`critx.inventory/1`) and bounded parsers, the `critx-protocol` lifecycle and handoff schemas (`critx.add-bundle/1`), and the suite's core values and assurance-driven design philosophy. Choose the reader and policy independently of the delivery; optional readers also examine archives, ReGen transformation receipts, and typed database exports.
 
 Read the documentation at [critx.ai/cert](https://critx.ai/cert/) or [build from source](#get-the-source-libraries).
 
@@ -150,7 +150,7 @@ critx-cert audit examples/assurance-case/inventory.json --format text
 ```
 
 ```text
-Audit — critx.examination/1 (sha256:6f8e5ca0d3b2ff2b1cb62ae103e1cdc61c2e5776a2208d334da9d0fd5371a49e)
+Audit — critx.examination/1 (sha256:4f16f4e0188b4424953509820263d136ccc4236bd6327aec9d8ed1209a7fe471)
 bytes [case.json] Pass: matched
 bytes [evidence/index-run.txt] Pass: matched
 bytes [evidence/schema-check.txt] Pass: matched
@@ -194,7 +194,7 @@ critx-cert test suite.xml --input report-inputs/reports/inventory.json --reader 
 ```
 
 ```text
-Test — critx.examination/1 (sha256:dc7231218d1f1b2a3cceb2d042d8fef7b656e35d42b028df6fa44e09e49dd007)
+Test — critx.examination/1 (sha256:44a571afdc58a72ada79d4f25c49f35ee97307901240be844e9f8bfb112ec601)
 test-member [["A","tests::parse"]] Fail: divergent
 test-coverage [["B","tests::parse"]] Fail: missing_result
 test-member [["B","tests::parse"]] Unknown: missing_member

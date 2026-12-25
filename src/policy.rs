@@ -470,9 +470,24 @@ fn parse_policy(
     exact_string(object, "format", POLICY_FORMAT).map_err(|()| CertError::InvalidPolicy {
         detail: "policy has the wrong format",
     })?;
-    exact_string(object, "release", WORKFLOW_RELEASE).map_err(|()| CertError::InvalidPolicy {
+    let release = field_string(object, "release").map_err(|()| CertError::InvalidPolicy {
         detail: "policy has the wrong release",
     })?;
+    let release_bytes = release.as_bytes();
+    let valid_release = (1..=128).contains(&release_bytes.len())
+        && release_bytes.first().is_some_and(u8::is_ascii_alphanumeric)
+        && release_bytes
+            .last()
+            .is_some_and(|b| !b.is_ascii_whitespace())
+        && release_bytes.iter().all(|b| {
+            b.is_ascii_alphanumeric()
+                || matches!(*b, b' ' | b'_' | b'.' | b'+' | b':' | b'/' | b'-')
+        });
+    if !valid_release {
+        return Err(CertError::InvalidPolicy {
+            detail: "policy has the wrong release",
+        });
+    }
     let criteria_value = field(object, "criteria").ok_or(CertError::InvalidPolicy {
         detail: "policy criteria are missing",
     })?;

@@ -191,6 +191,7 @@ jobs:
           cargo test --no-run --all-targets "${common[@]}"
           cargo nextest list "${selection[@]}" --message-format json > "$RUNNER_TEMP/nextest-list-${CERT_FEATURES:-library}.json"
           cargo nextest run "${selection[@]}" --test-threads 2 --no-tests=fail --retries 0 --no-fail-fast
+          cp .test-chain-nextest/ci/junit.xml "$RUNNER_TEMP/junit-${CERT_FEATURES:-library}.xml"
           cargo test --doc "${common[@]}" -- --test-threads=2
           if [[ ,$CERT_FEATURES, == *,cli,* ]]; then
             exe=''
@@ -228,12 +229,23 @@ jobs:
         env:
           CERT_FEATURES: transformation-receipts
         run: *cert-suite
-      - name: Check worked examples with all readers
-        if: ${{ !cancelled() && steps.overlay.outcome == 'success' && runner.os == 'Linux' }}
+      - name: Examine test populations, assurance case, and worked examples with CERT
+        if: ${{ !cancelled() && steps.overlay.outcome == 'success' }}
         working-directory: ${{ env.PRODUCT }}
         run: |
+          exe=''
+          if [[ $RUNNER_OS == Windows ]]; then exe=.exe; fi
           cargo build --locked --offline --all-features --bin critx-cert --target "$TARGET" --target-dir "$RUNNER_TEMP/target"
-          python3 examples/verify_examples.py --cert "$RUNNER_TEMP/target/$TARGET/debug/critx-cert"
+          cert_bin="$RUNNER_TEMP/target/$TARGET/debug/critx-cert$exe"
+          for key in library cli mcp cli,mcp,archive,review-graph db-snapshots transformation-receipts; do
+            python3 -B ci/cert_gate.py junit --cert "$cert_bin" \
+              --discovery "$RUNNER_TEMP/nextest-list-$key.json" \
+              --report "$RUNNER_TEMP/junit-$key.xml"
+          done
+          python3 -B ci/cert_gate.py case --cert "$cert_bin" --repo .
+          if [[ $RUNNER_OS == Linux ]]; then
+            python3 examples/verify_examples.py --cert "$cert_bin"
+          fi
 
   macos:
     needs: providers

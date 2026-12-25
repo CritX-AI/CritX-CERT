@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.0
+
+- Replace exact package-version locking in `critx.run/1` reader checks with contract-based reader compatibility (`contract_version: "1"`, `compatible_reader_series: ["0.2", "0.3"]`), accepting both `0.2.x` and `0.3.x` run records (with optional `+features` build tags) while failing closed on incompatible series or mismatched builds.
+- Publish explicit `version`, `contract_version`, `compatible_reader_series`, and `supported_formats` fields in `critx-cert-capabilities/1` across library, CLI, and MCP frontends.
+- Examine `critx.add-bundle/1` Assurance-Driven Design handoffs, `critx.assurance-set/1` linked GSN `/2` sets, `critx.test-discovery/1` discovery inventories, Open Test Reporting XML (`otr@1`), CycloneDX 1.6 SBOMs (`cyclonedx@1.6`), `critx.trace-plan/1` requirement traces, `critx.coverage-report/1` coverage inventories, and ReGen `/2` workload reviews offline against `critx.inventory/1`.
+
 ## 0.2.0
 
 - Build CERT from the pinned Foundation and ReGen sources without Workflow. New examinations name `critx-protocol` as the review reader. This changes their canonical bytes and digests, not the saved review format.
