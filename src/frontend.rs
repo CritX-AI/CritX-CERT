@@ -342,8 +342,8 @@ fn load(
     }
     Ok(h)
 }
-// A recipe pins its inventory. Including that same recipe in the inventory
-// would require a digest cycle. Only the caller's explicit key is added.
+// Load only the caller's explicit key outside the inventory. The shared
+// decoder checks whether the recipe pins this inventory and can be detached.
 pub(crate) fn recipe_files(
     src: Option<&dyn Source>,
     locator: &str,

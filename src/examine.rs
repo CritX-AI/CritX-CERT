@@ -732,8 +732,7 @@ fn examine_selected(
         let [subject] = s.subjects.as_slice() else {
             return Err(invalid("/subjects"));
         };
-        // A detached recipe has no entry in its own pinned inventory. When
-        // an outer package lists it, that original binding is mandatory.
+        // Even a detached recipe cannot replace an existing inventory member.
         if members
             .get(&subject.key)
             .is_some_and(|(b, _)| **b != raw(subject))
@@ -750,7 +749,7 @@ fn examine_selected(
             .filter(|(_, status)| *status == BodyStatus::Match)
             .map(|(b, _)| (&b.key, b))
             .collect();
-        crate::verification_recipe::examine(body, s, &verified, set, limits, &mut out)?;
+        crate::verification_recipe::examine(subject, body, s, &verified, set, limits, &mut out)?;
         return Ok(out);
     }
     let mut native = BTreeMap::new();

@@ -457,8 +457,14 @@ pub(crate) fn run(args: &ArgMatches) -> ExamResult<Examination> {
         verified.insert(&b.key, b);
     }
     let subject = files.binding(entry, VERIFICATION_RECIPE_FORMAT)?;
-    let recipe =
-        verification_recipe::decode(set.bind(&subject)?, inventory, &verified, &set, &limits)?;
+    let recipe = verification_recipe::decode(
+        &subject,
+        set.bind(&subject)?,
+        inventory,
+        &verified,
+        &set,
+        &limits,
+    )?;
     let plans = plan(args, &recipe.steps, &verified)?;
     let mut out = Examination::new(Purpose::Verify);
     out.inventory = Some(inventory.clone());

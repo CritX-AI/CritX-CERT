@@ -20,6 +20,7 @@ use std::collections::{BTreeMap, BTreeSet};
 pub(crate) type Verified<'a> = BTreeMap<&'a Key, &'a Bytes>;
 
 pub(crate) fn decode(
+    subject: &RecordRef,
     body: &[u8],
     inventory: &RecordRef,
     verified: &Verified<'_>,
@@ -27,8 +28,15 @@ pub(crate) fn decode(
     limits: &Limits,
 ) -> ExamResult<VerificationRecipe> {
     let recipe = VerificationRecipe::decode(body, limits)?;
-    // A package can also contain both the recipe and a separate, pinned input inventory.
+    // Only a recipe pinning the caller's inventory directly can be detached.
     if recipe.inventory != *inventory {
+        if verified.get(&subject.key).copied() != Some(&raw(subject)) {
+            return Err(Refusal::new(
+                Code::BindingMismatch,
+                Some(subject.key.clone()),
+                "/subjects",
+            ));
+        }
         let pin = &recipe.inventory;
         let mismatch = || Refusal::new(Code::BindingMismatch, Some(pin.key.clone()), "/inventory");
         if verified.get(&pin.key).copied() != Some(&raw(pin)) {
@@ -70,6 +78,7 @@ pub(crate) fn describe(recipe: &VerificationRecipe, out: &mut Examination) {
 }
 
 pub(super) fn examine(
+    subject: &RecordRef,
     body: &[u8],
     selection: &Selection,
     verified: &Verified<'_>,
@@ -81,7 +90,7 @@ pub(super) fn examine(
         .inventory
         .as_ref()
         .ok_or_else(|| invalid("/input"))?;
-    let recipe = decode(body, inventory, verified, set, limits)?;
+    let recipe = decode(subject, body, inventory, verified, set, limits)?;
     describe(&recipe, out);
     for (pillar, chosen) in [
         (Pillar::Test, selection.discovery.as_slice()),

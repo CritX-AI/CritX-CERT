@@ -198,8 +198,13 @@ fn static_analysis_needs_positive_completion() {
 fn offline_cli_and_mcp_share_recipe_results() {
     let (mut files, recipe) = package("junit", PASS);
     files.insert("recipe".into(), serde_json::to_vec(&recipe).unwrap());
+    check_offline_frontends(&files, "recipe", "inventory.json", 0);
+}
+
+#[cfg(all(feature = "cli", feature = "mcp"))]
+fn check_offline_frontends(files: &Files, entry: &str, input: &str, exit: i32) {
     let dir = Scratch::new("recipe");
-    for (k, v) in &files {
+    for (k, v) in files {
         std::fs::write(dir.0.join(k), v).unwrap();
     }
     let artifacts = files
@@ -210,26 +215,25 @@ fn offline_cli_and_mcp_share_recipe_results() {
         let cli = std::process::Command::new(env!("CARGO_BIN_EXE_critx-cert"))
             .env_clear()
             .current_dir(&dir.0)
-            .args([
-                op,
-                "recipe",
-                "--reader",
-                FORMAT,
-                "--input",
-                "inventory.json",
-            ])
+            .args([op, entry, "--reader", FORMAT, "--input", input])
             .output()
             .unwrap();
-        let request = json!({"operation":op,"entry":"recipe","options":{"input":"inventory.json","reader":FORMAT},"artifacts":artifacts});
+        let request = json!({"operation":op,"entry":entry,"options":{"input":input,"reader":FORMAT},"artifacts":artifacts});
         let (code, record) = mcp::evaluate(serde_json::from_value(request).unwrap(), None);
-        assert_eq!(code, 0, "{}", String::from_utf8_lossy(&record));
-        assert!(
-            cli.status.success(),
-            "{}",
-            String::from_utf8_lossy(&cli.stdout)
-        );
+        assert_eq!(i32::from(code), exit, "{}", String::from_utf8_lossy(&record));
+        assert_eq!(cli.status.code(), Some(exit));
         assert_eq!(cli.stdout, record);
+        if exit == 2 {
+            assert_recipe_mismatch(&serde_json::from_slice(&record).unwrap(), entry);
+        }
     }
+}
+
+fn assert_recipe_mismatch(error: &Refusal, entry: &str) {
+    assert_eq!(error.code, Code::BindingMismatch);
+    assert_eq!(error.key, Some(key(entry)));
+    assert_eq!(error.pointer, "/subjects");
+    assert_eq!(error.next, critx_wire::Action::SupplyArtifact);
 }
 
 /// Verifies: AC-14-3
@@ -560,7 +564,7 @@ fn explicit_lint_context_matches_only_bound_primary_sites() {
     }
 }
 
-/// Verifies: AC-14-3
+/// Verifies: AC-14-3, AC-14-4
 #[test]
 fn outer_inventory_binds_the_packaged_recipe() {
     let (mut f, mut recipe) = package("junit", PASS);
@@ -581,4 +585,47 @@ fn outer_inventory_binds_the_packaged_recipe() {
             .code,
         Code::BindingMismatch
     );
+
+    let outer = f.remove("inventory.json").unwrap();
+    let substitute = serde_json::to_vec(&recipe).unwrap();
+    let selection = Selection {
+        inventory: Some(binding("outer.json", &outer, critx_wire::INVENTORY_FORMAT)),
+        subjects: vec![binding("substitute.json", &substitute, FORMAT)],
+        ..Default::default()
+    };
+    f.insert("outer.json".into(), outer);
+    f.insert("substitute.json".into(), substitute);
+    for purpose in [Purpose::Analyze, Purpose::Validate, Purpose::Verify] {
+        assert_recipe_mismatch(
+            &evaluate(purpose, &selection, &f).unwrap_err(),
+            "substitute.json",
+        );
+    }
+    #[cfg(all(feature = "cli", feature = "mcp"))]
+    check_offline_frontends(&f, "substitute.json", "outer.json", 2);
+
+    #[cfg(feature = "cli")]
+    {
+        let dir = Scratch::new("outer");
+        for (k, v) in &f {
+            std::fs::write(dir.0.join(k), v).unwrap();
+        }
+        // The binding must fail before repeat even asks for a tool mapping.
+        let result = std::process::Command::new(env!("CARGO_BIN_EXE_critx-cert"))
+            .current_dir(&dir.0)
+            .args([
+                "repeat",
+                "substitute.json",
+                "--input",
+                "outer.json",
+                "--allow-exec",
+            ])
+            .output()
+            .unwrap();
+        assert_eq!(result.status.code(), Some(2));
+        assert_recipe_mismatch(
+            &serde_json::from_slice(&result.stdout).unwrap(),
+            "substitute.json",
+        );
+    }
 }
