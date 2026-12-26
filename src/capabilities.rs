@@ -75,7 +75,9 @@ pub(crate) fn limits(l: &crate::Limits) -> serde_json::Value {
 #[must_use]
 pub fn record() -> serde_json::Value {
     use crate::tool_report::{PRESETS, READERS};
+    use critx_protocol::verification::{self, VERIFICATION_RECIPE_FORMAT};
     let mut verify = vec![
+        VERIFICATION_RECIPE_FORMAT,
         "bytes",
         critx_wire::PROOF_RECEIPT_FORMAT,
         critx_protocol::Run::FORMAT,
@@ -95,6 +97,7 @@ pub fn record() -> serde_json::Value {
         verify.push("critx-cert-transformation-input/1");
     }
     let mut analyze = vec![
+        VERIFICATION_RECIPE_FORMAT,
         critx_protocol::review::FORMAT,
         critx_wire::packet::PACKET_FORMAT,
         crate::assurance_case::FORMAT,
@@ -112,7 +115,11 @@ pub fn record() -> serde_json::Value {
     let mut validate = LIFECYCLE.to_vec();
     let mut native = validate.clone();
     native.extend_from_slice(crate::measurement::READERS);
-    validate.extend([crate::assurance_set::FORMAT, crate::add_bundle::FORMAT]);
+    validate.extend([
+        crate::assurance_set::FORMAT,
+        crate::add_bundle::FORMAT,
+        VERIFICATION_RECIPE_FORMAT,
+    ]);
     native.extend([
         crate::add_bundle::FORMAT,
         "critx-native/2",
@@ -134,6 +141,11 @@ pub fn record() -> serde_json::Value {
                 "max_bundle_bytes": critx_protocol::add::MAX_ADD_BUNDLE_BYTES
             }),
         );
+        fields.insert("verification".into(), serde_json::json!({
+            "max_recipe_bytes":verification::MAX_VERIFICATION_RECIPE_BYTES,
+            "max_steps":verification::MAX_STEPS,"max_argv":verification::MAX_ARGV,
+            "max_env":verification::MAX_ENV,"max_bindings_per_step":verification::MAX_BINDINGS_PER_STEP
+        }));
         fields.insert("assurance_set".into(), crate::assurance_set::limits());
         fields.insert("gsn".into(), crate::gsn::limits());
     }

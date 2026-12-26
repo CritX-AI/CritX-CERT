@@ -504,14 +504,22 @@ fn examine_selected(
     {
         return Err(invalid("/subjects"));
     }
-    let multi = s.subjects.iter().any(|r| {
-        r.format == assurance_set::FORMAT
-            || (r.format == crate::add_bundle::FORMAT
-                && matches!(
-                    purpose,
-                    Purpose::Analyze | Purpose::Verify | Purpose::Validate
-                ))
-    });
+    let recipe = matches!(
+        purpose,
+        Purpose::Verify | Purpose::Analyze | Purpose::Validate
+    ) && s
+        .subjects
+        .iter()
+        .any(|r| r.format == protocol::verification::VERIFICATION_RECIPE_FORMAT);
+    let multi = recipe
+        || s.subjects.iter().any(|r| {
+            r.format == assurance_set::FORMAT
+                || (r.format == crate::add_bundle::FORMAT
+                    && matches!(
+                        purpose,
+                        Purpose::Analyze | Purpose::Verify | Purpose::Validate
+                    ))
+        });
     if multi {
         if s.subjects.len() != 1 {
             return Err(invalid("/subjects"));
@@ -555,7 +563,9 @@ fn examine_selected(
             "/policy",
         ),
         (
-            s.lint_context.is_some() && (!tool || s.preset.as_deref() != Some("lint-ratchet")),
+            !recipe
+                && s.lint_context.is_some()
+                && (!tool || s.preset.as_deref() != Some("lint-ratchet")),
             "/lint_context",
         ),
         (
@@ -571,7 +581,9 @@ fn examine_selected(
             "/preset",
         ),
         (
-            (s.mapping.is_some() || !s.discovery.is_empty() || !s.scan_subjects.is_empty())
+            (s.mapping.is_some()
+                || (!recipe && !s.discovery.is_empty())
+                || !s.scan_subjects.is_empty())
                 && (!tool || s.preset.is_none()),
             "/preset",
         ),
@@ -715,6 +727,19 @@ fn examine_selected(
                 },
             );
         }
+    }
+    if recipe {
+        let [subject] = s.subjects.as_slice() else {
+            return Err(invalid("/subjects"));
+        };
+        let body = cache.bind(subject, &ViewId::Delivery, set)?;
+        let verified = rows
+            .iter()
+            .filter(|(_, status)| *status == BodyStatus::Match)
+            .map(|(b, _)| (&b.key, b))
+            .collect();
+        crate::verification_recipe::examine(body, s, &verified, set, limits, &mut out)?;
+        return Ok(out);
     }
     let mut native = BTreeMap::new();
     let mut guidelines_case = None;

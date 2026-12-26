@@ -505,6 +505,21 @@ fn review_findings(
         });
     }
 }
+pub(crate) fn proof_bindings(
+    p: &p::checks::ProofReceipt,
+) -> impl Iterator<Item = &p::checks::ArtifactBinding> {
+    std::iter::once(&p.statement)
+        .chain(&p.model)
+        .chain(&p.assumptions)
+        .chain(&p.inputs)
+        .chain(&p.outputs)
+        .chain(&p.logs)
+        .chain([&p.tool.executable, &p.execution.environment])
+        .chain(&p.execution.receipt)
+        .chain(&p.execution.observation)
+        .chain(&p.execution.bounds)
+}
+
 pub(crate) fn proof(
     r: &RecordRef,
     body: &[u8],
@@ -520,17 +535,7 @@ pub(crate) fn proof(
         .filter(|(_, s)| *s == BodyStatus::Match)
         .map(|(b, _)| ((b.byte_len, b.sha256.as_str()), b))
         .collect();
-    for b in std::iter::once(&p.statement)
-        .chain(&p.model)
-        .chain(&p.assumptions)
-        .chain(&p.inputs)
-        .chain(&p.outputs)
-        .chain(&p.logs)
-        .chain([&p.tool.executable, &p.execution.environment])
-        .chain(&p.execution.receipt)
-        .chain(&p.execution.observation)
-        .chain(&p.execution.bounds)
-    {
+    for b in proof_bindings(&p) {
         let matched = by_digest.get(&(b.bytes, b.digest.as_str().trim_start_matches("sha256:")));
         out.row(
             "proof-binding",

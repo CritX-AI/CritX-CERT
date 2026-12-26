@@ -85,13 +85,13 @@ mod root;
 pub(crate) use root::Root;
 
 #[derive(Default)]
-struct Held {
+pub(crate) struct Held {
     bodies: BTreeMap<Key, Vec<u8>>,
-    entries: std::rc::Rc<BTreeMap<Key, Bytes>>,
-    inventory: Option<RecordRef>,
+    pub(crate) entries: std::rc::Rc<BTreeMap<Key, Bytes>>,
+    pub(crate) inventory: Option<RecordRef>,
 }
 impl Held {
-    fn set(&self, l: &Limits, profiles: bool) -> ExamResult<ArtifactSet<'_>> {
+    pub(crate) fn set(&self, l: &Limits, profiles: bool) -> ExamResult<ArtifactSet<'_>> {
         let mut v: Vec<_> = self
             .bodies
             .iter()
@@ -109,7 +109,7 @@ impl Held {
         }
         Ok(ArtifactSet::new(&v, l.artifacts)?)
     }
-    fn binding(&self, k: &str, id: &str) -> ExamResult<RecordRef> {
+    pub(crate) fn binding(&self, k: &str, id: &str) -> ExamResult<RecordRef> {
         let k = Key::parse(k)?;
         if let Some(b) = self.entries.get(&k) {
             return Ok(reference(b, id));
@@ -342,6 +342,44 @@ fn load(
     }
     Ok(h)
 }
+// A recipe pins its inventory. Including that same recipe in the inventory
+// would require a digest cycle. Only the caller's explicit key is added.
+pub(crate) fn recipe_files(
+    src: Option<&dyn Source>,
+    locator: &str,
+    entry: &str,
+    limits: &Limits,
+    left: &mut u64,
+    cache: &mut analysis::SupportCache,
+) -> ExamResult<Held> {
+    let mut files = load(src, locator, true, None, limits, left, cache)?;
+    let key = Key::parse(entry)?;
+    key.check_destination()?;
+    if !files.entries.contains_key(&key) {
+        let path = if src.is_some() {
+            std::path::PathBuf::from(format!("{}{entry}", split(locator).0))
+        } else {
+            Path::new(locator).with_file_name(entry)
+        };
+        let path = path.to_str().ok_or_else(|| examine::invalid("/entry"))?;
+        let mut bounded = *limits;
+        bounded.artifacts.max_file_bytes = bounded
+            .artifacts
+            .max_file_bytes
+            .min(critx_protocol::verification::MAX_VERIFICATION_RECIPE_BYTES as u64);
+        let extra = load(src, path, false, None, &bounded, left, cache)?;
+        let body = extra
+            .bodies
+            .into_values()
+            .next()
+            .ok_or_else(|| examine::invalid("/entry"))?;
+        if files.bodies.insert(key, body).is_some() {
+            return Err(examine::invalid("/entry"));
+        }
+    }
+    Ok(files)
+}
+
 #[expect(
     clippy::too_many_lines,
     reason = "baseline site (ci/lint-sites.toml): resolves the transport options to a closed set of bytes and views before examination."
@@ -381,15 +419,38 @@ pub fn evaluate(
     let mut left = limits.artifacts.max_total_bytes;
     let inv = purpose == Purpose::Audit || options.input.is_some();
     let mut cache = analysis::SupportCache::new(&limits);
-    let mut input_files = load(
-        src,
-        options.input.as_deref().unwrap_or(entry),
-        inv,
-        options.snapshot_binding.as_deref(),
-        &limits,
-        &mut left,
-        &mut cache,
-    )?;
+    let recipe = reader == Some(critx_protocol::verification::VERIFICATION_RECIPE_FORMAT);
+    let mut input_files = if recipe {
+        if options.snapshot_binding.is_some()
+            || !matches!(
+                purpose,
+                Purpose::Analyze | Purpose::Verify | Purpose::Validate
+            )
+        {
+            return Err(examine::invalid("/reader"));
+        }
+        recipe_files(
+            src,
+            options
+                .input
+                .as_deref()
+                .ok_or_else(|| examine::invalid("/input"))?,
+            entry,
+            &limits,
+            &mut left,
+            &mut cache,
+        )?
+    } else {
+        load(
+            src,
+            options.input.as_deref().unwrap_or(entry),
+            inv,
+            options.snapshot_binding.as_deref(),
+            &limits,
+            &mut left,
+            &mut cache,
+        )?
+    };
     // Without an inventory only explicitly named discovery originals may
     // accompany a standalone test report. Keep each locator's portable key.
     if !inv && purpose == Purpose::Test {
@@ -455,7 +516,8 @@ pub fn evaluate(
         held.insert(v, view);
     }
     // An installed profile is not a supplied GSN original or citation.
-    let profiles = gsn.is_none()
+    let profiles = !recipe
+        && gsn.is_none()
         && !matches!(
             reader,
             Some(crate::assurance_set::FORMAT | crate::add_bundle::FORMAT)

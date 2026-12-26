@@ -316,6 +316,8 @@ pub(super) fn read(body: &[u8], limits: &Limits) -> ExamResult<ReportRun> {
             _ => (),
         }
     }
+    // Balanced suites and declared counts establish report closure only.
+    report.completion = Some(!report.rows.is_empty());
     Ok(report)
 }
 

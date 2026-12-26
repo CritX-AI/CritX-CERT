@@ -444,7 +444,7 @@ fn report_members(
         json!({"discovered":discovered, "observed":observed, "outcome":outcome});
     Ok(())
 }
-fn finding(row: &tool_report::Row) -> ExamResult<(Outcome, &str)> {
+pub(crate) fn finding(row: &tool_report::Row) -> ExamResult<(Outcome, &str)> {
     let level = row
         .outcomes
         .first()

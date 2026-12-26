@@ -38,6 +38,7 @@ mod run_compare;
 mod sbom;
 mod signers;
 pub mod tool_report;
+mod verification_recipe;
 mod workload;
 use policy::parse_strict_json;
 pub use policy::{CertError, POLICY_SCHEMA};
