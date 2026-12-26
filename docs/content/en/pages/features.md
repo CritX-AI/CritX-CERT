@@ -47,6 +47,8 @@ cargo --config ci/cargo-siblings.toml build --locked --features cli,transformati
 critx-cert capabilities
 ```
 
+The [measurement and instrumentation readers](/cert/repeat-verification/#target-observations) ship in the core library. Check `limits.examination.target_measurement` and `limits.examination.instrumentation_equivalence` for their declaration size and population limits.
+
 ## Pinned first-party contract crates
 
 | Crate pin | Role inside `critx-cert` |

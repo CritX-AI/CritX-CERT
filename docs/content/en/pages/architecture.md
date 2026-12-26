@@ -95,7 +95,7 @@ Select **Examine** below (or focus it and press **Shift+Enter**) to trace how di
 
 1. **Byte identity vs content coverage.** `audit` confirms that `list.json` and `suite.xml` match their sealed digests without parsing test cases; `test --preset required-tests-passed` then joins `suite.xml` against the independent population in `list.json` so omitted binary `B` cannot vanish from both sides ([see the ground-tool challenge](/cert/setup/#tool)).
 2. **Multi-view isolation.** When a reviewer judges revision 1 of `src/lib.rs` while CI tests revision 2, [separate `BindingViews`](/cert/inputs/) (`Delivery`, `Baseline`, `Attempt`, and `Inputs`) keep logical keys stable while binding each stage to its exact bytes. CERT refuses missing baseline originals rather than substituting delivery files (`AC-04-3`).
-3. **In-memory archive and stream inspection.** Optional `archive` verification hashes regular tar or `.tar.zst` members directly in memory without extracting files or following links (`G2`), and `db-snapshots` validates exported ReGen streams without opening database connections.
+3. **In-memory archive and stream inspection.** Optional `archive` verification hashes regular tar or `.tar.zst` members directly in memory without extracting files or following links, and `db-snapshots` validates exported ReGen streams without opening database connections.
 
 ## Choose an integration surface
 

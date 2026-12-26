@@ -28,7 +28,7 @@ Use the same checks at different stages of adoption
 | Incrementally migrated | Bind existing findings to source items and a reviewed `lint-ratchet` baseline. Treat new sites and stale entries separately. Add checks as each component acquires a reliable baseline. |
 | External overlay | Stage the recipe, inventory and originals outside the target project. Run the same offline checks there. Independent repetition uses a fresh directory, leaving the target tree and its environment untouched. |
 
-The recipe’s `onboarding_mode` records this context. It changes neither the reader nor the passing criteria. For a tool, compare behavior across supported input classes. For an installed system, retain separate obligations for hardware, timing and operating conditions.
+The recipe’s `onboarding_mode` records this context. It changes neither the reader nor the passing criteria. For a tool, compare behavior across supported input classes. For an installed system, [check sample budgets and compare instrumented traces](/cert/repeat-verification/#target-observations) at the required environment level.
 
 :::heading level=2 id=ci
 CI: reconcile assurance arguments, test populations, and scans

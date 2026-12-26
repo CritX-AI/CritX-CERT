@@ -40,13 +40,13 @@ Select a system in the diagram below and choose **Open** (or focus a box and pre
         {"id":"record","label":"Host record","focal":true,"data":{"kind":"component","role":"store"},"description":"Match the requirement ID and test name in the execution manifest. Check the output before using the observation."},
         {"id":"satellite","label":"Spacecraft","technical":"SAT-R01","child":"replay","description":"Does rejecting a replay tell you why the tracker sent old data?"},
         {"id":"automotive","label":"Motorway","technical":"AUTO-SW-002","child":"deadline","description":"Can the vehicle authenticate a trajectory before it becomes too old?"},
-        {"id":"medical","label":"Scanner","technical":"MED-SW-002","child":"identity","description":"The tracker test detected a repeated acquisition. The scanner passed four clock checks, but the test for the wrong acquisition never ran."},
+        {"id":"medical","label":"Scanner","technical":"MED-SW-002","child":"identity","description":"All 13 scanner host checks passed. What happens to the fault latch when probes observe a stale epoch?"},
         {"id":"amr","label":"Robot","technical":"AMR-R03","child":"clearance","description":"The host checked a deadline and a distance limit. It measured neither the vehicle’s queue delay nor the robot’s braking distance on the changed floor."}
       ],
       "edges":[
         {"id":"cause","from":"record","to":"satellite","label":"Replay"},
         {"id":"time","from":"record","to":"automotive","label":"Age limit"},
-        {"id":"run","from":"satellite","to":"medical","label":"Compare IDs","description":"The tracker test detects a repeated acquisition. The scanner test for the wrong acquisition never ran."},
+        {"id":"run","from":"satellite","to":"medical","label":"Compare IDs","description":"The tracker rejects a repeated sequence. The scanner gate rejects an epoch from another acquisition."},
         {"id":"site","from":"automotive","to":"amr","label":"Compare limits","description":"A host test can check a deadline or distance boundary without measuring the queue or the brakes."}
       ]
     },
@@ -85,20 +85,20 @@ Select a system in the diagram below and choose **Open** (or focus a box and pre
       ]
     },
     {
-      "id":"identity", "title":"Scanner: read the skip", "size":"fit",
-      "description":"The runner recorded a C pass and a Rust skip in the same output. Exit 77 preserves the difference.",
+      "id":"identity", "title":"Scanner acquisition gate", "size":"fit",
+      "description":"All 13 host checks passed with exit 0. Target timing, probe effects and clinical validation remain separate.",
       "layout":{"kind":"architecture","direction":"down"},
       "nodes":[
         {"id":"clock","label":"Clock units","technical":"MED-OS-001","data":{"kind":"component","role":"input"},"description":"Convert a POSIX time to whole microseconds, rounding down."},
         {"id":"scan","label":"Scan identity","technical":"MED-SW-002","data":{"kind":"component","role":"input"},"description":"Accept only frames with the current scan identifier and acquisition epoch."},
-        {"id":"adapter","label":"C passed","data":{"kind":"component","role":"store"},"description":"clock_units_and_floor is one of four observed adapter checks."},
-        {"id":"skip","label":"Rust skipped","focal":true,"data":{"kind":"component","role":"store"},"description":"identity_and_epoch is in the source. The toolchain was unavailable, so none of the nine Rust tests ran."},
-        {"id":"repeat","label":"Gate result","data":{"kind":"component","role":"external"},"description":"Obtain a separate execution record for the gate. A pass there would still leave suppression of a partial volume to test after restart."}
+        {"id":"adapter","label":"4 C checks passed","data":{"kind":"component","role":"store"},"description":"clock_units_and_floor is one of four observed adapter checks."},
+        {"id":"gate","label":"9 Rust checks passed","focal":true,"data":{"kind":"component","role":"store"},"description":"The scanner_quality_gate tests include identity_and_epoch and failure_is_latched."},
+        {"id":"target","label":"Target observations","data":{"kind":"component","role":"external"},"description":"Check RTOS or HIL timing and paired traces for probe effects. Validate partial-volume suppression in the clinical workflow."}
       ],
       "edges":[
         {"id":"convert","from":"clock","to":"adapter","label":"Observed"},
-        {"id":"absent","from":"scan","to":"skip","label":"No result"},
-        {"id":"execute","from":"skip","to":"repeat","label":"Still needed"}
+        {"id":"tested","from":"scan","to":"gate","label":"Observed"},
+        {"id":"measure","from":"gate","to":"target","label":"Still needed"}
       ]
     },
     {
@@ -126,13 +126,13 @@ Select a system in the diagram below and choose **Open** (or focus a box and pre
 
 ### Which CERT check exposes each gap
 
-Each workbench pairs the corpus records in the [execution manifest](records/safety-workflows/evidence/manifest.json.txt) and [traceability report](records/safety-workflows/evidence/traceability.md.txt) with the exact CERT reader that keeps missing target or toolchain evidence visible.
+Use the [execution manifest](records/safety-workflows/evidence/manifest.json.txt) and [traceability report](records/safety-workflows/evidence/traceability.md.txt) to identify the host checks. Select a reader for the remaining question.
 
 | Workbench | Offline CERT check | Gap kept visible |
 | --- | --- | --- |
 | [Time Out of Orbit](/cert/examples/satellite/) | `critx-cert verify trace.json --reader critx.trace-plan/1 --input inventory.json` | Host C failover and a Python DMA simulation leave flight-driver descriptor ownership and 500 ms pointing stability unexamined. |
 | [The Minority Retort](/cert/examples/automotive/) | `critx-cert test timing.xml --reader junit --discovery discovery.json --input inventory.json` | Eight host transition groups leave the 3 ms `HSM-SM-02` verification-queue limit under update traffic unmeasured. |
-| [A Scanner, Darkly](/cert/examples/medical/) | `critx-cert test clock.xml --reader junit --discovery discovery.json --input inventory.json` | After exit `77` on a missing Rust compiler, `critx.test-discovery/1` keeps `medical-gate-rust` visible as `suite_not_listed:unavailable` (exit `1`). |
+| [A Scanner, Darkly](/cert/examples/medical/) | `critx-cert verify target-required.json --reader critx.target-measurement/1 --input examples/target-measurement/inventory.json` | All 13 host checks pass. The separate SIL example leaves the embedded timing observation `Unknown` (exit `1`). |
 | [A Maze of Shifting Floors](/cert/examples/amr/) | `critx-cert assurance-case-check case.json --input inventory.json` | Changed floor surfactant and overdue brake maintenance leave physical stopping trials and inspection goals undeveloped (exit `1`). |
 
 :::heading level=2 id=satellite
@@ -151,7 +151,7 @@ Gateway middleware refreshes transport timestamps on an old trajectory while two
 A Scanner, Darkly: bedside MRI session gate
 :::
 
-After a middleware restart, new scan frames carry a previous acquisition epoch. Four POSIX C clock checks pass while a missing Rust compiler exits `77` and skips all nine Rust gate tests, leaving `MED-SW-001` through `MED-SW-009` unexecuted. [Open the interactive scanner workbench](/cert/examples/medical/).
+After a middleware restart, new frames carry a previous acquisition epoch. The host run passes **13/13 checks** with exit `0`, covering four POSIX C clock checks and nine Rust checks for the `#![no_std]` crate `scanner_quality_gate`. Examine RTOS or HIL timing with `critx.target-measurement/1` and probe effects with `critx.instrumentation-equivalence/1`. Clinical validation still requires the integrated scanner and operator workflow. [Open the scanner workbench](/cert/examples/medical/).
 
 :::heading level=2 id=amr
 A Maze of Shifting Floors: factory stopping envelope

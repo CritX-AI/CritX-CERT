@@ -37,6 +37,17 @@ For focused analysis without the whole-case gate wrapper, run `critx-cert analyz
 | `verify KEY --input INVENTORY --reader FORMAT` | Verifies raw byte agreement, [ADD handoffs](#add-bundle), [`critx.assurance-set/1`](#assurance-set), proof bindings (`critx-native/2`, never V5 code equivalence), `critx.run/1` comparisons, [`critx.durable-handoff/1`](#verify-a-durable-handoff), ReGen conversion/workload/rollout records, [CycloneDX SBOMs](#cyclonedx-sbom), [Open Test Reporting XML](#open-test-reporting), tar archives, or transformation receipts. |
 | `test KEY --input INVENTORY [--run KEY ...]` | Reconciles `ctest-xml`, `junit` or `nextest-junit` reports against `--discovery` under `required-tests-passed`, evaluates [`otr@1` event histories](#open-test-reporting), or compares stage attempts. |
 
+## Recorded measurements and instrumentation
+
+Select one of these readers with `verify`, `analyze` or `validate` and supply `--input INVENTORY`. Each declaration is limited to 1 MiB. A detached declaration must pin that inventory. A package inventory must bind the declaration, its pinned inventory and the matching originals.
+
+| Reader | Required observations |
+| --- | --- |
+| [`critx.target-measurement/1`](/cert/repeat-verification/#target-observations) | Artifact, stimulus and CSV or JSONL samples for up to 128 channels. Inspect `measurement-stream`, one `measurement-channel` per budget and `measurement-environment`. |
+| [`critx.instrumentation-equivalence/1`](/cert/repeat-verification/#target-observations) | Two distinct builds, an ordered corpus of up to 4,096 stimuli and both JSONL traces. Each JSONL original has a 4 MiB limit. Inspect coverage, behavior, optional timing and environment separately. |
+
+A missing or mismatched original fails provenance. An inconsistent package pin causes a refusal. A lower environment than required leaves an `Unknown` obligation even when the observed values meet every budget. Native validation in `report`, `assess` or `--native` checks the declaration alone.
+
 ## Verification recipes and independent repetition
 
 `verify`, `analyze` and `validate` accept a single `--reader critx.verification-recipe/1` subject with `--input INVENTORY`. Select the recipe key relative to the inventory directory. A detached recipe must pin the selected inventory directly. An outer inventory must list both the exact recipe and its pinned input inventory. Every input and recorded output must match an inventory entry. Use `--discovery KEY` or `--lint-context KEY` to apply a list or baseline bound in the relevant step’s inputs.

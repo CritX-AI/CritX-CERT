@@ -11,6 +11,38 @@ crumb = "Repeat verification steps"
 
 Use a verification recipe to check recorded results for missing tests, unresolved properties and changes to the inputs. Repeat a step when you also need an independent observation on the same inputs.
 
+```regen-diagram
+{
+  "format": "regen.diagram/1",
+  "id": "cert-producer-boundary",
+  "title": "Recorded and repeated verification",
+  "description": "Only an explicit CLI request can start a verifier. Both paths use the same readers.",
+  "root": "execution",
+  "views": [{
+    "id": "execution",
+    "title": "When does a tool run?",
+    "description": "An offline finding concerns supplied bytes. A repeated step adds an observation on a verified copy.",
+    "size": "fit",
+    "layout": {"kind": "architecture", "direction": "down"},
+    "nodes": [
+      {"id": "delivery", "label": "Inventory and recipe", "technical": "critx.inventory/1", "data": {"kind": "component", "role": "input"}, "description": "Select the recorded inputs and outputs by key, length and SHA-256."},
+      {"id": "tools", "label": "Caller selects tools", "technical": "--tool DRIVER=/abs/path", "data": {"kind": "component", "role": "input"}, "description": "Supply one trusted executable for each selected driver."},
+      {"id": "verify", "label": "critx-cert verify", "technical": "Zero tools started", "focal": true, "description": "The CLI, MCP server and library examine the inventory and recorded outputs without starting a producer."},
+      {"id": "repeat", "label": "critx-cert repeat", "technical": "--allow-exec", "focal": true, "description": "Only the CLI stages verified copies and invokes the explicitly selected tool."},
+      {"id": "observed", "label": "Recorded obligations", "data": {"kind": "component", "role": "store"}, "description": "Read which tests, properties and bindings passed and which remain open."},
+      {"id": "compared", "label": "Independent comparison", "data": {"kind": "component", "role": "store"}, "description": "Recheck the inputs and compare fresh output with the recorded result under the same reader."}
+    ],
+    "edges": [
+      {"id": "delivery-verify", "from": "delivery", "to": "verify", "label": "Originals"},
+      {"id": "delivery-repeat", "from": "delivery", "to": "repeat", "label": "Verified copy"},
+      {"id": "tools-repeat", "from": "tools", "to": "repeat", "label": "Driver path"},
+      {"id": "verify-observed", "from": "verify", "to": "observed", "label": "Findings"},
+      {"id": "repeat-compared", "from": "repeat", "to": "compared", "label": "Fresh output"}
+    ]
+  }]
+}
+```
+
 ## Inspect the recorded results offline
 
 For a delivery with a CTest report and a verification recipe, run these commands from the directory above `delivery/`. The recipe names the recorded reports and binds the delivery inventory by length and SHA-256.
@@ -43,6 +75,68 @@ In the step’s `requirements` list, CERT recognizes `test:NAME` and `property:I
 
 For a V5 transfer, set `forbid_sorry_axioms` and `require_mechanical_tie`. Bind distinct proved receipts for the theorem and the `agreement` output role. The latter must cite the `exhaustive-agreement` theorem for the same model and implementation inputs. Neither receipt may leave assumptions, limitations or exclusions open. CERT checks these recorded claims and their bindings. Assess the actual domain, including encodings and rejected inputs, against the production implementation.
 :::
+
+:::heading level=2 id=target-observations
+Check recorded measurements and probe effects
+:::
+
+Use `verify`, `analyze` or `validate` to check a single declaration against the originals in `--input`. A detached declaration pins the selected inventory. For a packaged declaration, the outer inventory must bind the declaration, its inner inventory and every original. Each original must also match its entry in the inner inventory.
+
+`report` checks the declaration’s structure and invariants. `assess` applies your policy to inventoried records. A valid declaration alone supplies no sample or trace comparison.
+
+```regen-diagram
+{
+  "format": "regen.diagram/1",
+  "id": "cert-target-evidence",
+  "title": "Target and probe observations",
+  "description": "A channel pass, a changed control result and a missing hardware observation answer different questions.",
+  "root": "evidence",
+  "views": [{
+    "id": "evidence",
+    "title": "Independent obligations",
+    "description": "These examples can coexist. Each required failure or unknown keeps the examination incomplete.",
+    "size": "fit",
+    "layout": {"kind": "data_flow", "lanes": [{"id": "samples", "label": "Channels"}, {"id": "traces", "label": "Probes"}, {"id": "environment", "label": "Environment"}], "steps": [{"id": "source", "label": "Bound evidence"}, {"id": "check", "label": "Check"}, {"id": "result", "label": "Example outcome"}]},
+    "nodes": [
+      {"id": "stream", "label": "Device or SIL samples", "group": "samples", "stage": "source", "data": {"kind": "component", "role": "input"}, "description": "The target measurement binds the stream to a build, stimulus and clock domain."},
+      {"id": "limits", "label": "Scaled budgets", "group": "samples", "stage": "check", "description": "Check every channel and count against its declared inclusive bounds. A breach fails that channel."},
+      {"id": "pass", "label": "Pass", "group": "samples", "stage": "result", "data": {"kind": "component", "role": "store"}, "description": "All observed values fit and the sample count reaches the minimum. The environment has its own row."},
+      {"id": "pair", "label": "Paired traces", "group": "traces", "stage": "source", "data": {"kind": "component", "role": "input"}, "description": "The same corpus exercises an uninstrumented build and a distinct instrumented build."},
+      {"id": "outputs", "label": "Control behavior", "group": "traces", "stage": "check", "description": "Compare decisions, outputs, final state, latch and exit code after checking exact ordered coverage."},
+      {"id": "fail", "label": "Fail", "group": "traces", "stage": "result", "data": {"kind": "component", "role": "store"}, "description": "A changed control output or fault latch fails behavior. A breached timing budget fails the timing row separately."},
+      {"id": "sil", "label": "Simulation record", "group": "environment", "stage": "source", "data": {"kind": "component", "role": "input"}, "description": "Either declaration can describe a software simulation."},
+      {"id": "minimum", "label": "Target required", "group": "environment", "stage": "check", "description": "Compare the declared environment with the required bench or device."},
+      {"id": "unknown", "label": "Unknown", "group": "environment", "stage": "result", "data": {"kind": "component", "role": "store"}, "description": "The required hardware observation is missing even when simulated samples and paired traces agree."}
+    ],
+    "edges": [
+      {"id": "stream-limits", "from": "stream", "to": "limits", "label": "Values"},
+      {"id": "limits-pass", "from": "limits", "to": "pass", "label": "In bounds"},
+      {"id": "pair-outputs", "from": "pair", "to": "outputs", "label": "Pairs"},
+      {"id": "outputs-fail", "from": "outputs", "to": "fail", "label": "Divergence"},
+      {"id": "sil-minimum", "from": "sil", "to": "minimum", "label": "SIL"},
+      {"id": "minimum-unknown", "from": "minimum", "to": "unknown", "label": "Below level"}
+    ]
+  }]
+}
+```
+
+### Check a sample stream
+
+Select `critx.target-measurement/1` for an artifact, stimulus and sample stream recorded in one clock domain. CERT reads header-bearing CSV or JSON Lines objects using the declared column names. Sequence numbers must increase strictly. Timestamps may repeat but must never decrease. A duplicate CSV column, a ragged record or a missing field fails the stream.
+
+Each channel declares a minimum population, a unit, a decimal scale and at least one inclusive bound. CERT converts the original decimal spelling to a scaled integer, rejecting excess precision and overflow. At scale 100, a reading of `-3.50` compares as `-350`. Inspect `options.target_measurement.channels` for the count, extrema and requirement IDs by channel.
+
+### Compare a build with and without probes
+
+Select `critx.instrumentation-equivalence/1` for two distinct builds, the stimulus corpus and both traces. Each trace must cover the entire corpus in its original order. A common omission in both traces still fails coverage. CERT compares the decision, outputs, final state, fault latch and exit code for each stimulus. The behavior row names the first divergence. `options.instrumentation_equivalence.comparison` records the total.
+
+Probe counts and durations may differ. If a timing budget is present, both observations need `elapsed_us`. CERT checks the original deadline, the instrumented deadline when required, and the positive overhead on each pair. A faster instrumented observation contributes zero overhead. The isolation declaration must exclude shared mutable control state and control-loop allocation. Trace agreement alone cannot verify the probe implementation or establish worst-case execution time.
+
+### Read the environment row separately
+
+The supported levels in increasing order are software-in-the-loop simulation (`sil_simulation`), a hardware-in-the-loop bench (`hil_bench`) and an embedded target (`embedded_target`). Check that the declaration requests the level your claim needs. With no minimum, the row reports the declared observation. Below the requested minimum, the row stays `Unknown` and CERT exits `1`. A budget breach or changed control result produces `Fail` even if the required target observation is also missing.
+
+The [scanner walkthrough](/cert/examples/medical/) pairs passing samples with an unmet target requirement and isolates a changed abort latch in a separate trace.
 
 ## Repeat a selected step
 

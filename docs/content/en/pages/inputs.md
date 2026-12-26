@@ -26,7 +26,7 @@ An independently chosen policy or discovery list may travel inside the delivery 
 Declare test populations independently of JUnit results
 :::
 
-Pass a saved `cargo-nextest` list for Rust targets or bind a closed [`critx.test-discovery/1` manifest](/cert/artifacts/cert-test-discovery-schema.json) for C, C++, Python, or mixed-language suites. List every planned suite alongside its enumeration status (`listed`, `skipped`, or `unavailable`) and exact JUnit `classname` and `name` pairs (using `""` when a report omits `classname`). Keeping an unavailable suite in the manifest prevents a missing compiler from shrinking the denominator, as shown in [A Scanner, Darkly](/cert/examples/medical/):
+Pass a saved `cargo-nextest` list for Rust targets or bind a closed [`critx.test-discovery/1` manifest](/cert/artifacts/cert-test-discovery-schema.json) for C, C++, Python, or mixed-language suites. List every planned suite alongside its enumeration status (`listed`, `skipped`, or `unavailable`) and exact JUnit `classname` and `name` pairs (using `""` when a report omits `classname`). A missing compiler can leave a suite unavailable. Keep that suite in the manifest so the expected population stays fixed. This example describes an incomplete run, separate from the [current scanner results](/cert/examples/medical/).
 
 ```json
 {
@@ -94,4 +94,36 @@ Lifecycle comparisons often examine multiple revisions of the same logical path 
 | Attempt | `--view attempt:RUN=INVENTORY` | Exact inputs, receipts, and outputs observed for `RUN` (for example `run-1.json`) |
 | Pre-overwrite input | `--view inputs:RUN=INVENTORY` | Input bytes as they stood before `RUN` mutated an output path in place |
 
-CERT never falls back to the delivery view when a required baseline original is absent (`AC-04-3`), and external references inside lifecycle records receive byte-binding checks alone unless you attach an explicit content validator via `--native KEY=FORMAT`.
+A missing baseline leaves the original revision unknown. CERT refuses the comparison even if the same key exists in the delivery. Use `--native KEY=FORMAT` to check the content of a byte-bound external reference as well.
+
+```regen-diagram
+{
+  "format": "regen.diagram/1",
+  "id": "cert-view-isolation",
+  "title": "Lifecycle originals",
+  "description": "The same key can name different bytes before a change, during a run and at delivery.",
+  "root": "views",
+  "views": [{
+    "id": "views",
+    "title": "Where did these bytes come from?",
+    "description": "Each citation selects its own inventory before CERT resolves the key.",
+    "size": "fit",
+    "layout": {"kind": "architecture", "direction": "down"},
+    "nodes": [
+      {"id": "base", "label": "Baseline", "technical": "baseline:PLAN", "data": {"kind": "component", "role": "input"}, "description": "Resolve the original source under the inventory named for the plan."},
+      {"id": "run", "label": "Attempt", "technical": "attempt:RUN", "data": {"kind": "component", "role": "input"}, "description": "Bind the revision and the recorded results of this particular run."},
+      {"id": "delivery", "label": "Delivery", "technical": "--input", "data": {"kind": "component", "role": "input"}, "description": "Bind the delivered revision and decision. A matching path here says nothing about the previous contents."},
+      {"id": "missing", "label": "Refuse missing baseline", "data": {"kind": "component", "role": "external"}, "description": "A delivery digest cannot establish which bytes the plan used. Supply the cited baseline in its own view."},
+      {"id": "join", "label": "Check citations", "focal": true, "description": "Match each key, length and digest in the cited view before checking lifecycle relationships."},
+      {"id": "result", "label": "Lifecycle findings", "data": {"kind": "component", "role": "store"}, "description": "Report support for the revisions actually examined. An attempt on a different revision cannot cover the delivery."}
+    ],
+    "edges": [
+      {"id": "base-missing", "from": "base", "to": "missing", "label": "Absent"},
+      {"id": "base-join", "from": "base", "to": "join", "label": "Original"},
+      {"id": "run-join", "from": "run", "to": "join", "label": "Tested"},
+      {"id": "delivery-join", "from": "delivery", "to": "join", "label": "Delivered"},
+      {"id": "join-result", "from": "join", "to": "result", "label": "Matched views"}
+    ]
+  }]
+}
+```
