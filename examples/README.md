@@ -1,10 +1,10 @@
-# Read an assurance case or a supplier delivery
+# Examine a recorded delivery
 
 An incubator alarm can clear too early even when every unit test passes. Start with the [Isolette case](isolette-assurance/case.json) to see which claims the corrected Rust records support. CERT examines supplied bytes without running producers or deciding clinical fitness.
 
 ## Read the walkthrough and reproduce its findings
 
-The [CERT manual](../docs/content/en/pages/integrations.md) includes the alarm argument and exchange in one chapter. [Build the manual offline](../docs/content/en/pages/testing.md#build-the-manual) and open `integrations/index.html`. The [four system stories](../docs/content/en/pages/examples.md) use the [Workflow example projects](https://critx.ai/workflow/examples/).
+The [CERT manual](../docs/content/en/pages/integrations.md) includes the alarm argument and exchange in one chapter. [Build the manual offline](../docs/content/en/pages/testing.md#build-the-manual) and open `integrations/index.html`. The [system stories](../docs/content/en/pages/examples.md) use the [Workflow example projects](https://critx.ai/workflow/examples/).
 
 To compare the recorded examinations with fresh CLI output, use CERT 0.3.0 built with `cli,mcp,review-graph,archive,db-snapshots,transformation-receipts`. From the checkout root:
 
@@ -13,6 +13,30 @@ python3 examples/verify_examples.py --cert /path/to/critx-cert
 ```
 
 Expect the verifier to exit `0`. The case analysis, assessment, packet analysis and five altered transfers each exit `1` because a required obligation did not pass. The [ReGen 2.1 measurement and trace checks](../docs/content/en/pages/transformation-receipts.md) exit `0` for both directions in both editions. The script compares the original input and output bindings and the reported counts with the walkthrough. The `/2` products do not identify the producer build. If a digest differs, check the original files and the reader features recorded in the JSON before comparing results.
+
+## Check frame timing across a restart
+
+Run the following examples from the CERT checkout root. The image files contain inert synthetic build markers. The samples and traces illustrate the contracts without making a claim about a physical scanner.
+
+The [simulation campaign](target-measurement/target-measurement.json) binds a build, a restart stimulus and [six frames](target-measurement/frames.csv). The frame clock steps back by 4 µs after frame 3. Clock skew ranges from −3.50 to 0.50 µs, which CERT records as integers −350 and 50 at scale 100. Frame 4 reaches the inclusive age limit of 2,000 µs.
+
+```sh
+critx-cert verify target-measurement.json --reader critx.target-measurement/1 --input examples/target-measurement/inventory.json --format text
+critx-cert verify target-required.json --reader critx.target-measurement/1 --input examples/target-measurement/inventory.json --format text
+```
+
+The first command exits `0`. The [second declaration](target-measurement/target-required.json) requires an embedded target for the same software-in-the-loop (SIL) data. Both channels still pass. The required `measurement-environment` row stays `Unknown`, so the second command exits `1`.
+
+## Detect a changed fault latch under instrumentation
+
+The [equivalence declaration](instrumentation-equivalence/instrumentation-equivalence.json) pairs release and coverage builds of the scanner gate. Both traces cover [six stimuli](instrumentation-equivalence/stimuli.jsonl) in order. The coverage build records events in a ring buffer. The observed maxima are 15 µs for release, 19 µs for coverage and 4 µs of overhead on a single stimulus.
+
+```sh
+critx-cert verify instrumentation-equivalence.json --reader critx.instrumentation-equivalence/1 --input examples/instrumentation-equivalence/inventory.json --format text
+critx-cert verify probe-effect.json --reader critx.instrumentation-equivalence/1 --input examples/instrumentation-equivalence/inventory.json --format text
+```
+
+The first command exits `0`. Compare line 5 of [coverage.jsonl](instrumentation-equivalence/coverage.jsonl) and [probe-effect.jsonl](instrumentation-equivalence/probe-effect.jsonl). Both reject the frame. Only the original keeps the abort latched. The second command reports `behavioral_divergence:wrong-epoch` and exits `1` even though both builds meet the deadline.
 
 ## Isolette: medical, Rust
 

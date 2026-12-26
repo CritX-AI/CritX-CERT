@@ -60,6 +60,43 @@ def examine(cert, folder, args, expected):
     return json.loads(result.stdout)['obligations']
 
 
+def observation(cert, name, entry, criteria, exception=None):
+    folder = ROOT / name
+    result = subprocess.run([cert, 'verify', entry, '--reader', f'critx.{name}/1',
+                             '--input', 'inventory.json', '--format', 'json'], cwd=folder,
+                            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, timeout=30)
+    expected = 1 if exception else 0
+    require(result.returncode == expected, f'{entry}: expected exit {expected}, got {result.returncode}')
+    record = json.loads(result.stdout)
+    rows = [r for r in record['obligations'] if r['required']]
+    require([r['criterion'] for r in rows] == criteria, f'{entry}: unexpected obligations')
+    unmet = [(r['criterion'], r['outcome'], r['reason']) for r in rows if r['outcome'] != 'pass']
+    require(unmet == ([exception] if exception else []), f'{entry}: unexpected result {unmet}')
+    print(name, entry, 'exit', expected, unmet)
+    return record['options'][name.replace('-', '_')]
+
+
+def target_observations(cert):
+    channels = ['measurement-provenance', 'measurement-stream', 'measurement-channel',
+                'measurement-channel', 'measurement-environment']
+    sil = observation(cert, 'target-measurement', 'target-measurement.json', channels)
+    target = observation(cert, 'target-measurement', 'target-required.json', channels,
+                         ('measurement-environment', 'unknown',
+                          'target_environment_unobserved:observed=sil_simulation,required=embedded_target'))
+    require(sil['channels'] == target['channels'] and sil['sample_count'] == 6 and
+            sil['channels']['clock-skew']['min'] == -350 and sil['channels']['frame-age']['max'] == 2000,
+            'Check the six simulated frames and their scaled budgets')
+    traces = ['equivalence-provenance', 'equivalence-coverage', 'equivalence-behavior',
+              'equivalence-timing', 'equivalence-environment']
+    pair = observation(cert, 'instrumentation-equivalence', 'instrumentation-equivalence.json', traces)
+    fault = observation(cert, 'instrumentation-equivalence', 'probe-effect.json', traces,
+                        ('equivalence-behavior', 'fail', 'behavioral_divergence:wrong-epoch'))
+    before, after = pair['comparison'], fault['comparison']
+    require(before['stimulus_count'] == 6 and before['diverging_stimuli'] == 0 and
+            before['timing']['max_overhead_us'] == 4 and after == dict(before, diverging_stimuli=1),
+            'Check the recorded probe overhead and the changed fault latch')
+
+
 def check_alarm_view(case):
     diagrams = ISOLETTE_PAGE.read_text(encoding='utf-8').split('```regen-diagram\n')[1:]
     books = [json.loads(body.split('\n```', 1)[0]) for body in diagrams]
@@ -271,6 +308,7 @@ if __name__ == '__main__':
                         default=target / 'debug' / ('critx-cert.exe' if os.name == 'nt' else 'critx-cert'))
     cert = parser.parse_args().cert.resolve(strict=True)
     check_docs_and_catalog()
+    target_observations(cert)
     isolette(cert)
     with tempfile.TemporaryDirectory() as tmp:
         add_bundle(cert, Path(tmp))

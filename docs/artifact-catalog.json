@@ -194,6 +194,42 @@
       "source": "tests/fixtures/compliance/events-otr-1.xml",
       "summary": "Closed Open Test Reporting XML history pairing every started test with one finished result.",
       "boundary": "Event closure verifies the recorded tree and leaf outcomes without rerunning the suite or authenticating the runner."
+    },
+    {
+      "id": "cert-target-measurement",
+      "label": "Frame timing in simulation",
+      "family": "cert",
+      "kind": "example",
+      "source": "examples/target-measurement/target-measurement.json",
+      "summary": "Check clock skew and frame age across six samples around a middleware restart.",
+      "boundary": "The declared software simulation meets the requested simulation level."
+    },
+    {
+      "id": "cert-target-required",
+      "label": "Missing target observation",
+      "family": "cert",
+      "kind": "example",
+      "source": "examples/target-measurement/target-required.json",
+      "summary": "Keep the sample bindings and require an embedded target. Both channel budgets pass.",
+      "boundary": "The required environment remains unknown."
+    },
+    {
+      "id": "cert-instrumentation-equivalence",
+      "label": "Coverage probes on the acquisition gate",
+      "family": "cert",
+      "kind": "example",
+      "source": "examples/instrumentation-equivalence/instrumentation-equivalence.json",
+      "summary": "Compare the control decisions, state, fault latch and elapsed time of two builds over six stimuli.",
+      "boundary": "Synthetic trace agreement covers only this corpus and timing budget."
+    },
+    {
+      "id": "cert-probe-effect",
+      "label": "Fault latch changed by a probe",
+      "family": "cert",
+      "kind": "example",
+      "source": "examples/instrumentation-equivalence/probe-effect.json",
+      "summary": "The instrumented trace changes the fault latch on the wrong-epoch stimulus.",
+      "boundary": "Complete coverage and passing timing cannot establish functional agreement."
     }
   ]
 }
