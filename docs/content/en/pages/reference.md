@@ -39,7 +39,7 @@ For focused analysis without the whole-case gate wrapper, run `critx-cert analyz
 
 ## Verification recipes and independent repetition
 
-`verify`, `analyze` and `validate` accept a single `--reader critx.verification-recipe/1` subject with `--input INVENTORY`. The caller selects the recipe key relative to the inventory directory. The recipe can sit beside its pinned inventory or appear with it in a larger inventoried package. Every input and recorded output must match an inventory entry. Use `--discovery KEY` or `--lint-context KEY` to apply a list or baseline bound in the relevant step’s inputs.
+`verify`, `analyze` and `validate` accept a single `--reader critx.verification-recipe/1` subject with `--input INVENTORY`. Select the recipe key relative to the inventory directory. A detached recipe must pin the selected inventory directly. An outer inventory must list both the exact recipe and its pinned input inventory. Every input and recorded output must match an inventory entry. Use `--discovery KEY` or `--lint-context KEY` to apply a list or baseline bound in the relevant step’s inputs.
 
 ```sh
 critx-cert verify verification.json --reader critx.verification-recipe/1 --input delivery/inventory.json
@@ -48,7 +48,9 @@ critx-cert repeat verification.json --input delivery/inventory.json --step c-bou
 
 [Repeat verification steps](/cert/repeat-verification/) describes the driver and output contracts. The CLI accepts `--step ID` and `--tool DRIVER=ABS_PATH` multiple times. Omit `--step` to select the whole recipe. Use `--work-dir NEW_DIR` to keep isolated files and `--format json`, `text` or `junit` for the result. The timeout defaults to 300 seconds with a maximum of 3,600. Each process stream has a 16 MiB ceiling.
 
-`repeat` returns a Verify examination with `options.mode` set to `independent_repeat`. Each step reports the Foundation replay verdict and the recorded and fresh output digests. A Foundation `Pass` appears as `IndependentParity`. Execution requires both `--allow-exec` and an explicit executable per selected driver. An unmet step exits `1`. A missing opt-in or invalid executable exits `2` before execution. MCP and `examine()` expose only offline examination.
+`repeat` returns a Verify examination with `options.mode` set to `independent_repeat`. Each step reports the Foundation replay verdict and the recorded and fresh output digests. A Foundation `Pass` appears as `IndependentParity`. CERT rechecks the executable and any declared digest after the run. With intact inputs and a matching tool, a nonzero exit yields `tool_pin_matched: true`, `exit_clean: false` and `IncompleteExecution`.
+
+Execution requires both `--allow-exec` and an explicit executable per selected driver. An unmet step exits `1`. A missing opt-in, invalid executable or digest mismatch during preflight exits `2` before execution. MCP and `examine()` expose only offline examination.
 
 ## Inventory resolution and isolated views
 

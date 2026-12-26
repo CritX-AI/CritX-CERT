@@ -9,7 +9,7 @@ parent_title = "CERT"
 crumb = "Repeat verification steps"
 +++
 
-A passing C++ test report can omit an entire suite. A Rust verifier can finish without checking a required property. To find the gap, check the recorded results against the expected subjects first. Repeat a step when you also need an independent observation on the same inputs.
+Use a verification recipe to check recorded results for missing tests, unresolved properties and changes to the inputs. Repeat a step when you also need an independent observation on the same inputs.
 
 ## Inspect the recorded results offline
 
@@ -35,11 +35,13 @@ Select `critx.verification-recipe/1` explicitly with `verify`, `analyze` or `val
 Raw Clang-Tidy and Cppcheck diagnostics carry locations and severity but provide no positive completion signal in ReGen 2.2. CERT preserves that unknown status. Use a completed SARIF invocation for a recipe that requires positive scan completion. An empty error list alone leaves the obligation open.
 
 :::details summary="Bind a recipe, expected subjects and proof evidence"
-[CritX Foundation](https://critx.ai/foundation/) defines the recipe and inventory. Keep the recipe beside the inventory it pins to avoid a circular digest. In a larger delivery, the outer inventory can instead list both the recipe and its pinned input inventory. Each step binds `inputs` and each output’s `recorded` bytes. The separate `output_relpath` names the fresh product in the work directory.
+[CritX Foundation](https://critx.ai/foundation/) defines the recipe and inventory. A detached recipe must pin the exact inventory you pass to `--input`. Keep the recipe beside that inventory to avoid a circular digest. If you select an outer package inventory, it must bind both the recipe and its input inventory by key, length and SHA-256. Each step binds `inputs` and each output’s `recorded` bytes. The separate `output_relpath` names the fresh product in the work directory.
 
 Use `--discovery discovery.json` for a test step that binds that list as an input. For CTest dashboard XML, use suite `ctest`, an empty class and the full test name when available. Pass `--lint-context lint.json` for a static analysis step that binds the context, sources and justification classes. CERT checks the report binding and resolves each primary byte span to a single item in the selected baseline. Unresolved locations withhold credit.
 
-In the step’s `requirements` list, CERT recognizes `test:NAME` and `property:ID` as explicit expectations. Other references retain their requirement identity. A declared unwind bound must match a literal `--unwind N` or `--default-unwind N` argument. For a V5 transfer, set `forbid_sorry_axioms` and `require_mechanical_tie`. Bind distinct proved receipts for the theorem and the `agreement` output role. The latter must cite the `exhaustive-agreement` theorem for the same model and implementation inputs. Neither receipt may leave assumptions, limitations or exclusions open. CERT checks these recorded claims and their bindings. Assess the actual domain, including encodings and rejected inputs, against the production implementation.
+In the step’s `requirements` list, CERT recognizes `test:NAME` and `property:ID` as explicit expectations. Other references retain their requirement identity. A declared unwind bound must match a literal `--unwind N` or `--default-unwind N` argument. At every strength, `forbid_sorry_axioms` requires an empty `assumptions` list in each proof receipt, even when the step requires no mechanical tie.
+
+For a V5 transfer, set `forbid_sorry_axioms` and `require_mechanical_tie`. Bind distinct proved receipts for the theorem and the `agreement` output role. The latter must cite the `exhaustive-agreement` theorem for the same model and implementation inputs. Neither receipt may leave assumptions, limitations or exclusions open. CERT checks these recorded claims and their bindings. Assess the actual domain, including encodings and rejected inputs, against the production implementation.
 :::
 
 ## Repeat a selected step
