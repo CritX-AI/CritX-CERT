@@ -95,6 +95,12 @@ jobs:
           cargo --config ci/cargo-siblings.toml fetch --locked --target "$TARGET"
           python3 -B ci/check_package.py
 
+      - name: Examine the complete assurance case before publication
+        working-directory: critx-cert
+        run: |
+          cargo --config ci/cargo-siblings.toml build --locked --offline --bin critx-cert --features cli,mcp,archive,review-graph,transformation-receipts
+          python3 -B ci/cert_gate.py case --repo . --cert target/debug/critx-cert
+
       - name: Wait for first-party crates in the sparse index
         run: |
           cat > "$RUNNER_TEMP/index.py" <<'PY'
