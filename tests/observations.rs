@@ -103,6 +103,42 @@ fn check(out: &Examination, criterion: &str, status: Outcome, reason: &str) {
     }
 }
 
+fn check_selections(selection: &Selection, files: &Files) {
+    for purpose in [Purpose::Verify, Purpose::Analyze, Purpose::Validate] {
+        let out = evaluate(purpose, selection, files).unwrap();
+        assert!(out.complete(), "{out:?}");
+        assert_eq!(
+            Examination::decode(&out.canonical_bytes().unwrap(), &Limits::default()).unwrap(),
+            out
+        );
+        let mut standalone = Selection {
+            subjects: selection.subjects.clone(),
+            ..Default::default()
+        };
+        assert_eq!(
+            evaluate(purpose, &standalone, files).unwrap_err().pointer,
+            "/inventory"
+        );
+        standalone.inventory.clone_from(&selection.inventory);
+        standalone.discovery.push(raw(&selection.subjects[0]));
+        assert!(evaluate(purpose, &standalone, files).is_err());
+        #[cfg(feature = "db-snapshots")]
+        {
+            standalone.discovery.clear();
+            standalone.database = Some(database::Selection {
+                snapshot: "snap".into(),
+                schema: "schema".into(),
+                policy: "policy".into(),
+                tables: vec![],
+            });
+            assert_eq!(
+                evaluate(purpose, &standalone, files).unwrap_err().pointer,
+                "/database"
+            );
+        }
+    }
+}
+
 /// Verifies: AC-14-5, AC-14-6
 #[test]
 fn observation_selection_binds_both_inventories() {
@@ -119,25 +155,7 @@ fn observation_selection_binds_both_inventories() {
         }
         assert!(cap["validate_native"].as_array().unwrap().contains(&reader));
         let (mut selection, mut files) = package.select();
-        for purpose in [Purpose::Verify, Purpose::Analyze, Purpose::Validate] {
-            let out = evaluate(purpose, &selection, &files).unwrap();
-            assert!(out.complete(), "{out:?}");
-            assert_eq!(
-                Examination::decode(&out.canonical_bytes().unwrap(), &Limits::default()).unwrap(),
-                out
-            );
-            let mut standalone = Selection {
-                subjects: selection.subjects.clone(),
-                ..Default::default()
-            };
-            assert_eq!(
-                evaluate(purpose, &standalone, &files).unwrap_err().pointer,
-                "/inventory"
-            );
-            standalone.inventory.clone_from(&selection.inventory);
-            standalone.discovery.push(raw(&selection.subjects[0]));
-            assert!(evaluate(purpose, &standalone, &files).is_err());
-        }
+        check_selections(&selection, &files);
         let policy = json!({"format":"critx-cert-policy/1","release":"Hephaestus",
             "criteria":[{"id":"shape","check":"artifact_valid","artifact_id":"record.json"}]});
         files.insert("policy.json".into(), serde_json::to_vec(&policy).unwrap());
@@ -350,6 +368,51 @@ fn jsonl_preserves_decimal_lexemes() {
             Outcome::Fail,
             why,
         );
+    }
+}
+
+/// Verifies: AC-14-5
+#[test]
+fn both_streams_honor_the_selected_row_limit() {
+    let mut limits = Limits::default();
+    limits.json.max_container_entries = 32;
+    for format in ["telemetry_csv", "jsonl"] {
+        let mut p = Package::measurement();
+        p.record["samples"]["stream_format"] = json!(format);
+        let mut samples = String::new();
+        if format == "telemetry_csv" {
+            samples.push_str("sequence,timestamp_us,skew_us,age_us\n");
+        }
+        for index in 1..=33 {
+            use std::fmt::Write;
+            if format == "telemetry_csv" {
+                writeln!(samples, "{index},0,0,1").unwrap();
+            } else {
+                writeln!(
+                    samples,
+                    "{}",
+                    json!({"sequence":index,"timestamp_us":0,"skew_us":0,"age_us":1})
+                )
+                .unwrap();
+            }
+            if index >= 32 {
+                p.replace("/samples/source", samples.as_bytes().to_vec());
+                let (selection, files) = p.select();
+                let views = BindingViews {
+                    sets: std::collections::BTreeMap::from([(ViewId::Delivery, set(&files))]),
+                    ..Default::default()
+                };
+                let result = examine(Purpose::Verify, &selection, views, &limits);
+                if index == 32 {
+                    assert!(result.unwrap().complete());
+                } else {
+                    let refusal = result.unwrap_err();
+                    assert_eq!(refusal.code, Code::Limit, "{format}");
+                    assert_eq!(refusal.pointer, "/limits/json/max_container_entries");
+                    assert_eq!(refusal.key, Some(key("frames.csv")));
+                }
+            }
+        }
     }
 }
 

@@ -62,13 +62,15 @@ impl Channel {
 
 enum StreamError {
     Malformed,
-    Limit,
+    Limit(&'static str),
 }
 
 impl From<regen_core::Error> for StreamError {
     fn from(error: regen_core::Error) -> Self {
-        if error.disposition == Disposition::LimitExceeded || error.map_limit.is_some() {
-            Self::Limit
+        if error.map_limit == Some(regen_core::MapLimit::Rows) {
+            Self::Limit("json/max_container_entries")
+        } else if error.disposition == Disposition::LimitExceeded || error.map_limit.is_some() {
+            Self::Limit("target_measurement/stream")
         } else {
             Self::Malformed
         }
@@ -136,9 +138,14 @@ impl Samples<'_> {
                 }
             }
             SampleStreamFormat::Jsonl => {
-                let bounds = regen_core::contracts::Limits::bounded();
+                let mut bounds = regen_core::contracts::Limits::bounded();
+                bounds.depth = bounds.depth.min(limits.json.max_depth as u64);
+                bounds.units = bounds.units.min(limits.json.max_nodes as u64);
                 let mut lines = jsonl::Lines::new(bytes, &bounds, &NeverCancel)?;
                 while let Some(line) = lines.next_record()? {
+                    if self.count >= limits.json.max_container_entries as u64 {
+                        return Err(StreamError::Limit("json/max_container_entries"));
+                    }
                     // A non-number is present but unparseable. Never round a JSON
                     // lexeme through f64 or accept an exponent at a decimal scale.
                     self.observe(|name| match &line.document.root().get(name)?.kind {
@@ -235,9 +242,9 @@ pub(super) fn examine(
         match samples.read(originals.set.bind_bytes(source)?, originals.limits) {
             Ok(()) => true,
             Err(StreamError::Malformed) => false,
-            Err(StreamError::Limit) => {
+            Err(StreamError::Limit(parameter)) => {
                 return Err(Refusal::limit(
-                    "target_measurement/stream",
+                    parameter,
                     Some(source.key.clone()),
                     "/samples/source",
                 ));

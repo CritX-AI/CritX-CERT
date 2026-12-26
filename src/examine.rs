@@ -556,6 +556,8 @@ fn examine_selected(
     let run =
         !s.subjects.is_empty() && s.subjects.iter().all(|r| r.format == protocol::Run::FORMAT);
     for (bad, ptr) in [
+        #[cfg(feature = "db-snapshots")]
+        (declaration && s.database.is_some(), "/database"),
         (!packet && s.as_of.is_some(), "/as_of"),
         (!packet && s.packet_plan.is_some(), "/packet_plan"),
         (!packet && s.packet_profile.is_some(), "/packet_profile"),
