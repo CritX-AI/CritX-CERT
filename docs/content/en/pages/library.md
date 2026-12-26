@@ -7,6 +7,7 @@ nav = "library"
 parent_url = "/cert/"
 parent_title = "CERT"
 crumb = "Rust library"
+assurance = ["critx-cert:G1", "critx-cert:G5", "critx-cert:G9", "assurance:CrossView"]
 +++
 
 Import `critx_cert` (`--no-default-features`) when a Rust host already holds sealed artifact bytes in memory and needs canonical `critx.examination/1` results without spawning CLI subprocesses or MCP stdio servers.

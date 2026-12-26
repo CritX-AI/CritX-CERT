@@ -8,6 +8,7 @@ parent_title = "Assess system changes"
 parent_url = "/cert/examples/"
 flagship = "medical"
 figure = "The acquisition gate sits between a portable scanner and the display. Physical exposure protection has a separate path."
+assurance = ["critx-cert:G3", "critx-cert:G20", "critx-cert:CG10", "assurance:DocCert"]
 +++
 
 ## Keep a rejected scan epoch out of clinical review

@@ -7,6 +7,7 @@ nav = "integrations"
 parent_url = "/cert/"
 parent_title = "CERT"
 crumb = "Assess open-source projects"
+assurance = ["critx-cert:G9", "critx-cert:G10", "critx-cert:G12", "assurance:Receipt", "assurance:DocCert"]
 +++
 
 :::lead

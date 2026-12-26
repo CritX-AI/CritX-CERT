@@ -9,6 +9,7 @@ parent_url = "/cert/integrations/"
 flagship = "isolette"
 domain = "INSPECTA incubator model"
 figure = "The same chamber reading feeds Monitor and Regulate. Monitor sets the alarm without reading the heater command."
+assurance = ["critx-cert:G11", "critx-cert:G12", "assurance:DocCert"]
 +++
 
 ## Verify hysteresis at both temperature endpoints

@@ -7,6 +7,7 @@ nav = "reference"
 parent_url = "/cert/"
 parent_title = "CERT"
 crumb = "CLI, purposes, and exits"
+assurance = ["critx-cert:G1", "critx-cert:G9", "critx-cert:G13", "critx-cert:G19", "critx-cert:G20", "assurance:AddCert", "assurance:CrossView", "assurance:Recipes"]
 +++
 
 Run `critx-cert capabilities` (or `critx_cert_capabilities` over MCP) to list every compiled reader per purpose alongside active parser and transport limits. The caller always selects the purpose and reader; for task-oriented workflows, start at [Choose an examination purpose](/cert/workflows/).

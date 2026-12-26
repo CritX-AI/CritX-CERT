@@ -7,6 +7,7 @@ nav = "assumptions"
 parent_url = "/cert/"
 parent_title = "CERT"
 crumb = "Boundaries and open gaps"
+assurance = ["critx-cert:A1", "critx-cert:C1", "critx-cert:G1"]
 +++
 
 State the narrowest technical conclusion the bound originals actually support (`CX-DOC-CLAIMS`). Cite the governing requirement, target configuration, revision digest, and canonical [`critx.examination/1`](/cert/integration/) record, then state the environmental or operational assumptions connecting that check to the intended system.

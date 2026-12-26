@@ -8,6 +8,7 @@ parent_title = "Assess system changes"
 parent_url = "/cert/examples/"
 flagship = "satellite"
 figure = "Two star trackers observe the sky while the satellite maintains its link to Earth."
+assurance = ["critx-cert:G4", "critx-cert:G12", "critx-cert:G20", "assurance:DocCert"]
 +++
 
 ## Separate packet integrity from acquisition freshness

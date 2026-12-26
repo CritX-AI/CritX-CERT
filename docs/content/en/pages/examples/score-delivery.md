@@ -9,6 +9,7 @@ parent_url = "/cert/integrations/"
 flagship = "score-delivery"
 domain = "Eclipse S-CORE automotive software"
 figure = "The supplier exports SUP_DEFAULT to ReqIF and packs it. The receiver checks the packet with CERT before a separate integration decision."
+assurance = ["critx-cert:G9", "critx-cert:G10", "critx-cert:G12", "assurance:Receipt", "assurance:DocCert"]
 +++
 
 ## Separate supplier lookup semantics from receiver opening policy

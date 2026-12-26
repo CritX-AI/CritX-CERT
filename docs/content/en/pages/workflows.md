@@ -7,6 +7,7 @@ nav = "workflows"
 parent_url = "/cert/"
 parent_title = "CERT"
 crumb = "Examination purposes"
+assurance = ["critx-cert:G3", "critx-cert:G9", "critx-cert:G13", "critx-cert:G19", "critx-cert:G20", "assurance:AddCert", "assurance:Recipes"]
 +++
 
 When a CI run omits a required binary, the inventory can still match every delivered byte. Use an [audit](#audit) to locate altered files and a [discovery-backed test check](#ci) to locate omitted results. A recipe combines the expected steps with their recorded artifacts.

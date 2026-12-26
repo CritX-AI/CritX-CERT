@@ -9,6 +9,7 @@ parent_url = "/cert/integrations/"
 flagship = "cfs-monitor"
 domain = "NASA core Flight System"
 figure = "Housekeeping reaches the monitor through the Software Bus. Age and counter increment produce separate flags."
+assurance = ["critx-cert:G3", "critx-cert:G4", "critx-cert:G12", "assurance:DocCert"]
 +++
 
 ## Separate modular counter wrap from stream freshness

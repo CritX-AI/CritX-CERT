@@ -7,6 +7,7 @@ nav = "repeat-verification"
 parent_url = "/cert/"
 parent_title = "CERT"
 crumb = "Repeat verification steps"
+assurance = ["critx-cert:G16", "critx-cert:G17", "critx-cert:G19", "critx-cert:G20", "assurance:Recipes", "assurance:RecipeExamine", "assurance:RecipeRepeat"]
 +++
 
 Use a verification recipe to check recorded results for missing tests, unresolved properties and changes to the inputs. Repeat a step when you also need an independent observation on the same inputs.

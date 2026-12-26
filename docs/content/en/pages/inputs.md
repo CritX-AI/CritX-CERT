@@ -7,6 +7,7 @@ nav = "inputs"
 parent_url = "/cert/"
 parent_title = "CERT"
 crumb = "Originals and inventories"
+assurance = ["critx-cert:G3", "critx-cert:G9", "assurance:CrossView"]
 +++
 
 Fix the expectations that govern an assessment before opening producer outputs, then bind every examined file by exact byte length and SHA-256 digest in [`critx.inventory/1`](term:inventory). A producer report describes only what ran; comparing two files supplied by the same job cannot expose a test binary omitted from both.

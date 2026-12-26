@@ -7,6 +7,7 @@ nav = "product-case"
 parent_url = "/cert/"
 parent_title = "CERT"
 crumb = "CERT assurance case"
+assurance = ["critx-cert:G1", "critx-cert:S1", "critx-cert:G20", "critx-cert:CG10", "assurance:DocCert"]
 +++
 
 CERT’s [product argument](/cert/artifacts/cert-product-case.json) links each examiner claim to the implementation and tests that support it. Run the full gate from the source checkout after building the CLI in the default target directory.

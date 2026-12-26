@@ -7,6 +7,7 @@ nav = "features"
 parent_url = "/cert/"
 parent_title = "CERT"
 crumb = "Crate features and limits"
+assurance = ["critx-cert:G2", "critx-cert:G10", "critx-cert:G18", "critx-cert:G20", "assurance:Archive", "assurance:Receipt"]
 +++
 
 Enabling `cli` builds `critx-cert` with the [strict GSN `/2` case gate](/cert/assurance-cases/#case-check), inventory audits, wire-packet and review analyzers, CycloneDX SBOM and Open Test Reporting verifiers, and [verification recipe checks](/cert/repeat-verification/). Enable optional reader features only for the additional artifact formats your assessment examines; standard `critx.review/1` analysis requires zero extra features beyond the core library.

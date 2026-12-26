@@ -9,6 +9,7 @@ parent_url = "/cert/integrations/"
 flagship = "fprime-health"
 domain = "NASA flight software framework"
 figure = "Run enters Svc.Health from the scheduler. PingSend reaches the monitored task, and PingReturn carries its asynchronous reply."
+assurance = ["critx-cert:G4", "critx-cert:G12", "assurance:DocCert"]
 +++
 
 ## Count scheduler cycles and inspect threshold precedence

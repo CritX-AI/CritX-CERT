@@ -7,6 +7,7 @@ nav = "architecture"
 parent_url = "/cert/"
 parent_title = "CERT"
 crumb = "Architecture"
+assurance = ["critx-cert:G1", "critx-cert:G2", "critx-cert:G5", "critx-cert:G9", "assurance:Archive", "assurance:CrossView"]
 +++
 
 CERT enforces a strict receiving-side boundary: the caller supplies the examination purpose, expected population, policy, and sealed [`critx.inventory/1`](term:inventory) views, and one shared Rust library evaluates them into canonical `critx.examination/1` obligations or a structured refusal. Supplied artifacts are inert data (`AoU-6`); no input record can select a reader, override a policy, open a network socket, or start a producer executable.

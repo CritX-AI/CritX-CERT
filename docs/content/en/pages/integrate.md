@@ -7,6 +7,7 @@ nav = "integrate"
 parent_url = "/cert/"
 parent_title = "CERT"
 crumb = "CI and MCP"
+assurance = ["critx-cert:G5", "critx-cert:G13", "critx-cert:G18", "assurance:AddCert", "assurance:RecipeExamine"]
 +++
 
 A CI job that captures only the final exit code loses the distinction between an omitted result and a refused request. Keep the canonical JSON alongside the exact delivery and reader selection.

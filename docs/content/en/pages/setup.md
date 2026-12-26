@@ -7,6 +7,7 @@ nav = "examples"
 parent_url = "/cert/examples/"
 parent_title = "Assess system changes"
 crumb = "Spacecraft handover audit"
+assurance = ["critx-cert:G3", "critx-cert:G4", "critx-cert:G9", "assurance:CrossView"]
 +++
 
 :::lead

@@ -7,6 +7,7 @@ nav = "testing"
 parent_url = "/cert/"
 parent_title = "CERT"
 crumb = "Verification and formal bounds"
+assurance = ["critx-cert:G12", "critx-cert:G18", "critx-cert:G20", "assurance:DocCert"]
 +++
 
 A verification reader can accept a well-formed file and still miss an untested subject. Check that the examiner withholds credit for omitted members and that a repeated step cannot reuse a recorded file.

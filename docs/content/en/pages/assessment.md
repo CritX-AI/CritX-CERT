@@ -7,6 +7,7 @@ nav = "assessment"
 parent_url = "/cert/"
 parent_title = "CERT"
 crumb = "Assessment policies"
+assurance = ["critx-cert:G3", "critx-cert:G11", "critx-cert:G12"]
 +++
 
 Use `assess` when you want one explicit obligation row for each criterion in a caller-selected `critx-cert-policy/1` file or built-in tool preset. Define acceptable criteria independently of the delivery; when a policy file travels inside the delivery inventory, verify its SHA-256 digest against your retained copy before running `assess`.

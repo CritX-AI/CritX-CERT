@@ -7,6 +7,7 @@ nav = "examples"
 parent_url = "/cert/"
 parent_title = "CERT"
 crumb = "Assess system changes"
+assurance = ["critx-cert:G3", "critx-cert:G12", "critx-cert:G20", "assurance:DocCert"]
 +++
 
 :::lead

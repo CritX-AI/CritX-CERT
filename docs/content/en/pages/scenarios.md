@@ -7,6 +7,7 @@ nav = "scenarios"
 parent_url = "/cert/"
 parent_title = "CERT"
 crumb = "Reports, SBOMs, and runs"
+assurance = ["critx-cert:G2", "critx-cert:G3", "critx-cert:G4", "critx-cert:G11", "assurance:Archive"]
 +++
 
 A CTest run that skips a suite and a bounded proof that leaves a property unverified both need follow-up. Read the original reports first, then compare them with the required population.

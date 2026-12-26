@@ -7,6 +7,7 @@ nav = "integration"
 parent_url = "/cert/"
 parent_title = "CERT"
 crumb = "Obligations and refusals"
+assurance = ["critx-cert:G3", "critx-cert:G4", "critx-cert:G5", "critx-cert:G12"]
 +++
 
 Check what kind of record CERT returned before acting on a nonzero exit status (`CX-DOC-DIAG-EXIT`). An exit-`2` refusal means CERT rejected the request or input without producing an examination; an exit-`0` or exit-`1` `critx.examination/1` record lists every evaluated obligation with its `criterion`, `target`, `required`, `outcome`, `reason`, and `evidence` bindings.

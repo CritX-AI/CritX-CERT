@@ -8,6 +8,7 @@ parent_title = "Assess system changes"
 parent_url = "/cert/examples/"
 flagship = "amr"
 figure = "A tote robot follows a marked factory lane between a transfer cell and a service dock."
+assurance = ["critx-cert:G12", "critx-cert:G20", "assurance:DocCert"]
 +++
 
 ## Separate speed-envelope arithmetic from physical traction

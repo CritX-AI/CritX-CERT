@@ -7,6 +7,7 @@ nav = "examine"
 parent_url = "/cert/"
 parent_title = "CERT"
 crumb = "Trace claims"
+assurance = ["critx-cert:G1", "critx-cert:G12", "assurance:DocCert"]
 +++
 
 State the exact behavior, operating conditions, and target revision a claim asserts, then identify the discriminating observation that would fail if that behavior broke. Use that observation to select both the originals you request and the CERT purpose you run.

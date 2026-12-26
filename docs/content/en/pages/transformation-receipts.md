@@ -7,6 +7,7 @@ nav = "transformation-receipts"
 parent_url = "/cert/"
 parent_title = "CERT"
 crumb = "ReGen transformations"
+assurance = ["critx-cert:G10", "assurance:Receipt"]
 +++
 
 In the White Rabbit lifecycle, **ReGen 2.2** executes deterministic two-way conversions and multi-hop chains across documents, requirements (ReqIF, Sphinx-Needs, SysML v2, CSV/JSON), and ten deployment or configuration formats, while **CritX Workflow 0.2** consumes ReGen's deployment transformations to set up verification runners (`critx-workflow infra`) and stage handoffs. **CritX CERT 0.2** verifies every resulting measurement, trace, round-trip verdict, deployment projection, and native transformation receipt offline without re-executing ReGen or touching live infrastructure.

@@ -8,6 +8,7 @@ parent_title = "Assess system changes"
 parent_url = "/cert/examples/"
 flagship = "automotive"
 figure = "A primary planner and a fallback channel describe the same moving traffic to the supervisor."
+assurance = ["critx-cert:G3", "critx-cert:G20", "assurance:DocCert"]
 +++
 
 ## Separate capture age from transport freshness

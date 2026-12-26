@@ -7,6 +7,7 @@ nav = "getting-started"
 parent_url = "/cert/"
 parent_title = "CERT"
 crumb = "Getting started"
+assurance = ["critx-cert:G1", "critx-cert:G3", "critx-cert:G12", "assurance:DocCert"]
 +++
 
 Begin an assessment by fixing the claims, target configurations, and expected check populations independently of the producer's reports. You can [define the handoff contract before implementation starts](#new-project), [audit an existing artifact bundle](#existing-project), or [scale adoption incrementally](#stepwise-adoption). Once `critx-cert` is installed, you need only the delivered originals and their [`critx.inventory/1`](term:inventory) manifest; neither a Git repository nor a Workflow runtime is required on the assessing machine.

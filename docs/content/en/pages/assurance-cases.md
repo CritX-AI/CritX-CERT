@@ -7,6 +7,7 @@ nav = "assurance-cases"
 parent_url = "/cert/"
 parent_title = "CERT"
 crumb = "GSN cases and sets"
+assurance = ["critx-cert:G12", "critx-cert:G13", "assurance:AddCert"]
 +++
 
 An assurance case structures the argument connecting a top safety or dependability claim to bound supporting evidence. Before evaluating graph closure, compare the case's root goal, subject revision, operating context, and authority boundary against the decision you actually face; a closed graph for another configuration answers a different question.

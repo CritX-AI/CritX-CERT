@@ -7,6 +7,7 @@ nav = "explore"
 parent_url = "/cert/"
 parent_title = "CERT"
 crumb = "Catalog artifacts"
+assurance = ["critx-cert:G12", "assurance:DocCert"]
 +++
 
 Select any cataloged artifact below to inspect its repository path, SHA-256 digest, and stated assurance boundary. Choose **Explore every field** to navigate JSON pointers cited by obligation rows, or **Download exact source** when comparing raw bytes; copying formatted text from a browser alters whitespace and invalidates digest checks.
