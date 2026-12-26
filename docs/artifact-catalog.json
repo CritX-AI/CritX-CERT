@@ -45,7 +45,7 @@
       "family": "cert",
       "kind": "model",
       "source": "assurance-case.json",
-      "summary": "Inspect revision 6, its four challenges and 31 solution bindings across 27 distinct originals.",
+      "summary": "Inspect revision 7, its five challenges and 32 solution bindings across 28 distinct originals.",
       "boundary": "Repository records describe the tested design. Accountable engineers decide whether the evidence is sufficient for a target deployment."
     },
     {

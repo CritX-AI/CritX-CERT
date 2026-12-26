@@ -6,8 +6,8 @@
     "subject": "CritX CERT 0.3.0 inventory, handoff, packet, review, report, verification recipe, run, archive, workload and assurance case examiners, the MCP transport and the CLI repeat command",
     "root_goal": "G1",
     "revision": {
-      "number": 6,
-      "predecessor_sha256": "sha256:36067113afd0a88bedf7d1d501e2db996d064cab3aa86a3f8da4b26ea6c79b0d"
+      "number": 7,
+      "predecessor_sha256": "sha256:085c35d4021742442e59daf1e8beae3aac2468a4566a39f70f218a70f575668f"
     },
     "modules": []
   },
@@ -48,7 +48,7 @@
     {
       "id": "S1",
       "kind": "strategy",
-      "statement": "Check archive and report closure (G15), policy and receipt freshness (G14), cross-view integrity (G9), offline interface parity (G12), verification evidence (G16), independent execution (G17) and bounded input before evaluation (G18).",
+      "statement": "Check integrity across views (G9), offline interface parity (G12), policy and receipt freshness (G14), archive and report closure (G15), bounded transport and release checks (G18), and verification recipes (G19).",
       "status": "supported",
       "undeveloped": false,
       "uninstantiated": false
@@ -110,7 +110,7 @@
       "uninstantiated": false,
       "evidence": {
         "path": "src/examine.rs",
-        "sha256": "sha256:b13afdfffe3b8f64787d68ab2a10e81a7129c0eff65f43c22b73e895b37e93ad",
+        "sha256": "sha256:74fc2158a3f95d49c8938997d220fb81357fb8c1d736aaf883ba290bc906dc59",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
@@ -448,10 +448,19 @@
       }
     },
     {
+      "id": "G19",
+      "kind": "goal",
+      "claim_kind": "design_goal",
+      "statement": "Offline examination and CLI repetition check the same recipe bindings. When the caller supplies an outer inventory, it must bind the recipe key and bytes as well as the recipe’s input inventory.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false
+    },
+    {
       "id": "G16",
       "kind": "goal",
       "claim_kind": "design_goal",
-      "statement": "Explicit offline recipe examination withholds credit for missing or altered originals, unreported tests, incomplete diagnostics, undetermined properties and unsupported transfers from a model to code.",
+      "statement": "Offline recipe examination withholds credit for missing or altered originals, unreported tests, incomplete diagnostics, undetermined properties, forbidden proof assumptions and unsupported transfers from a model to code.",
       "status": "supported",
       "undeveloped": false,
       "uninstantiated": false
@@ -476,12 +485,12 @@
       "kind": "solution",
       "evidence": {
         "path": "src/verification_recipe.rs",
-        "sha256": "sha256:150100b9c22f80914871e28e4af6aa7999496ada0eb591c5acbb98181780fa5d",
+        "sha256": "sha256:d5b2d255ee5e21692b23cb1875ba8098ee0d8f21b99e509e2797cad67d7cfeeb",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
       },
-      "statement": "The Foundation decoder checks the recipe structure and authority boundary. CERT checks recorded bindings, pillar and strength constraints, requested reachability and unwinding, proof inputs and separate agreement evidence.",
+      "statement": "The Foundation decoder checks structure and authority declarations. CERT checks the outer recipe and inventory bindings, recorded inputs and outputs, pillar and strength constraints, reachability and unwinding. It enforces forbidden assumptions independently of any mechanical tie and checks separate agreement evidence for V5.",
       "status": "supported",
       "undeveloped": false,
       "uninstantiated": false
@@ -491,12 +500,12 @@
       "kind": "solution",
       "evidence": {
         "path": "tests/verification.rs",
-        "sha256": "sha256:d77f4be21fc758d1bae6e49748155a77084601e8bdf5fba861decdc10ecf652a",
+        "sha256": "sha256:950a041d1927012a25c93ab16e8d957fa5bbaade1b63121a1494c5d70f2667a9",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
       },
-      "statement": "Tests compare offline interfaces and challenge missing results, incorrect pins, recipe substitution, authority assertions, sampled agreement, changed properties, stale output files, input mutation, tool selection, stream overflow and timeout on the tested host.",
+      "statement": "Tests reject changed recipes under listed keys and unlisted substitutes. They compare CLI and MCP refusals with library outcomes and check that repeat refuses before tool selection. Other cases cover missing results, authority assertions, forbidden V4 assumptions, sampled agreement, changed properties, stale files, input mutation, tool pins, nonzero exits, stream overflow and timeout.",
       "status": "supported",
       "undeveloped": false,
       "uninstantiated": false
@@ -505,7 +514,7 @@
       "id": "G17",
       "kind": "goal",
       "claim_kind": "design_goal",
-      "statement": "The independent repeat command requires explicit opt-in and caller-supplied executable paths. It withholds parity after input mutation, incomplete execution or changed semantic results.",
+      "statement": "Independent repetition requires explicit opt-in and caller-supplied executables. It distinguishes a tool pin mismatch from an incomplete invocation and withholds parity after either failure, input mutation or changed semantic results.",
       "status": "supported",
       "undeveloped": false,
       "uninstantiated": false
@@ -515,12 +524,12 @@
       "kind": "solution",
       "evidence": {
         "path": "src/repeat.rs",
-        "sha256": "sha256:dd5c3c6e1467014e54fa9697c8cb579a856d55e7a6694906e29354314cab5d09",
+        "sha256": "sha256:882e8d904f68eeb1c29158ab64632bfbe877c01f4e25e1c2397a13681c062796",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
       },
-      "statement": "The CLI checks --allow-exec, all selected --tool mappings, any executable digest and the full inventory. It stages clean copies, bounds child execution, rechecks inputs and compares fresh and recorded outputs through common readers before replay admission.",
+      "statement": "The CLI checks --allow-exec, the full inventory and the recipe binding before planning. It checks every selected tool and any declared digest, stages clean copies and bounds child execution. After execution it rechecks the inputs and tool, reports exit status separately and compares fresh and recorded outputs through common readers.",
       "status": "supported",
       "undeveloped": false,
       "uninstantiated": false
@@ -599,7 +608,7 @@
       "kind": "solution",
       "evidence": {
         "path": ".github/workflows/release.yml",
-        "sha256": "sha256:deb0a3461f359f9d210fa52b2d0147cb5c36ca03dbd5e351ec776d3150205c39",
+        "sha256": "sha256:a814b2501982895e1d7566a31056ddb21c65d616fe34675bc9ffe852ef4d90d2",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
@@ -629,7 +638,7 @@
       "kind": "solution",
       "evidence": {
         "path": "src/repeat.rs",
-        "sha256": "sha256:dd5c3c6e1467014e54fa9697c8cb579a856d55e7a6694906e29354314cab5d09",
+        "sha256": "sha256:882e8d904f68eeb1c29158ab64632bfbe877c01f4e25e1c2397a13681c062796",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
@@ -650,6 +659,21 @@
         "class": "design_record"
       },
       "statement": "The transport accumulates a line before the application can check its decoded request size.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false
+    },
+    {
+      "id": "Sn32",
+      "kind": "solution",
+      "evidence": {
+        "path": "src/frontend.rs",
+        "sha256": "sha256:0f42017fd4e4ea6d12dde566f64ed23d8512ada1c0ce691a728420fc6daff82b",
+        "kind": "design",
+        "dimension": "evidence_linked",
+        "class": "design_record"
+      },
+      "statement": "To support detached recipes, recipe_files can load the caller’s explicit key even when the selected inventory omits it. Loading those bytes alone cannot establish that the package lists that recipe.",
       "status": "supported",
       "undeveloped": false,
       "uninstantiated": false
@@ -679,6 +703,16 @@
       "kind": "goal",
       "claim_kind": "hypothesis",
       "statement": "A peer could exceed the frame budget indefinitely by withholding the newline.",
+      "status": "challenged",
+      "undeveloped": false,
+      "uninstantiated": false,
+      "defeated": true
+    },
+    {
+      "id": "CG9",
+      "kind": "goal",
+      "claim_kind": "hypothesis",
+      "statement": "A substitute recipe under an unlisted key could reuse a valid inner inventory and change the steps examined or executed.",
       "status": "challenged",
       "undeveloped": false,
       "uninstantiated": false,
@@ -935,7 +969,7 @@
     {
       "id": "L39",
       "kind": "supported_by",
-      "from": "S1",
+      "from": "G19",
       "to": "G16"
     },
     {
@@ -971,7 +1005,7 @@
     {
       "id": "L45",
       "kind": "supported_by",
-      "from": "S1",
+      "from": "G19",
       "to": "G17"
     },
     {
@@ -1075,6 +1109,30 @@
       "kind": "challenges",
       "from": "Sn26",
       "to": "CG8"
+    },
+    {
+      "id": "L63",
+      "kind": "supported_by",
+      "from": "S1",
+      "to": "G19"
+    },
+    {
+      "id": "L64",
+      "kind": "challenges",
+      "from": "CG9",
+      "to": "G19"
+    },
+    {
+      "id": "L65",
+      "kind": "supported_by",
+      "from": "CG9",
+      "to": "Sn32"
+    },
+    {
+      "id": "L66",
+      "kind": "challenges",
+      "from": "Sn22",
+      "to": "CG9"
     }
   ],
   "authority_boundary": {

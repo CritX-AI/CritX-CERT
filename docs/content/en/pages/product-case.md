@@ -1,6 +1,6 @@
 +++
 title = "CERT assurance case"
-description = "Inspect revision 6 of CERT’s assurance case and its bound evidence for offline examination, independent repetition and MCP request limits."
+description = "Inspect revision 7 of CERT’s assurance case and its bound evidence for offline examination, independent repetition and MCP request limits."
 template = "page.html"
 slug = "product-case"
 nav = "product-case"
@@ -9,7 +9,7 @@ parent_title = "CERT"
 crumb = "CERT assurance case"
 +++
 
-A verifier can leave a stale output in place, omit a property or change an input before reporting success. CERT’s [product argument](/cert/artifacts/cert-product-case.json) identifies the checks that prevent each failure from earning credit. Run the full gate from the source checkout after building the CLI in the default target directory.
+CERT’s [product argument](/cert/artifacts/cert-product-case.json) links each examiner claim to the implementation and tests that support it. Run the full gate from the source checkout after building the CLI in the default target directory.
 
 ```sh
 python3 -B ci/cert_gate.py case --repo . --cert target/debug/critx-cert
@@ -17,9 +17,11 @@ python3 -B ci/cert_gate.py case --repo . --cert target/debug/critx-cert
 
 The gate checks the case and cited files against size and digest limits, stages the originals and evaluates the full argument. The release workflow runs this gate before registry publication.
 
-## What revision 6 covers
+## What revision 7 covers
 
-The case contains 31 solutions bound to 27 distinct originals. It assumes a trusted host and toolchain, one writer and an assessor who selects policies, tools and expected populations independently. The offline examiner reads original bytes. [Independent repetition](/cert/repeat-verification/) adds a separate process observation under the caller’s host privileges.
+The case contains 32 solutions bound to 28 distinct originals. It assumes a trusted host and toolchain, one writer and an assessor who selects policies, tools and expected populations independently.
+
+The offline examiner reads original bytes. [Independent repetition](/cert/repeat-verification/) adds a separate process observation under the caller’s host privileges.
 
 The 26 bounded Kani harnesses in `proofs/results.md` cover specific Linux x86_64 kernels. The verification reader, process control and MCP frame claims below rely on design inspection and example tests at V2. See [verification and formal bounds](/cert/testing/) for the exercised conditions.
 
@@ -33,20 +35,23 @@ The 26 bounded Kani harnesses in `proofs/results.md` cover specific Linux x86_64
 | `G11` (policy and profile freshness) | `Sn5` | Decision assessment withholds credit when a cited run used a weaker risk profile, a changed guidelines `policy_sha256`, or superseded verifier inputs. |
 | `G12` (verified examples and producer-free GSN `/2` sets) | `Sn13` | Cataloged artifacts and documentation workbenches bind to verified CLI contracts and SHA-256 originals while `critx.assurance-case/2` and `critx.assurance-set/1` run offline without Workflow or Git state. |
 | `G13` and defeated `CG-ADD1` (ADD handoff gate) | `Sn14`, `Sn15` | Matching outer pins cannot conceal uninventoried sources, stale repository-graph notes, phantom or cyclic requirement edges, non-approving critics, or open blocking reviews. |
-| `G16` (recorded verification) | `Sn3`, `Sn7`, `Sn20` through `Sn22` | Recipe checks bind the inventory and recorded outputs, retain unresolved properties and require separate evidence for model agreement. |
-| `G17` (CLI repetition) | `Sn22` through `Sn24` | Execution requires `--allow-exec` and an absolute `--tool` mapping. Clean destinations, post-run input digests and semantic comparisons prevent a stale result from passing. |
+| `G16` (recorded verification) | `Sn3`, `Sn7`, `Sn20` through `Sn22` | Recipe checks bind the inventory and recorded outputs, retain unresolved properties and enforce forbidden assumptions independently of model agreement. V5 requires separate agreement evidence. |
+| `G17` (CLI repetition) | `Sn22` through `Sn24` | Execution requires `--allow-exec` and an absolute `--tool` mapping. CERT checks tool identity separately from exit status. Clean destinations, post-run input digests and semantic comparisons prevent a stale result from passing. |
 | `G18` (bounded transport and release checks) | `Sn25` through `Sn28` | MCP enforces the 8 MiB frame limit before decoding. The release workflow examines the complete case and its bound originals. |
+| `G19` (recipe binding) | `Sn21` through `Sn23` via `G16` and `G17` | Offline examination and repetition require the outer inventory to bind both the selected recipe and its input inventory. |
 
 ## Inspect the counterevidence
 
 The handoff challenge `CG-ADD1` asks whether matching outer pins could conceal stale or unlisted evidence. `Sn19` identifies the exposure and `Sn15` tests the examiner against altered handoffs.
 
-Revision 6 adds three challenges. `CG6` pairs an overall success with an unresolved property. `CG7` places the recorded product at the expected output path and tests a producer that writes nothing. `CG8` withholds the newline from an oversized request. The case links each exposure to a test that distinguishes it from a passing observation.
+`CG6` pairs an overall success with an unresolved property. `CG7` places the recorded product at the expected output path and tests a producer that writes nothing. `CG8` withholds the newline from an oversized request.
+
+`CG9` challenges the shared recipe binding. The file loader accepts an explicit key outside the inventory to support detached recipes (`Sn32`). The regression test supplies a substitute under an unlisted key while retaining the original inner inventory (`Sn22`). Both offline examination and repetition must refuse the substitute.
 
 ## Verify CERT's product case offline
 
 1. [Open the product case in the catalog explorer](/cert/artifacts/explore/cert-product-case/) and locate the `Sn22` binding for `tests/verification.rs`.
-2. From the CERT checkout, bind `assurance-case.json` and its 27 cited originals in a [local `critx.inventory/1` manifest](/cert/inputs/#local-inventory), then run the standalone case check and focused trace:
+2. From the CERT checkout, bind `assurance-case.json` and its 28 cited originals in a [local `critx.inventory/1` manifest](/cert/inputs/#local-inventory), then run the standalone case check and focused trace.
 
 ```sh
 critx-cert assurance-case-check assurance-case.json --input inventory.json --gsn G17 --format text
