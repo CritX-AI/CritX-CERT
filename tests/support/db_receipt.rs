@@ -221,7 +221,7 @@ fn database_wrapper_retains_verdicts_and_attributes_native_policy_rejection() ->
             .find(|o| o.criterion == "receipt")
             .ok_or("receipt")?;
         assert!(
-            exam.readers.iter().any(|r| r.build == "regen-db@2.1.1"),
+            exam.readers.iter().any(|r| r.build == "regen-db@2.2.0"),
             "{row:?}"
         );
         if mismatch {

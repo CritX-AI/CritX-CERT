@@ -348,7 +348,7 @@ fn transformation_products_require_the_selected_schema_in_both_transports() {
                 .as_array()
                 .unwrap()
                 .iter()
-                .any(|r| r["build"] == "regen-core@2.1.1")
+                .any(|r| r["build"] == "regen-core@2.2.0")
         );
         assert_eq!(
             exam["obligations"][0]["outcome"],

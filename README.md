@@ -115,7 +115,7 @@ To build from source, install `rustup` and your platform’s native linker. From
 
 ```sh
 git clone --branch v0.3.0 --depth 1 https://github.com/CritX-AI/critx-foundation ../critx-foundation
-git clone --branch v2.1.1 --depth 1 https://github.com/CritX-AI/ReGen ../regen
+git clone --branch v2.2.0 --depth 1 https://github.com/CritX-AI/ReGen ../regen
 ```
 
 Cargo uses [ci/cargo-siblings.toml](ci/cargo-siblings.toml) to locate both libraries and resolves the remaining dependencies from its cache or the registry.

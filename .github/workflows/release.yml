@@ -34,7 +34,7 @@ jobs:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           repository: ${{ github.repository_owner }}/ReGen
-          ref: v2.1.1
+          ref: v2.2.0
           path: regen
           token: ${{ secrets.CRITX_SIBLING_READ_TOKEN || github.token }}
           persist-credentials: false
@@ -142,8 +142,8 @@ jobs:
 
           if sys.argv[1] == "dependencies":
               wait({"critx-wire": "0.3.0", "critx-protocol": "0.3.0",
-                    "regen-core": "2.1.1", "regen-formats": "2.1.1",
-                    "regen-db": "2.1.1", "regen-build": "2.1.1"})
+                    "regen-core": "2.2.0", "regen-formats": "2.2.0",
+                    "regen-db": "2.2.0", "regen-build": "2.2.0"})
           else:
               version = os.environ["VERSION"]
               if sys.argv[1] == "before":

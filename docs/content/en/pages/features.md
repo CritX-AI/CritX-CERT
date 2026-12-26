@@ -53,6 +53,6 @@ critx-cert capabilities
 | --- | --- |
 | `critx-wire = 0.3.0` | Portable keys, `SealedArtifact` byte bindings, `critx.inventory/1` and `critx-wire.packet/1` parsing, bounded JSON limits, and canonical JSON encoding. |
 | `critx-protocol = 0.3.0` (`review`) | Multi-view lifecycle validation (`plan`, `run`, `decision`, `release`), `critx.review/1` disposition rules, packet review sets, and delegated dispatch witnesses. |
-| `regen-{core,formats,db,build} = 2.1.1` | Artifact limit contracts, `/2` transformation metric and element-trace schemas, JSON/JSONL/TOML/YAML report mappings, and optional stream/receipt verifiers. |
+| `regen-{core,formats,db,build} = 2.2.0` | Artifact limit contracts, `/2` transformation metric and element-trace schemas, JSON/JSONL/TOML/YAML report mappings, and optional stream/receipt verifiers. |
 
 Remaining locked direct dependencies (`serde`, `serde_json`, `quick-xml`, `toml`, `jsonschema`, `thiserror`) are pinned in `Cargo.lock` under `#![forbid(unsafe_code)]`. The `critx-regen` documentation publisher [renders this manual](/cert/testing/#build-the-manual) and is never linked into `critx-cert`.

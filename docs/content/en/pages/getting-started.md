@@ -66,7 +66,7 @@ You can examine saved reviews, wire packets, SBOMs, ReGen transformation receipt
 Supported systems
 :::
 
-CERT 0.3.0 builds offline against pinned Foundation 0.3.0 (`critx-wire`, `critx-protocol`) and ReGen 2.1.1 libraries using `rustup` and Rust 1.100.1. Qualification claims in CERT's CI matrix cover the three native configurations below; compiling on another target triple does not qualify that platform automatically.
+CERT 0.3.0 builds offline against pinned Foundation 0.3.0 (`critx-wire`, `critx-protocol`) and ReGen 2.2.0 libraries using `rustup` and Rust 1.100.1. Qualification claims in CERT's CI matrix cover the three native configurations below; compiling on another target triple does not qualify that platform automatically.
 
 | System | Shell and native toolchain | Rust target |
 | --- | --- | --- |
@@ -80,7 +80,7 @@ CERT 0.3.0 builds offline against pinned Foundation 0.3.0 (`critx-wire`, `critx-
 
 ```sh
 git clone --branch v0.3.0 --depth 1 https://github.com/CritX-AI/critx-foundation ../critx-foundation
-git clone --branch v2.1.1 --depth 1 https://github.com/CritX-AI/ReGen ../regen
+git clone --branch v2.2.0 --depth 1 https://github.com/CritX-AI/ReGen ../regen
 ```
 
 2. Confirm that `rustup` activates the repository's pinned toolchain inside the CERT directory. Expect `rustc 1.100.1` and the `host` triple matching your row above; if either differs, install the pinned toolchain before building:
