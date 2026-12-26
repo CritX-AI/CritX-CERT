@@ -159,6 +159,16 @@ struct Plan<'a> {
     timeout: u64,
 }
 
+fn tool_pin_matches(tool: &Path, step: &VerificationStep) -> io::Result<bool> {
+    if !tool.symlink_metadata()?.is_file() {
+        return Ok(false);
+    }
+    let Some(pin) = &step.tool.executable_sha256 else {
+        return Ok(true);
+    };
+    Ok(critx_wire::Digest::from_reader(File::open(tool)?)? == pin.to_artifact_digest())
+}
+
 fn plan<'a>(
     args: &'a ArgMatches,
     steps: &'a [VerificationStep],
@@ -186,16 +196,12 @@ fn plan<'a>(
         let tool = *tools
             .get(driver)
             .ok_or_else(|| invalid(&format!("{TOOL}/{driver}")))?;
-        if let Some(pin) = &step.tool.executable_sha256 {
-            let digest = critx_wire::Digest::from_reader(File::open(tool).map_err(tool_error)?)
-                .map_err(tool_error)?;
-            if digest != pin.to_artifact_digest() {
-                return Err(Refusal::new(
-                    Code::BindingMismatch,
-                    None,
-                    "/repeat/tool/executable_sha256",
-                ));
-            }
+        if !tool_pin_matches(tool, step).map_err(tool_error)? {
+            return Err(Refusal::new(
+                Code::BindingMismatch,
+                None,
+                "/repeat/tool/executable_sha256",
+            ));
         }
         for b in verification_recipe::bindings(step) {
             if verified.get(&b.key).copied() != Some(b) {
@@ -385,6 +391,7 @@ fn repeat_step(
         "input_changed"
     };
     let inputs = before && step.inputs.iter().all(|b| input_match(&root, b));
+    let tool_pin_matched = tool_pin_matches(plan.tool, step).unwrap_or(false);
     let fresh = fresh(step, &root, limits, out)?;
     let (matches, outputs) = compare(recorded, &fresh);
     let clean = execution == "clean";
@@ -393,7 +400,7 @@ fn repeat_step(
     let invoked = clean
         && fresh.outputs.iter().all(|o| o.binding.is_some())
         && (step.formal.is_some() || complete);
-    let verdict = admit_replay_step(inputs, clean, invoked, complete, parity);
+    let verdict = admit_replay_step(inputs, tool_pin_matched, invoked, complete, parity);
     let ok = verdict == ReplayVerdict::Pass;
     let label = if ok {
         "IndependentParity".to_owned()
@@ -409,7 +416,7 @@ fn repeat_step(
     );
     Ok(
         json!({"id":step.id,"driver":step.tool.driver,"timeout_seconds":plan.timeout,
-        "execution":execution,"inputs_verified":inputs,"tool_pin_matched":clean,"exit_clean":clean,
+        "execution":execution,"inputs_verified":inputs,"tool_pin_matched":tool_pin_matched,"exit_clean":clean,
         "outputs_complete":complete,"verdict_matches_recorded":parity,"verdict":label,"replay_verdict":format!("{verdict:?}"),
         "recorded_obligations":recorded.reason,"fresh_obligations":fresh.reason,"outputs":outputs}),
     )

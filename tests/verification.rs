@@ -386,7 +386,9 @@ fn repeat_requires_opt_in_verified_inventory_and_explicit_tools() {
     run.run(&[args[0], args[1], args[2], "--step", "absent"], 2);
     run.run(&[args[0], args[1], args[2], "--timeout-secs", "3601"], 2);
     run.recipe["steps"][0]["tool"]["executable_sha256"] = json!("0".repeat(64));
-    run.run(&args, 2);
+    let mismatch = run.run(&args, 2);
+    assert_eq!(mismatch["code"], json!(Code::BindingMismatch));
+    assert_eq!(mismatch["pointer"], "/repeat/tool/executable_sha256");
     run.recipe["steps"][0]["tool"]
         .as_object_mut()
         .unwrap()
@@ -447,7 +449,6 @@ printf '\n' > out/fresh
             "ParityMismatch",
         ),
         ("echo broken > out/fresh", "IncompleteExecution"),
-        ("/bin/cat result > out/fresh; exit 1", "BlockedTool"),
     ] {
         let mut run = Run::new(script);
         run.recipe["steps"][0]["requirements"] = json!([]);
@@ -457,6 +458,28 @@ printf '\n' > out/fresh
             std::fs::read(run.dir.0.join("originals/source.c")).unwrap(),
             b"int bound;"
         );
+    }
+}
+
+#[cfg(all(unix, feature = "cli"))]
+/// Verifies: AC-14-4
+#[test]
+fn repeat_distinguishes_tool_pin_from_exit_status() {
+    for (script, execution, verdict) in [
+        ("exit 1", "nonzero_exit", "IncompleteExecution"),
+        (r#"echo '# changed' >> "$0""#, "clean", "BlockedTool"),
+    ] {
+        let mut run = Run::new(&format!("/bin/cat result > out/fresh; {script}"));
+        let tool = std::fs::read(run.dir.0.join("producer")).unwrap();
+        run.recipe["steps"][0]["tool"]["executable_sha256"] = json!(critx_wire::sha256_hex(&tool));
+        let result = run.run(&["--allow-exec", "--tool", &run.tool], 1);
+        let step = &result["options"]["steps"][0];
+        assert_eq!(step["execution"], execution);
+        assert_eq!(step["tool_pin_matched"], verdict != "BlockedTool");
+        assert_eq!(step["exit_clean"], execution == "clean");
+        assert_eq!(step["verdict"], verdict);
+        assert_eq!(step["replay_verdict"], verdict);
+        assert_eq!(step["outputs"][0]["comparison"], "byte_identical");
     }
 }
 
@@ -480,7 +503,11 @@ fn repeat_rejects_stale_outputs_timeouts_and_stream_overflow() {
             &["--allow-exec", "--tool", &run.tool, "--timeout-secs", "1"],
             1,
         );
-        assert_eq!(result["options"]["steps"][0]["execution"], kind);
+        let step = &result["options"]["steps"][0];
+        assert_eq!(step["execution"], kind);
+        assert_eq!(step["tool_pin_matched"], true);
+        assert_eq!(step["exit_clean"], false);
+        assert_eq!(step["replay_verdict"], "IncompleteExecution");
     }
 }
 
