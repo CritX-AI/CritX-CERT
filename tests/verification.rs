@@ -520,3 +520,42 @@ fn repeat_preflights_every_selected_step_before_execution() {
     assert!(run.dir.0.join("review/step-1/out/fresh").is_file());
     assert!(run.dir.0.join("review/step-2/out/fresh").is_file());
 }
+
+/// Verifies: AC-14-3
+#[test]
+fn explicit_lint_context_matches_only_bound_primary_sites() {
+    let report = r#"{"version":"2.1.0","runs":[{"tool":{"driver":{"name":"lint"}},"invocations":[{"executionSuccessful":true}],"results":[{"ruleId":"E","message":{"text":"bounds"},"level":"error","locations":[{"physicalLocation":{"artifactLocation":{"uri":"source.c"},"region":{"byteOffset":4,"byteLength":5}}}]}]}]}"#;
+    let (mut f, mut recipe) = package("sarif@2.1.0", report);
+    let primary = Bytes::of(key("source.c"), &f["source.c"]);
+    let classes = br#"{"classes":[]}"#;
+    let class_pin = Bytes::of(key("classes"), classes);
+    let report_pin = Bytes::of(key("result"), &f["result"]);
+    f.insert("classes".into(), classes.to_vec());
+    recipe["steps"][0]["pillar"] = json!("static_analysis");
+    recipe["steps"][0]["tool"]["driver"] = json!("clang-tidy");
+    recipe["steps"][0]["requirements"] = json!([]);
+    for (lint, ok) in [("E", true), ("other", false)] {
+        let ctx = json!({"report":report_pin,"target":"host","features":[],"items":[{
+            "source":primary,"package":"driver","item":"bound","start":0,"end":10,
+            "targets":["host"],"features":[]}],"baseline":[{"package":"driver","file":"source.c",
+            "item":"bound","lint":lint}],"classes":class_pin,"suppressions":[]});
+        let body = serde_json::to_vec(&ctx).unwrap();
+        let pin = Bytes::of(key("context"), &body);
+        f.insert("context".into(), body);
+        f.remove("recipe");
+        let inv = seal(&mut f);
+        recipe["inventory"] = json!(inv);
+        recipe["steps"][0]["inputs"] = json!([class_pin, pin, primary]);
+        let recipe_bytes = serde_json::to_vec(&recipe).unwrap();
+        let mut s = Selection {
+            inventory: Some(inv),
+            subjects: vec![binding("recipe", &recipe_bytes, FORMAT)],
+            ..Default::default()
+        };
+        f.insert("recipe".into(), recipe_bytes);
+        assert!(!evaluate(Purpose::Verify, &s, &f).unwrap().complete());
+        s.lint_context = Some(pin);
+        let result = evaluate(Purpose::Verify, &s, &f).unwrap();
+        assert_eq!(result.complete(), ok, "{result:?}");
+    }
+}

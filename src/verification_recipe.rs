@@ -406,8 +406,24 @@ impl Inspection<'_> {
             .as_ref()
             .filter(|b| step.inputs.contains(b))
         {
+            for row in obs.runs.iter().flat_map(|r| &r.rows) {
+                if report_policy::finding(row)?.0 == Outcome::Unknown {
+                    return Err(invalid("/report/finding"));
+                }
+            }
+            let inputs = step
+                .inputs
+                .iter()
+                .map(|b| {
+                    Ok(crate::SealedArtifact {
+                        key: b.key.as_str(),
+                        bytes: self.set.get(&b.key)?,
+                    })
+                })
+                .collect::<ExamResult<Vec<_>>>()?;
+            let bound = ArtifactSet::new(&inputs, self.limits.artifacts)?;
             let mut check = Examination::new(Purpose::Assess);
-            lints::compare(pin, obs, None, self.set, self.limits, &mut check)?;
+            lints::compare(pin, obs, None, &bound, self.limits, &mut check)?;
             if !check.complete() {
                 return Err(invalid("/report/ratchet"));
             }

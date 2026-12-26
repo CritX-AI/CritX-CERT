@@ -209,6 +209,26 @@ fn index_items<'a>(
 }
 
 type Observed<'a> = (BTreeSet<Site>, BTreeSet<&'a str>, BTreeSet<&'a str>);
+// An unmapped location has no package field. Resolve it only if the
+// selected context assigns that file to exactly one package.
+fn location(site: &serde_json::Value, mapped: bool) -> Option<(&str, usize, usize)> {
+    let offset = |key: &str| usize::try_from(site.pointer(key)?.as_u64()?).ok();
+    if mapped {
+        return Some((
+            site.pointer("/file/value")?.as_str()?,
+            offset("/byte_start/value")?,
+            offset("/byte_end/value")?,
+        ));
+    }
+    let file = site.pointer("/physicalLocation/artifactLocation")?;
+    if file.get("uriBaseId").is_some() {
+        return None;
+    }
+    let start = offset("/physicalLocation/region/byteOffset")?;
+    let len = offset("/physicalLocation/region/byteLength")?;
+    Some((file.get("uri")?.as_str()?, start, start.checked_add(len)?))
+}
+
 fn observations<'a>(
     obs: &'a Observations,
     scope: Option<&'a Vec<Key>>,
@@ -216,6 +236,13 @@ fn observations<'a>(
     context: &Bytes,
     out: &mut Examination,
 ) -> ExamResult<Observed<'a>> {
+    let mut unique = BTreeMap::new();
+    for &(pkg, file) in ranges.keys() {
+        unique
+            .entry(file)
+            .and_modify(|p| *p = None)
+            .or_insert(Some(pkg));
+    }
     let mut observed = BTreeSet::new();
     let mut covered = BTreeSet::new();
     let mut omitted = BTreeSet::new();
@@ -251,12 +278,14 @@ fn observations<'a>(
             }
             for site in sites {
                 let item = (|| {
-                    let file = site.pointer("/file/value")?.as_str()?;
-                    let start =
-                        usize::try_from(site.pointer("/byte_start/value")?.as_u64()?).ok()?;
-                    let end = usize::try_from(site.pointer("/byte_end/value")?.as_u64()?).ok()?;
-                    let i = ranges.get(&(pkg?, file))?.range(..=start).next_back()?.1;
-                    (end <= i.end).then_some(*i)
+                    let (file, start, end) = location(site, obs.mapped())?;
+                    let package = if obs.mapping.is_some() {
+                        pkg?
+                    } else {
+                        (*unique.get(file)?)?
+                    };
+                    let i = ranges.get(&(package, file))?.range(..=start).next_back()?.1;
+                    (start < i.end && start <= end && end <= i.end).then_some(*i)
                 })();
                 if let Some(i) = item {
                     observed.insert(Site {

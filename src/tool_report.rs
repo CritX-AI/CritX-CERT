@@ -145,16 +145,27 @@ impl std::io::Write for Remaining {
 
 /// # Errors
 /// Refuses unreadable, unsupported or over-limit report data and returns mapping faults for invalid selections.
-#[expect(
-    clippy::map_err_ignore,
-    reason = "J-INTERFACE: this boundary reports a fixed failure category; provider messages are not part of the record."
-)]
 pub fn read(
     reader: &str,
     raw: &Bytes,
     mapping: Option<&Bytes>,
     set: &ArtifactSet<'_>,
     limits: &Limits,
+) -> Result<Observations, ReadError> {
+    read_scoped(reader, raw, mapping, set, limits, &[])
+}
+
+#[expect(
+    clippy::map_err_ignore,
+    reason = "J-INTERFACE: this boundary reports a fixed failure category; provider messages are not part of the record."
+)]
+pub(crate) fn read_scoped(
+    reader: &str,
+    raw: &Bytes,
+    mapping: Option<&Bytes>,
+    set: &ArtifactSet<'_>,
+    limits: &Limits,
+    sources: &[Bytes],
 ) -> Result<Observations, ReadError> {
     let body = set.bind_bytes(raw)?;
     if body.len() > limits.json.max_bytes {
@@ -173,7 +184,7 @@ pub fn read(
             (None, Some(format)) => report_map::map_builtin(
                 format,
                 body,
-                &BTreeMap::new(),
+                &bound_sources(sources, set, budget.report_bytes)?,
                 &budget,
                 &regen_core::NeverCancel,
             ),
@@ -225,6 +236,23 @@ pub fn read(
         .map_err(|_| Refusal::new(Code::Limit, Some(raw.key.clone()), "/output_bytes"))?;
     Ok(observations)
 }
+// ReGen resolves coordinates only against explicitly selected originals.
+fn bound_sources(
+    sources: &[Bytes],
+    set: &ArtifactSet<'_>,
+    mut left: usize,
+) -> ExamResult<BTreeMap<String, Vec<u8>>> {
+    let mut bound = BTreeMap::new();
+    for b in sources {
+        let body = set.bind_bytes(b)?;
+        left = left
+            .checked_sub(body.len())
+            .ok_or_else(|| Refusal::new(Code::Limit, Some(b.key.clone()), "/report_bytes"))?;
+        bound.insert(b.key.to_string(), body.to_vec());
+    }
+    Ok(bound)
+}
+
 fn mapped_run(reader: &str, r: report_map::Report) -> ExamResult<ReportRun> {
     let names = |values: &[report_map::Selected]| {
         values

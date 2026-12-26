@@ -860,32 +860,38 @@ fn examine_selected(
                 if tool_report::READERS.contains(&r.format.as_str()) =>
             {
                 let preset = s.preset.as_deref().ok_or_else(|| invalid("/preset"))?;
-                let obs =
-                    match tool_report::read(&r.format, &raw(r), s.mapping.as_ref(), set, limits) {
-                        Ok(o) => o,
-                        Err(e @ tool_report::ReadError::Mapping(_)) => {
-                            let error = e.record(&mut out);
+                let obs = match tool_report::read_scoped(
+                    &r.format,
+                    &raw(r),
+                    s.mapping.as_ref(),
+                    set,
+                    limits,
+                    &s.scan_subjects,
+                ) {
+                    Ok(o) => o,
+                    Err(e @ tool_report::ReadError::Mapping(_)) => {
+                        let error = e.record(&mut out);
+                        out.row(
+                            "mapped-report",
+                            r.key.as_str(),
+                            Outcome::Fail,
+                            reason(error, limits),
+                            ev(),
+                        );
+                        for b in &s.scan_subjects {
                             out.row(
-                                "mapped-report",
-                                r.key.as_str(),
-                                Outcome::Fail,
-                                reason(error, limits),
-                                ev(),
+                                preset,
+                                b.key.as_str(),
+                                Outcome::Unknown,
+                                "report_not_read",
+                                vec![],
                             );
-                            for b in &s.scan_subjects {
-                                out.row(
-                                    preset,
-                                    b.key.as_str(),
-                                    Outcome::Unknown,
-                                    "report_not_read",
-                                    vec![],
-                                );
-                            }
-                            native.insert(r.key.to_string(), (false, None));
-                            continue;
                         }
-                        Err(e) => return Err(e.into()),
-                    };
+                        native.insert(r.key.to_string(), (false, None));
+                        continue;
+                    }
+                    Err(e) => return Err(e.into()),
+                };
                 if let Some(context) = &s.lint_context {
                     lints::compare(context, &obs, None, set, limits, &mut out)?;
                 } else if s.preset.as_deref() == Some("lint-ratchet") {
