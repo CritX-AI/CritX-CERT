@@ -749,7 +749,14 @@ fn examine_selected(
             .filter(|(_, status)| *status == BodyStatus::Match)
             .map(|(b, _)| (&b.key, b))
             .collect();
-        crate::verification_recipe::examine(subject, body, s, &verified, set, limits, &mut out)?;
+        let originals = crate::declaration::Originals {
+            subject,
+            inventory: s.inventory.as_ref().ok_or_else(|| invalid("/input"))?,
+            verified: &verified,
+            set,
+            limits,
+        };
+        crate::verification_recipe::examine(body, s, &originals, &mut out)?;
         return Ok(out);
     }
     let mut native = BTreeMap::new();

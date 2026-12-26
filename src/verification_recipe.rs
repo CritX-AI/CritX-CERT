@@ -1,10 +1,11 @@
 //! Check a caller-selected declaration against supplied originals. No process or path access.
 //! Implements: AC-14-3
 use crate::{
-    ArtifactSet, Bytes, Code, ExamResult, Examination, Key, Limits, Outcome, Purpose, RecordRef,
-    Refusal, Selection,
+    ArtifactSet, Bytes, Code, ExamResult, Examination, Limits, Outcome, Purpose, Refusal,
+    Selection,
+    declaration::Originals,
     examine::{invalid, reason},
-    lints, otr, raw, reference, report_policy, tool_report,
+    lints, otr, reference, report_policy, tool_report,
 };
 use critx_protocol::{
     checks::{ProofDisposition, ProofReceipt},
@@ -15,44 +16,11 @@ use critx_protocol::{
 };
 use critx_wire::{PROOF_RECEIPT_FORMAT, Sha256Hex, sha256_hex};
 use serde_json::{Value, json};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 
-pub(crate) type Verified<'a> = BTreeMap<&'a Key, &'a Bytes>;
-
-pub(crate) fn decode(
-    subject: &RecordRef,
-    body: &[u8],
-    inventory: &RecordRef,
-    verified: &Verified<'_>,
-    set: &ArtifactSet<'_>,
-    limits: &Limits,
-) -> ExamResult<VerificationRecipe> {
-    let recipe = VerificationRecipe::decode(body, limits)?;
-    // Only a recipe pinning the caller's inventory directly can be detached.
-    if recipe.inventory != *inventory {
-        if verified.get(&subject.key).copied() != Some(&raw(subject)) {
-            return Err(Refusal::new(
-                Code::BindingMismatch,
-                Some(subject.key.clone()),
-                "/subjects",
-            ));
-        }
-        let pin = &recipe.inventory;
-        let mismatch = || Refusal::new(Code::BindingMismatch, Some(pin.key.clone()), "/inventory");
-        if verified.get(&pin.key).copied() != Some(&raw(pin)) {
-            return Err(mismatch());
-        }
-        let inner = critx_wire::read_inventory(set.bind(pin)?, limits)?;
-        let entries: BTreeMap<_, _> = inner.iter().map(|b| (&b.key, b)).collect();
-        if recipe
-            .steps
-            .iter()
-            .flat_map(bindings)
-            .any(|b| entries.get(&b.key).copied() != Some(b))
-        {
-            return Err(mismatch());
-        }
-    }
+pub(crate) fn decode(body: &[u8], originals: &Originals<'_>) -> ExamResult<VerificationRecipe> {
+    let recipe = VerificationRecipe::decode(body, originals.limits)?;
+    originals.check_pin(&recipe.inventory, recipe.steps.iter().flat_map(bindings))?;
     Ok(recipe)
 }
 
@@ -78,19 +46,15 @@ pub(crate) fn describe(recipe: &VerificationRecipe, out: &mut Examination) {
 }
 
 pub(super) fn examine(
-    subject: &RecordRef,
     body: &[u8],
     selection: &Selection,
-    verified: &Verified<'_>,
-    set: &ArtifactSet<'_>,
-    limits: &Limits,
+    originals: &Originals<'_>,
     out: &mut Examination,
 ) -> ExamResult<()> {
-    let inventory = selection
-        .inventory
-        .as_ref()
-        .ok_or_else(|| invalid("/input"))?;
-    let recipe = decode(subject, body, inventory, verified, set, limits)?;
+    let recipe = decode(body, originals)?;
+    let limits = originals.limits;
+    let set = originals.set;
+    let verified = originals.verified;
     describe(&recipe, out);
     for (pillar, chosen) in [
         (Pillar::Test, selection.discovery.as_slice()),

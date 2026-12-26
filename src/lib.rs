@@ -23,6 +23,7 @@ pub mod assurance_set;
 mod attest;
 pub mod carrier;
 mod coverage;
+mod declaration;
 mod durable;
 mod guidelines;
 mod junit;

@@ -2,10 +2,11 @@
 use crate::{
     ArtifactSet, Bytes, Code, ExamResult, Examination, Limits, Outcome, Purpose, Refusal,
     SealedArtifact, Selection, analysis, capabilities,
+    declaration::{Originals, Verified},
     examine::invalid,
     frontend::{self, Root, Source},
     raw,
-    verification_recipe::{self, Inspection, StepResult, Verified},
+    verification_recipe::{self, Inspection, StepResult},
 };
 use clap::ArgMatches;
 use critx_protocol::verification::{
@@ -447,10 +448,11 @@ pub(crate) fn run(args: &ArgMatches) -> ExamResult<Examination> {
         .unwrap_or(entry);
     let limits = Limits::default();
     let mut budget = limits.artifacts.max_total_bytes;
-    let files = frontend::recipe_files(
+    let files = frontend::declaration_files(
         None,
         input,
         entry,
+        critx_protocol::verification::MAX_VERIFICATION_RECIPE_BYTES,
         &limits,
         &mut budget,
         &mut analysis::SupportCache::new(&limits),
@@ -464,14 +466,14 @@ pub(crate) fn run(args: &ArgMatches) -> ExamResult<Examination> {
         verified.insert(&b.key, b);
     }
     let subject = files.binding(entry, VERIFICATION_RECIPE_FORMAT)?;
-    let recipe = verification_recipe::decode(
-        &subject,
-        set.bind(&subject)?,
+    let originals = Originals {
+        subject: &subject,
         inventory,
-        &verified,
-        &set,
-        &limits,
-    )?;
+        verified: &verified,
+        set: &set,
+        limits: &limits,
+    };
+    let recipe = verification_recipe::decode(set.bind(&subject)?, &originals)?;
     let plans = plan(args, &recipe.steps, &verified)?;
     let mut out = Examination::new(Purpose::Verify);
     out.inventory = Some(inventory.clone());

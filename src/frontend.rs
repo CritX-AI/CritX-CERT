@@ -343,11 +343,12 @@ fn load(
     Ok(h)
 }
 // Load only the caller's explicit key outside the inventory. The shared
-// decoder checks whether the recipe pins this inventory and can be detached.
-pub(crate) fn recipe_files(
+// decoder checks whether the declaration pins this inventory and can be detached.
+pub(crate) fn declaration_files(
     src: Option<&dyn Source>,
     locator: &str,
     entry: &str,
+    max_bytes: usize,
     limits: &Limits,
     left: &mut u64,
     cache: &mut analysis::SupportCache,
@@ -360,7 +361,7 @@ pub(crate) fn recipe_files(
             .artifacts
             .max_file_bytes
             .min(*left)
-            .min(critx_protocol::verification::MAX_VERIFICATION_RECIPE_BYTES as u64);
+            .min(max_bytes as u64);
         let body = if let Some(source) = src {
             source.read(&format!("{}{entry}", split(locator).0), max)?
         } else {
@@ -439,13 +440,14 @@ pub fn evaluate(
         {
             return Err(examine::invalid("/reader"));
         }
-        recipe_files(
+        declaration_files(
             src,
             options
                 .input
                 .as_deref()
                 .ok_or_else(|| examine::invalid("/input"))?,
             entry,
+            critx_protocol::verification::MAX_VERIFICATION_RECIPE_BYTES,
             &limits,
             &mut left,
             &mut cache,
