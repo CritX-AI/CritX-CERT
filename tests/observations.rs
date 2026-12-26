@@ -5,6 +5,7 @@
 )]
 mod support;
 use critx_cert::*;
+use critx_protocol::equivalence::INSTRUMENTATION_EQUIVALENCE_FORMAT as EQUIVALENCE;
 use critx_protocol::measurement::TARGET_MEASUREMENT_FORMAT as MEASUREMENT;
 use serde_json::{Value, json};
 use std::path::Path;
@@ -34,6 +35,28 @@ impl Package {
 
     fn measurement() -> Self {
         Self::new("target-measurement", MEASUREMENT)
+    }
+
+    fn equivalence() -> Self {
+        Self::new("instrumentation-equivalence", EQUIVALENCE)
+    }
+
+    fn trace(&mut self, field: &str, change: impl FnOnce(&mut Vec<Value>)) {
+        let name = self.record.pointer(field).unwrap()["key"].as_str().unwrap();
+        let mut rows: Vec<Value> = std::str::from_utf8(&self.files[name])
+            .unwrap()
+            .lines()
+            .map(|line| serde_json::from_str(line).unwrap())
+            .collect();
+        change(&mut rows);
+        self.replace(
+            field,
+            rows.iter()
+                .map(Value::to_string)
+                .collect::<Vec<_>>()
+                .join("\n")
+                .into_bytes(),
+        );
     }
 
     fn replace(&mut self, field: &str, bytes: Vec<u8>) {
@@ -80,10 +103,10 @@ fn check(out: &Examination, criterion: &str, status: Outcome, reason: &str) {
     }
 }
 
-/// Verifies: AC-14-5
+/// Verifies: AC-14-5, AC-14-6
 #[test]
 fn observation_selection_binds_both_inventories() {
-    for mut package in [Package::measurement()] {
+    for mut package in [Package::measurement(), Package::equivalence()] {
         let reader = json!(package.reader);
         let cap = capabilities::record();
         for purpose in ["verify", "analyze", "validate", "report", "assess"] {
@@ -150,8 +173,9 @@ fn observation_selection_binds_both_inventories() {
             check(&out, "native", Outcome::Pass, "typed structure");
         }
         // Re-seal the package, including an inner inventory missing an original.
-        package.files.pop_first();
+        let (key, source) = package.files.pop_first().unwrap();
         package.record["inventory"] = json!(seal(&mut package.files));
+        package.files.insert(key, source);
         let (mut invalid, mut changed) = package.select();
         changed.insert("outer.json".into(), outer(&changed));
         invalid.inventory = Some(binding(
@@ -327,4 +351,209 @@ fn jsonl_preserves_decimal_lexemes() {
             why,
         );
     }
+}
+
+const BASE: &str = "/uninstrumented_trace";
+const PROBE: &str = "/instrumented_trace";
+
+/// Verifies: AC-14-6
+#[test]
+fn paired_traces_need_distinct_builds_and_verified_originals() {
+    for (field, value) in [
+        ("/isolation/shared_mutable_control_state", json!(true)),
+        ("/isolation/allocates_in_control_loop", json!(true)),
+        ("/authority/target_wcet_established", json!(true)),
+        ("/authority/certified", json!(true)),
+        ("/authority/authorized", json!(true)),
+        (
+            "/instrumented_artifact/sha256",
+            Package::equivalence().record["uninstrumented_artifact"]["sha256"].clone(),
+        ),
+    ] {
+        let mut p = Package::equivalence();
+        *p.record.pointer_mut(field).unwrap() = value;
+        assert!(p.verify().is_err(), "{field}");
+    }
+    for file in [
+        "gate-release.img",
+        "gate-coverage.img",
+        "stimuli.jsonl",
+        "release.jsonl",
+        "coverage.jsonl",
+    ] {
+        let mut p = Package::equivalence();
+        let bytes = p.files.remove(file).unwrap();
+        p.record["inventory"] = json!(seal(&mut p.files));
+        p.files.insert(file.into(), bytes);
+        let out = p.verify().unwrap();
+        check(
+            &out,
+            "equivalence-provenance",
+            Outcome::Fail,
+            &format!("missing_or_mismatched_binding:{file}"),
+        );
+        check(
+            &out,
+            "equivalence-behavior",
+            Outcome::Unknown,
+            "unverified_originals",
+        );
+    }
+    let mut p = Package::equivalence();
+    p.record["required_environment"] = json!("embedded_target");
+    let out = p.verify().unwrap();
+    check(
+        &out,
+        "equivalence-environment",
+        Outcome::Unknown,
+        "target_environment_unobserved:observed=hil_bench,required=embedded_target",
+    );
+    check(
+        &out,
+        "equivalence-behavior",
+        Outcome::Pass,
+        "functionally_equivalent",
+    );
+}
+
+/// Verifies: AC-14-6
+#[test]
+fn both_traces_must_cover_the_ordered_corpus() {
+    for mutation in ["omit", "extra", "reorder"] {
+        let mut p = Package::equivalence();
+        for field in [PROBE, BASE] {
+            p.trace(field, |rows| match mutation {
+                "omit" => {
+                    rows.pop();
+                }
+                "extra" => {
+                    let mut extra = rows[0].clone();
+                    extra["stimulus_id"] = json!("extra");
+                    rows.push(extra);
+                }
+                _ => rows.swap(1, 2),
+            });
+            let out = p.verify().unwrap();
+            check(
+                &out,
+                "equivalence-coverage",
+                Outcome::Fail,
+                "stimulus_mismatch",
+            );
+            check(
+                &out,
+                "equivalence-behavior",
+                Outcome::Unknown,
+                "stimulus_mismatch",
+            );
+            check(
+                &out,
+                "equivalence-timing",
+                Outcome::Unknown,
+                "stimulus_mismatch",
+            );
+        }
+    }
+    let mut p = Package::equivalence();
+    p.trace(PROBE, |rows| rows.push(rows[0].clone()));
+    assert_eq!(p.verify().unwrap_err().key, Some(key("coverage.jsonl")));
+}
+
+/// Verifies: AC-14-6
+#[test]
+fn behavior_compares_every_control_field_and_counts_divergences() {
+    for (field, value) in [
+        ("decision", json!("reject")),
+        ("outputs", json!({"forward_frame":0})),
+        ("final_state", json!("aborted")),
+        ("fault_latched", json!(true)),
+        ("exit_code", json!(1)),
+    ] {
+        let mut p = Package::equivalence();
+        p.trace(PROBE, |rows| {
+            rows[0][field] = value;
+            rows[3]["exit_code"] = json!(2);
+        });
+        let out = p.verify().unwrap();
+        check(
+            &out,
+            "equivalence-behavior",
+            Outcome::Fail,
+            "behavioral_divergence:nominal",
+        );
+        assert_eq!(
+            out.options["instrumentation_equivalence"]["comparison"]["diverging_stimuli"],
+            2
+        );
+        assert_eq!(
+            out.obligations
+                .iter()
+                .filter(|r| r.outcome != Outcome::Pass)
+                .count(),
+            1
+        );
+    }
+}
+
+/// Verifies: AC-14-6
+#[test]
+fn timing_is_optional_and_independent_of_control_parity() {
+    let mut p = Package::equivalence();
+    let out = p.verify().unwrap();
+    assert_eq!(
+        out.options["instrumentation_equivalence"]["comparison"]["timing"],
+        json!({"max_uninstrumented_us":15, "max_instrumented_us":19, "max_overhead_us":4})
+    );
+    for (field, elapsed, why) in [
+        (BASE, None, "missing_elapsed_us:nominal"),
+        (PROBE, None, "missing_elapsed_us:nominal"),
+        (BASE, Some(21), "uninstrumented_deadline_exceeded:nominal"),
+        (PROBE, Some(21), "probe_induced_deadline_miss:nominal"),
+        (PROBE, Some(16), "probe_overhead_exceeded:nominal"),
+    ] {
+        let mut pair = Package::equivalence();
+        pair.trace(field, |rows| {
+            if let Some(duration) = elapsed {
+                rows[0]["elapsed_us"] = json!(duration);
+            } else {
+                rows[0].as_object_mut().unwrap().remove("elapsed_us");
+            }
+        });
+        let result = pair.verify().unwrap();
+        check(
+            &result,
+            "equivalence-behavior",
+            Outcome::Pass,
+            "functionally_equivalent",
+        );
+        check(&result, "equivalence-timing", Outcome::Fail, why);
+        pair.record.as_object_mut().unwrap().remove("timing_budget");
+        let untimed = pair.verify().unwrap();
+        assert!(untimed.complete());
+        assert!(
+            !untimed
+                .obligations
+                .iter()
+                .any(|r| r.criterion == "equivalence-timing")
+        );
+    }
+    p.trace(BASE, |rows| rows[0]["elapsed_us"] = json!(20));
+    assert!(p.verify().unwrap().complete());
+    p.record["timing_budget"]["require_instrumented_within_deadline"] = json!(false);
+    p.trace(PROBE, |rows| rows[0]["elapsed_us"] = json!(24));
+    assert!(p.verify().unwrap().complete());
+    p.trace(PROBE, |rows| rows[0]["elapsed_us"] = json!(25));
+    check(
+        &p.verify().unwrap(),
+        "equivalence-timing",
+        Outcome::Fail,
+        "probe_overhead_exceeded:nominal",
+    );
+    p.trace(BASE, |rows| rows[0]["elapsed_us"] = json!(21));
+    check(
+        &p.verify().unwrap(),
+        "equivalence-timing",
+        Outcome::Fail,
+        "uninstrumented_deadline_exceeded:nominal",
+    );
 }

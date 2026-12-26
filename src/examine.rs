@@ -118,6 +118,7 @@ fn native_reader(id: &str) -> Option<&'static str> {
         "critx-native/2"
         | critx_wire::PROOF_RECEIPT_FORMAT
         | protocol::review::FORMAT
+        | protocol::equivalence::INSTRUMENTATION_EQUIVALENCE_FORMAT
         | protocol::measurement::TARGET_MEASUREMENT_FORMAT
         | crate::add_bundle::FORMAT => Some("critx-protocol"),
         id if capabilities::LIFECYCLE.contains(&id) => Some("critx-protocol"),
@@ -163,6 +164,9 @@ pub(crate) fn decode_native(
         }
         protocol::review::FORMAT => {
             protocol::review::decode(body, limits)?;
+        }
+        protocol::equivalence::INSTRUMENTATION_EQUIVALENCE_FORMAT => {
+            protocol::equivalence::InstrumentationEquivalence::decode_with_limits(body, limits)?;
         }
         protocol::measurement::TARGET_MEASUREMENT_FORMAT => {
             protocol::measurement::TargetMeasurement::decode_with_limits(body, limits)?;
@@ -764,6 +768,9 @@ fn examine_selected(
         match subject.format.as_str() {
             protocol::verification::VERIFICATION_RECIPE_FORMAT => {
                 crate::verification_recipe::examine(body, s, &originals, &mut out)?;
+            }
+            protocol::equivalence::INSTRUMENTATION_EQUIVALENCE_FORMAT => {
+                crate::instrumentation_equivalence::examine(body, &originals, &mut out)?;
             }
             protocol::measurement::TARGET_MEASUREMENT_FORMAT => {
                 crate::target_measurement::examine(body, &originals, &mut out)?;

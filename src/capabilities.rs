@@ -1,8 +1,11 @@
 //! This build's read-only purposes and explicitly selected readers.
-use critx_protocol::measurement;
+use critx_protocol::{equivalence, measurement};
 use std::collections::BTreeSet;
 
-const OBSERVATIONS: &[&str] = &[measurement::TARGET_MEASUREMENT_FORMAT];
+const OBSERVATIONS: &[&str] = &[
+    measurement::TARGET_MEASUREMENT_FORMAT,
+    equivalence::INSTRUMENTATION_EQUIVALENCE_FORMAT,
+];
 
 /// Contract version governing `critx.examination/1` and run-reader compatibility.
 pub const CONTRACT_VERSION: &str = "1";
@@ -121,6 +124,13 @@ fn examination_limits() -> serde_json::Value {
             serde_json::json!({
                 "max_bytes":measurement::MAX_TARGET_MEASUREMENT_BYTES,
                 "max_channels":measurement::MAX_CHANNELS
+            }),
+        );
+        fields.insert(
+            "instrumentation_equivalence".into(),
+            serde_json::json!({
+                "max_bytes":equivalence::MAX_INSTRUMENTATION_EQUIVALENCE_BYTES,
+                "max_stimuli":equivalence::MAX_STIMULI
             }),
         );
         fields.insert("assurance_set".into(), crate::assurance_set::limits());

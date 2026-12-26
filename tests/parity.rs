@@ -1395,3 +1395,45 @@ fn catalog_and_flagship_docs_bind_to_producer_free_examiner() {
         assert_eq!(cli_bytes, mcp_res.record, "{entry}");
     }
 }
+
+/// Verifies: AC-14-5, AC-14-6
+#[test]
+fn detached_observations_match_cli_and_mcp() {
+    for (name, entry, criterion, outcome) in [
+        (
+            "target-measurement",
+            "target-required.json",
+            "measurement-environment",
+            "unknown",
+        ),
+        (
+            "instrumentation-equivalence",
+            "probe-effect.json",
+            "equivalence-behavior",
+            "fail",
+        ),
+    ] {
+        let dir = Path::new(ROOT).join("examples").join(name);
+        let mut files = support::example_files(&dir);
+        files.insert(entry.to_owned(), std::fs::read(dir.join(entry)).unwrap());
+        let reader = format!("critx.{name}/1");
+        let (result, _) = compare(
+            name,
+            "verify",
+            entry,
+            files,
+            &[("--input", "inventory.json"), ("--reader", &reader)],
+            json!({"input":"inventory.json","reader":reader}),
+            1,
+        );
+        assert!(
+            result["obligations"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|r| r["criterion"] == criterion
+                    && r["outcome"] == outcome
+                    && r["required"] == true)
+        );
+    }
+}

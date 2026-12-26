@@ -1,10 +1,11 @@
 //! A detached declaration must pin the selected inventory directly.
-//! Implements: AC-14-3, AC-14-5
+//! Implements: AC-14-3, AC-14-5, AC-14-6
 use crate::{
     ArtifactSet, Bytes, Code, ExamResult, Examination, Key, Limits, Outcome, Purpose, RecordRef,
     Refusal, raw,
 };
 use critx_protocol::{
+    equivalence,
     measurement::{self, MeasurementEnvironment},
     verification,
 };
@@ -24,6 +25,9 @@ pub(crate) fn limit(purpose: Purpose, format: &str) -> Option<usize> {
             Some(verification::MAX_VERIFICATION_RECIPE_BYTES)
         }
         measurement::TARGET_MEASUREMENT_FORMAT => Some(measurement::MAX_TARGET_MEASUREMENT_BYTES),
+        equivalence::INSTRUMENTATION_EQUIVALENCE_FORMAT => {
+            Some(equivalence::MAX_INSTRUMENTATION_EQUIVALENCE_BYTES)
+        }
         _ => None,
     }
 }

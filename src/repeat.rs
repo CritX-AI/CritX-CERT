@@ -423,6 +423,19 @@ fn repeat_step(
     )
 }
 
+fn recipe_location<'a>(input: &'a str, entry: &'a str) -> (&'a Path, &'a str) {
+    let parent = Path::new(input)
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or(Path::new("."));
+    let key = Path::new(entry)
+        .strip_prefix(parent)
+        .ok()
+        .and_then(Path::to_str)
+        .unwrap_or(entry);
+    (parent, key)
+}
+
 pub(crate) fn run(args: &ArgMatches) -> ExamResult<Examination> {
     if !args.get_flag("allow-exec") {
         return Err(Refusal::new(
@@ -437,15 +450,7 @@ pub(crate) fn run(args: &ArgMatches) -> ExamResult<Examination> {
     let entry = args
         .get_one::<String>("entry")
         .ok_or_else(|| invalid("/entry"))?;
-    let parent = Path::new(input)
-        .parent()
-        .filter(|p| !p.as_os_str().is_empty())
-        .unwrap_or(Path::new("."));
-    let entry = Path::new(entry)
-        .strip_prefix(parent)
-        .ok()
-        .and_then(Path::to_str)
-        .unwrap_or(entry);
+    let (parent, entry) = recipe_location(input, entry);
     let limits = Limits::default();
     let mut budget = limits.artifacts.max_total_bytes;
     let files = frontend::declaration_files(

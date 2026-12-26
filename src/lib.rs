@@ -26,6 +26,7 @@ mod coverage;
 mod declaration;
 mod durable;
 mod guidelines;
+mod instrumentation_equivalence;
 mod junit;
 mod lints;
 mod measurement;
