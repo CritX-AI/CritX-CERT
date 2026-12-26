@@ -10,6 +10,7 @@ logo_label = "Ares inverse: continuous woven net"
 animated_asset = "ares-inverse-animated.svg"
 static_asset = "ares-inverse-static.svg"
 mono_asset = "ares-inverse-mono.svg"
+favicon_asset = "ares-inverse-favicon.svg"
 theme = "ares"
 glossary_page = "glossary"
 

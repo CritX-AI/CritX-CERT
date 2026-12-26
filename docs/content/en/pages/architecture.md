@@ -102,7 +102,7 @@ Select **Examine** below (or focus it and press **Shift+Enter**) to trace how di
 | Environment | Entry point | Artifacts to archive together |
 | --- | --- | --- |
 | CI runners and auditor workstations | [CLI (`critx-cert`)](/cert/integrate/) | Each view's `inventory.json`, caller selection flags, canonical JSON output, and originals |
-| Coding agents and MCP harnesses | [Stdio server (`critx-cert-mcp`)](/cert/integrate/#case-check-mcp) | `structuredContent` canonical examination or refusal JSON (`<= 16 MiB` stdio line budget) |
+| Coding agents and MCP harnesses | [Stdio server (`critx-cert-mcp`)](/cert/integrate/#case-check-mcp) | `structuredContent` canonical examination or refusal JSON (`<= 8 MiB` incoming stdio frame limit and `64 MiB` response ceiling) |
 | Native Rust verifiers | [Library crate (`critx_cert`)](/cert/library/) | `Examination::canonical_bytes()` and the `BindingViews` digests used to evaluate them |
 
 Check [Crate features and limits](/cert/features/) to configure your build, and review [CERT's own assurance case](/cert/product-case/) alongside [Verification and formal bounds](/cert/testing/) before qualifying a reader for safety-critical decisions.
