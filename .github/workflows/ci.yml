@@ -48,7 +48,7 @@ jobs:
         with:
           repository: ${{ github.repository_owner }}/ReGen
           ref: v2.2.0
-          path: regen
+          path: ReGen
           token: ${{ secrets.CRITX_SIBLING_READ_TOKEN || github.token }}
           persist-credentials: false
       - &foundation

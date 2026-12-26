@@ -46,12 +46,12 @@ def unpack(archive, directory):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--siblings-dir", type=Path, default=ROOT.parent,
-                        help="directory containing critx-foundation and regen (default: repository parent)")
+                        help="directory containing critx-foundation and ReGen (default: repository parent)")
     siblings_dir = parser.parse_args().siblings_dir.resolve()
-    for sibling in ("critx-foundation", "regen"):
+    for sibling in ("critx-foundation", "ReGen"):
         manifest = siblings_dir / sibling / "Cargo.toml"
         if not manifest.is_file():
-            parser.error(f"missing {manifest}; pass --siblings-dir with both critx-foundation and regen")
+            parser.error(f"missing {manifest}; pass --siblings-dir with both critx-foundation and ReGen")
 
     with tempfile.TemporaryDirectory(prefix="cert-package-") as tmp:
         directory = Path(tmp)

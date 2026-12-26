@@ -35,7 +35,7 @@ The default feature `command` exposes the `critx-cert` binary target so a bare `
 
 ## Verify the compiled reader set on your binary
 
-1. Build `critx-cert` with native transformation-receipt verification enabled. Expect exit `0` and the compiled binary in your target directory; if dependency resolution fails, check `../critx-foundation` and `../regen` tags against `ci/cargo-siblings.toml`:
+1. Build `critx-cert` with native transformation-receipt verification enabled. Expect exit `0` and the compiled binary in your target directory; if dependency resolution fails, check `../critx-foundation` and `../ReGen` tags against `ci/cargo-siblings.toml`:
 
 ```sh
 cargo --config ci/cargo-siblings.toml build --locked --features cli,transformation-receipts

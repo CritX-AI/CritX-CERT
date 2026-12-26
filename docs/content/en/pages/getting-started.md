@@ -76,11 +76,11 @@ CERT 0.3.0 builds offline against pinned Foundation 0.3.0 (`critx-wire`, `critx-
 
 ## Get the source libraries
 
-1. From the root of the CERT checkout, clone the pinned sibling tags for Foundation and ReGen. Expect two sibling directories (`../critx-foundation` and `../regen`); if either directory already exists, verify its checked-out tag matches the pin rather than overwriting local work:
+1. From the root of the CERT checkout, clone the pinned sibling tags for Foundation and ReGen. Expect two sibling directories (`../critx-foundation` and `../ReGen`); if either directory already exists, verify its checked-out tag matches the pin rather than overwriting local work:
 
 ```sh
 git clone --branch v0.3.0 --depth 1 https://github.com/CritX-AI/critx-foundation ../critx-foundation
-git clone --branch v2.2.0 --depth 1 https://github.com/CritX-AI/ReGen ../regen
+git clone --branch v2.2.0 --depth 1 https://github.com/CritX-AI/ReGen ../ReGen
 ```
 
 2. Confirm that `rustup` activates the repository's pinned toolchain inside the CERT directory. Expect `rustc 1.100.1` and the `host` triple matching your row above; if either differs, install the pinned toolchain before building:

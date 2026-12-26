@@ -40,7 +40,7 @@ def check_siblings():
     for page in EXAMPLES:
         clones = re.findall(r"^git clone --branch (v\d+\.\d+\.\d+) --depth 1 (\S+) \.\./([\w-]+)$",
                             (ROOT / page).read_text(encoding="utf-8"), re.M)
-        if sorted(name for _, _, name in clones) != ["critx-foundation", "regen"]:
+        if sorted(name for _, _, name in clones) != ["ReGen", "critx-foundation"]:
             raise ValueError(f"{page}: expected one revision each for Foundation and ReGen")
         pins = {name: (revision, url) for revision, url, name in clones}
         if expected is not None and pins != expected:
