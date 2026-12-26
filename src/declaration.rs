@@ -1,7 +1,32 @@
 //! A detached declaration must pin the selected inventory directly.
-//! Implements: AC-14-3
-use crate::{ArtifactSet, Bytes, Code, ExamResult, Key, Limits, RecordRef, Refusal, raw};
+//! Implements: AC-14-3, AC-14-5
+use crate::{
+    ArtifactSet, Bytes, Code, ExamResult, Examination, Key, Limits, Outcome, Purpose, RecordRef,
+    Refusal, raw,
+};
+use critx_protocol::{
+    measurement::{self, MeasurementEnvironment},
+    verification,
+};
+use serde_json::json;
 use std::collections::BTreeMap;
+
+/// Only these explicit selections may load a subject beside its inventory.
+pub(crate) fn limit(purpose: Purpose, format: &str) -> Option<usize> {
+    if !matches!(
+        purpose,
+        Purpose::Analyze | Purpose::Verify | Purpose::Validate
+    ) {
+        return None;
+    }
+    match format {
+        verification::VERIFICATION_RECIPE_FORMAT => {
+            Some(verification::MAX_VERIFICATION_RECIPE_BYTES)
+        }
+        measurement::TARGET_MEASUREMENT_FORMAT => Some(measurement::MAX_TARGET_MEASUREMENT_BYTES),
+        _ => None,
+    }
+}
 
 pub(crate) type Verified<'a> = BTreeMap<&'a Key, &'a Bytes>;
 
@@ -42,5 +67,84 @@ impl Originals<'_> {
             return Err(mismatch());
         }
         Ok(())
+    }
+
+    pub fn provenance(
+        &self,
+        criterion: &str,
+        id: &str,
+        pin: &RecordRef,
+        bindings: &BTreeMap<String, Bytes>,
+        out: &mut Examination,
+    ) -> ExamResult<bool> {
+        self.check_pin(pin, bindings.values())?;
+        out.reader("critx-protocol");
+        out.reader("critx-cert");
+        out.options
+            .insert("grants_release_authority".into(), json!(false));
+        for binding in bindings.values() {
+            if self
+                .verified
+                .get(&binding.key)
+                .is_some_and(|b| b.byte_len > self.limits.artifacts.max_file_bytes)
+            {
+                return Err(Refusal::limit(
+                    "artifacts/max_file_bytes",
+                    Some(binding.key.clone()),
+                    "/",
+                ));
+            }
+        }
+        for binding in bindings.values() {
+            if self.verified.get(&binding.key).copied() != Some(binding) {
+                out.row(
+                    criterion,
+                    id,
+                    Outcome::Fail,
+                    format!("missing_or_mismatched_binding:{}", binding.key),
+                    vec![],
+                );
+                return Ok(false);
+            }
+        }
+        out.row(
+            criterion,
+            id,
+            Outcome::Pass,
+            "matched",
+            bindings.values().cloned().collect(),
+        );
+        Ok(true)
+    }
+
+    pub fn environment(
+        &self,
+        criterion: &str,
+        id: &str,
+        observed: MeasurementEnvironment,
+        required: Option<MeasurementEnvironment>,
+        satisfied: bool,
+        out: &mut Examination,
+    ) {
+        let name = |env| match env {
+            MeasurementEnvironment::SilSimulation => "sil_simulation",
+            MeasurementEnvironment::HilBench => "hil_bench",
+            MeasurementEnvironment::EmbeddedTarget => "embedded_target",
+        };
+        let observed = name(observed);
+        let (outcome, reason) = if let Some(required) = required
+            && !satisfied
+        {
+            (
+                Outcome::Unknown,
+                format!(
+                    "target_environment_unobserved:observed={observed},required={}",
+                    name(required)
+                ),
+            )
+        } else {
+            (Outcome::Pass, format!("observed:{observed}"))
+        };
+        out.row(criterion, id, outcome, reason, vec![raw(self.subject)]);
     }
 }

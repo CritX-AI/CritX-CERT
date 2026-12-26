@@ -38,6 +38,7 @@ mod requirement_trace;
 mod run_compare;
 mod sbom;
 mod signers;
+mod target_measurement;
 pub mod tool_report;
 mod verification_recipe;
 mod workload;

@@ -118,6 +118,7 @@ fn native_reader(id: &str) -> Option<&'static str> {
         "critx-native/2"
         | critx_wire::PROOF_RECEIPT_FORMAT
         | protocol::review::FORMAT
+        | protocol::measurement::TARGET_MEASUREMENT_FORMAT
         | crate::add_bundle::FORMAT => Some("critx-protocol"),
         id if capabilities::LIFECYCLE.contains(&id) => Some("critx-protocol"),
         id if crate::measurement::READERS.contains(&id) => Some("regen-core"),
@@ -162,6 +163,9 @@ pub(crate) fn decode_native(
         }
         protocol::review::FORMAT => {
             protocol::review::decode(body, limits)?;
+        }
+        protocol::measurement::TARGET_MEASUREMENT_FORMAT => {
+            protocol::measurement::TargetMeasurement::decode_with_limits(body, limits)?;
         }
         crate::add_bundle::FORMAT => {
             crate::add_bundle::decode(body, limits, nodes)?;
@@ -504,14 +508,15 @@ fn examine_selected(
     {
         return Err(invalid("/subjects"));
     }
-    let recipe = matches!(
-        purpose,
-        Purpose::Verify | Purpose::Analyze | Purpose::Validate
-    ) && s
+    let declaration = s
         .subjects
         .iter()
-        .any(|r| r.format == protocol::verification::VERIFICATION_RECIPE_FORMAT);
-    let multi = recipe
+        .any(|r| crate::declaration::limit(purpose, &r.format).is_some());
+    let recipe = declaration
+        && s.subjects
+            .iter()
+            .any(|r| r.format == protocol::verification::VERIFICATION_RECIPE_FORMAT);
+    let multi = declaration
         || s.subjects.iter().any(|r| {
             r.format == assurance_set::FORMAT
                 || (r.format == crate::add_bundle::FORMAT
@@ -728,11 +733,11 @@ fn examine_selected(
             );
         }
     }
-    if recipe {
+    if declaration {
         let [subject] = s.subjects.as_slice() else {
             return Err(invalid("/subjects"));
         };
-        // Even a detached recipe cannot replace an existing inventory member.
+        // Even a detached declaration cannot replace an existing inventory member.
         if members
             .get(&subject.key)
             .is_some_and(|(b, _)| **b != raw(subject))
@@ -756,7 +761,15 @@ fn examine_selected(
             set,
             limits,
         };
-        crate::verification_recipe::examine(body, s, &originals, &mut out)?;
+        match subject.format.as_str() {
+            protocol::verification::VERIFICATION_RECIPE_FORMAT => {
+                crate::verification_recipe::examine(body, s, &originals, &mut out)?;
+            }
+            protocol::measurement::TARGET_MEASUREMENT_FORMAT => {
+                crate::target_measurement::examine(body, &originals, &mut out)?;
+            }
+            _ => return Err(unavailable(subject)),
+        }
         return Ok(out);
     }
     let mut native = BTreeMap::new();

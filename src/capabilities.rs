@@ -1,5 +1,8 @@
 //! This build's read-only purposes and explicitly selected readers.
+use critx_protocol::measurement;
 use std::collections::BTreeSet;
+
+const OBSERVATIONS: &[&str] = &[measurement::TARGET_MEASUREMENT_FORMAT];
 
 /// Contract version governing `critx.examination/1` and run-reader compatibility.
 pub const CONTRACT_VERSION: &str = "1";
@@ -87,6 +90,7 @@ fn verify_readers() -> Vec<&'static str> {
         crate::sbom::FORMAT,
         crate::otr::FORMAT,
     ];
+    verify.extend_from_slice(OBSERVATIONS);
     verify.extend_from_slice(crate::workload::READERS);
     if cfg!(feature = "archive") {
         verify.push("archive");
@@ -112,6 +116,13 @@ fn examination_limits() -> serde_json::Value {
             "max_steps":verification::MAX_STEPS,"max_argv":verification::MAX_ARGV,
             "max_env":verification::MAX_ENV,"max_bindings_per_step":verification::MAX_BINDINGS_PER_STEP
         }));
+        fields.insert(
+            "target_measurement".into(),
+            serde_json::json!({
+                "max_bytes":measurement::MAX_TARGET_MEASUREMENT_BYTES,
+                "max_channels":measurement::MAX_CHANNELS
+            }),
+        );
         fields.insert("assurance_set".into(), crate::assurance_set::limits());
         fields.insert("gsn".into(), crate::gsn::limits());
     }
@@ -142,6 +153,9 @@ pub fn record() -> serde_json::Value {
     }
     let mut validate = LIFECYCLE.to_vec();
     let mut native = validate.clone();
+    for readers in [&mut analyze, &mut validate, &mut native] {
+        readers.extend_from_slice(OBSERVATIONS);
+    }
     native.extend_from_slice(crate::measurement::READERS);
     validate.extend([
         crate::assurance_set::FORMAT,

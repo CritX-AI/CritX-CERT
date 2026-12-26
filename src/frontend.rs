@@ -430,14 +430,14 @@ pub fn evaluate(
     let mut left = limits.artifacts.max_total_bytes;
     let inv = purpose == Purpose::Audit || options.input.is_some();
     let mut cache = analysis::SupportCache::new(&limits);
-    let recipe = reader == Some(critx_protocol::verification::VERIFICATION_RECIPE_FORMAT);
-    let mut input_files = if recipe {
-        if options.snapshot_binding.is_some()
-            || !matches!(
-                purpose,
-                Purpose::Analyze | Purpose::Verify | Purpose::Validate
-            )
-        {
+    let declaration = reader.and_then(|id| crate::declaration::limit(purpose, id));
+    if reader == Some(critx_protocol::verification::VERIFICATION_RECIPE_FORMAT)
+        && declaration.is_none()
+    {
+        return Err(examine::invalid("/reader"));
+    }
+    let mut input_files = if let Some(max_bytes) = declaration {
+        if options.snapshot_binding.is_some() {
             return Err(examine::invalid("/reader"));
         }
         declaration_files(
@@ -447,7 +447,7 @@ pub fn evaluate(
                 .as_deref()
                 .ok_or_else(|| examine::invalid("/input"))?,
             entry,
-            critx_protocol::verification::MAX_VERIFICATION_RECIPE_BYTES,
+            max_bytes,
             &limits,
             &mut left,
             &mut cache,
@@ -528,7 +528,7 @@ pub fn evaluate(
         held.insert(v, view);
     }
     // An installed profile is not a supplied GSN original or citation.
-    let profiles = !recipe
+    let profiles = declaration.is_none()
         && gsn.is_none()
         && !matches!(
             reader,
