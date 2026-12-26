@@ -1,5 +1,6 @@
 //! rmcp treats read failures as EOF and reports some failed sends only through tracing.
 //! Observe the streams below its codec, including protocol replies and the final drain.
+//! Implements: AC-14-1
 use super::CertMcp;
 use rmcp::{
     ServiceExt,
@@ -20,6 +21,45 @@ struct Checked<T> {
     failure: watch::Sender<Option<&'static str>>,
 }
 
+pub(super) const MAX_STDIO_FRAME_BYTES: usize = 8 * 1024 * 1024;
+const FRAME_ERROR: &str =
+    "MCP stdin frame exceeds 8388608 bytes. Send smaller requests or use --root";
+
+// Limit the unfinished line before rmcp can accumulate it across reads.
+struct FramedInput<T> {
+    stream: T,
+    pending: usize,
+}
+
+impl<T: AsyncRead + Unpin> AsyncRead for FramedInput<T> {
+    fn poll_read(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        buf: &mut ReadBuf<'_>,
+    ) -> Poll<io::Result<()>> {
+        if self.pending > MAX_STDIO_FRAME_BYTES {
+            return Poll::Ready(Err(io::ErrorKind::InvalidData.into()));
+        }
+        let start = buf.filled().len();
+        std::task::ready!(Pin::new(&mut self.stream).poll_read(cx, buf))?;
+        for &byte in buf.filled().iter().skip(start) {
+            if byte == b'\n' {
+                self.pending = 0;
+            } else {
+                self.pending += 1;
+                if self.pending > MAX_STDIO_FRAME_BYTES {
+                    buf.set_filled(start);
+                    return Poll::Ready(Err(io::Error::new(
+                        io::ErrorKind::InvalidData,
+                        FRAME_ERROR,
+                    )));
+                }
+            }
+        }
+        Poll::Ready(Ok(()))
+    }
+}
+
 impl<T: AsyncRead + Unpin> AsyncRead for Checked<T> {
     fn poll_read(
         mut self: Pin<&mut Self>,
@@ -27,9 +67,13 @@ impl<T: AsyncRead + Unpin> AsyncRead for Checked<T> {
         buf: &mut ReadBuf<'_>,
     ) -> Poll<io::Result<()>> {
         let result = Pin::new(&mut self.stream).poll_read(cx, buf);
-        if matches!(result, Poll::Ready(Err(_))) {
+        if let Poll::Ready(Err(e)) = &result {
             self.failure
-                .send_replace(Some("cannot read MCP stdin; check the host's input stream"));
+                .send_replace(Some(if e.kind() == io::ErrorKind::InvalidData {
+                    FRAME_ERROR
+                } else {
+                    "cannot read MCP stdin; check the host's input stream"
+                }));
         }
         result
     }
@@ -72,7 +116,10 @@ pub(super) async fn serve(server: CertMcp) -> Result<(), &'static str> {
     let (failure, mut observed) = watch::channel(None);
     let transport = (
         Checked {
-            stream: input,
+            stream: FramedInput {
+                stream: input,
+                pending: 0,
+            },
             failure: failure.clone(),
         },
         Checked {
@@ -98,4 +145,33 @@ pub(super) async fn serve(server: CertMcp) -> Result<(), &'static str> {
         _ = observed.changed() => Ok(()),
     };
     failure.borrow().map_or(result, Err)
+}
+
+#[cfg(test)]
+#[tokio::test]
+async fn frame_bound_resets_at_newline_and_stops_before_eof() -> io::Result<()> {
+    use tokio::io::AsyncReadExt;
+    let request = b"{\"jsonrpc\":\"2.0\",\"method\":\"ping\",\"id\":1}";
+    let mut bytes = vec![b' '; MAX_STDIO_FRAME_BYTES - request.len()];
+    bytes.extend_from_slice(request);
+    bytes.push(b'\n');
+    bytes.extend_from_slice(request);
+    bytes.push(b'\n');
+    let mut input = FramedInput {
+        stream: bytes.as_slice().chain(tokio::io::repeat(b'x')),
+        pending: 0,
+    };
+    let mut valid = vec![0; bytes.len()];
+    input.read_exact(&mut valid).await?;
+    assert_eq!(valid, bytes);
+    let result = tokio::io::copy(
+        &mut input.take(MAX_STDIO_FRAME_BYTES as u64 + 2),
+        &mut tokio::io::sink(),
+    )
+    .await;
+    assert_eq!(
+        result.err().map(|e| e.kind()),
+        Some(io::ErrorKind::InvalidData)
+    );
+    Ok(())
 }

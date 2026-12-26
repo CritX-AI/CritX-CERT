@@ -209,3 +209,28 @@ fn inline_size_refusal_and_requested_presentation() {
     assert_eq!(error.code, critx_cert::Code::Limit);
     assert_eq!(error.pointer, "/artifacts");
 }
+
+/// Verifies: AC-14-1
+#[test]
+fn oversized_unterminated_request_fails_closed() {
+    let mut child = Command::new(SERVER)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(&vec![b' '; 8 * 1024 * 1024 + 1])
+        .unwrap();
+    let result = child.wait_with_output().unwrap();
+    assert_eq!(result.status.code(), Some(2));
+    assert!(result.stdout.is_empty());
+    assert!(
+        String::from_utf8(result.stderr)
+            .unwrap()
+            .contains("8388608")
+    );
+}
