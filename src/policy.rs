@@ -14,6 +14,8 @@ mod metrics;
 mod runtime;
 use crate::sha256_text;
 use runtime::{RuntimeConfiguration, RuntimeOptions};
+#[cfg(test)]
+const WORKFLOW_RELEASE: &str = "Hephaestus";
 /// Exact declarative policy shape. Reader admission additionally resolves
 /// original artifact IDs against their owning admitted context.
 pub const POLICY_SCHEMA: &[u8] = include_bytes!("../schemas/policy-v1.schema.json");
