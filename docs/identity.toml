@@ -27,6 +27,10 @@ label = "Workflow manual"
 url = "https://critx.ai/workflow/"
 
 [[related]]
+label = "CritX foundation"
+url = "https://critx.ai/foundation/"
+
+[[related]]
 label = "CritX guidelines"
 url = "https://critx.ai/guidelines/"
 
@@ -106,6 +110,12 @@ group = "run"
 id = "assessment"
 label = "Select assessment policies"
 route = "assessment"
+group = "run"
+
+[[nav]]
+id = "repeat-verification"
+label = "Repeat verification steps"
+route = "repeat-verification"
 group = "run"
 
 [[nav]]

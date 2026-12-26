@@ -1,0 +1,83 @@
++++
+title = "Repeat verification steps"
+description = "Check recorded C, C++ and Rust results offline, then compare a selected step with fresh output from a local tool on a verified copy."
+template = "page.html"
+slug = "repeat-verification"
+nav = "repeat-verification"
+parent_url = "/cert/"
+parent_title = "CERT"
+crumb = "Repeat verification steps"
++++
+
+A passing C++ test report can omit an entire suite. A Rust verifier can finish without checking a required property. To find the gap, check the recorded results against the expected subjects first. Repeat a step when you also need an independent observation on the same inputs.
+
+## Inspect the recorded results offline
+
+For a delivery with a CTest report and a verification recipe, run these commands from the directory above `delivery/`. The recipe names the recorded reports and binds the delivery inventory by length and SHA-256.
+
+```sh
+critx-cert report reports/ctest.xml --reader ctest-xml --input delivery/inventory.json
+critx-cert verify verification.json --reader critx.verification-recipe/1 --input delivery/inventory.json --format text
+```
+
+The first command decodes the CTest dashboard XML. Inspect `options.reports[].observations.runs` for the completed subjects, omissions, locations and individual outcomes. The second command checks every step, including the recorded input and output bindings. A missing output, a failed test and an uncovered property each leave a required row unmet.
+
+Select `critx.verification-recipe/1` explicitly with `verify`, `analyze` or `validate`. These paths use the same offline examiner in the CLI, MCP server and Rust library. File names, extensions and embedded format strings never trigger execution.
+
+| Evidence | Reader | What earns credit in a recipe |
+| --- | --- | --- |
+| C or C++ tests | `ctest-xml`, `junit` | A closed, nonempty report with passing cases and no missing or skipped obligations. Use `junit` for CTest’s `--output-junit` export. |
+| Rust or mixed test suites | `nextest-junit`, `junit`, `otr@1` | Each case passes. An Open Test Reporting history must close all started nodes and include a successful leaf. |
+| Static analysis | `clang-tidy`, `cppcheck-xml`, `sarif@2.1.0` | Positive completion and no errors or unresolved findings. A bound lint context can account for existing sites. |
+| Bounded model checking | `cbmc-json`, `kani-json` | A successful overall result, verified properties and all requested unwinding and reachability checks. An unknown property leaves the step incomplete. |
+| Mechanical proof | `critx-proof-receipt/1` | A proved disposition, bound configuration and execution evidence, checked assumptions and the requested theorem IDs. V5 also requires a separate agreement result. |
+
+Raw Clang-Tidy and Cppcheck diagnostics carry locations and severity but provide no positive completion signal in ReGen 2.2. CERT preserves that unknown status. Use a completed SARIF invocation for a recipe that requires positive scan completion. An empty error list alone leaves the obligation open.
+
+:::details summary="Bind a recipe, expected subjects and proof evidence"
+[CritX Foundation](https://critx.ai/foundation/) defines the recipe and inventory. Keep the recipe beside the inventory it pins to avoid a circular digest. In a larger delivery, the outer inventory can instead list both the recipe and its pinned input inventory. Each step binds `inputs` and each output’s `recorded` bytes. The separate `output_relpath` names the fresh product in the work directory.
+
+Use `--discovery discovery.json` for a test step that binds that list as an input. For CTest dashboard XML, use suite `ctest`, an empty class and the full test name when available. Pass `--lint-context lint.json` for a static analysis step that binds the context, sources and justification classes. CERT checks the report binding and resolves each primary byte span to a single item in the selected baseline. Unresolved locations withhold credit.
+
+In the step’s `requirements` list, CERT recognizes `test:NAME` and `property:ID` as explicit expectations. Other references retain their requirement identity. A declared unwind bound must match a literal `--unwind N` or `--default-unwind N` argument. For a V5 transfer, set `forbid_sorry_axioms` and `require_mechanical_tie`. Bind distinct proved receipts for the theorem and the `agreement` output role. The latter must cite the `exhaustive-agreement` theorem for the same model and implementation inputs. Neither receipt may leave assumptions, limitations or exclusions open. CERT checks these recorded claims and their bindings. Assess the actual domain, including encodings and rejected inputs, against the production implementation.
+:::
+
+## Repeat a selected step
+
+To repeat the C++ step named `cpp-tests`, supply a trusted local executable for the declared `ctest` driver. The selected tool must accept the recipe’s literal arguments and write the expected files. Use a regular executable at an absolute path, including the drive on Windows.
+
+```sh
+critx-cert repeat verification.json --input delivery/inventory.json --step cpp-tests --allow-exec --tool ctest=/opt/verification/bin/ctest --work-dir cpp-observation --timeout-secs 120 --format json
+```
+
+Omit `--step` to repeat every step in recipe order. Supply one `--tool DRIVER=ABS_PATH` for each selected driver, such as `cbmc`, `kani`, `cargo-nextest` or `lean`. CERT checks every selection and any executable SHA-256 pin before starting a tool. A version string by itself records a declaration.
+
+CERT verifies the full inventory before copying files. It leaves fresh destinations absent and checks input digests again after the process exits. Omit `--work-dir` to discard the temporary copy. A retained directory must be new or empty and outside the inventory directory. Multiple steps use separate numbered subdirectories.
+
+The CLI invokes the selected tool directly with a cleared environment, C locale, UTC and isolated home and temporary directories. The recipe’s environment allowlist imports no ambient values. CERT never searches `PATH` for a driver. The copied directory isolates files during normal tool use. The executable, its handling of arguments and any project code it runs have the caller’s host privileges. Use a trusted runner appropriate for that code.
+
+| Exit | Result | What to inspect |
+| --- | --- | --- |
+| `0` | Every selected step reached `IndependentParity` | Compare the recorded and fresh SHA-256 values in `options.steps[].outputs`. Different bytes can preserve the same identities, outcomes and coverage. |
+| `1` | Execution, evidence or parity fell short | Read the step verdict, process outcome and both sets of output obligations. Keep the earlier examination alongside the new result. |
+| `2` | Refused request or output failure | Check `pointer` and `next` for a missing opt-in, invalid tool, unsafe path, inventory mismatch or limit. |
+
+:::details summary="Execution and input limits"
+Foundation limits recipes to 1 MiB and 256 steps. Each step accepts up to 128 arguments, 64 environment names and 1,024 combined input and recorded output bindings. The ordinary [artifact and JSON limits](/cert/features/) also apply. Staged copies share the aggregate artifact budget.
+
+The timeout defaults to 300 seconds. Select 1 through 3,600 seconds with `--timeout-secs`. The shorter of this value and the recipe timeout applies. CERT stops the child on timeout or stream overflow. Each of stdout and stderr is limited to 16 MiB and discarded. A tool that normally prints results needs a file output option or a caller-selected adapter that writes the declared path.
+:::
+
+## Choose evidence for the engineering claim
+
+[CritX Guidelines](https://critx.ai/guidelines/) define verification strength. [CritX Workflow](https://critx.ai/workflow/) records the selected work, tool inputs and observations. CERT checks the delivered evidence against the declared obligations. Repetition adds an observation on the selected host. It cannot raise the strength of the underlying method.
+
+| Strength | Scope of a supported claim |
+| --- | --- |
+| V1 | Independent review addresses design and rule conformance. |
+| V2 | Specification-derived tests cover the cases actually exercised. |
+| V3 | Systematic testing covers declared input classes, boundaries and platform configurations. |
+| V4 | A bounded proof covers the stated domain and assumptions with reachability and unwinding checks. |
+| V5 | A deductive proof covers its contract. Transferring a separate model’s theorem to shipped code requires exhaustive mechanical agreement. |
+
+For a dependable tool, compare accepted and rejected inputs across supported builds. For a safety-critical system, distinguish software results from target timing, hardware behavior and operational evidence. A host repetition cannot supply an absent target observation. Domain Acceptance and release authority remain with the responsible people.

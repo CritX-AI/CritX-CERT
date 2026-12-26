@@ -2,6 +2,8 @@
 
 CritX CERT examines caller-selected evidence read-only; its default library and CLI inspect explicitly named files and byte streams without launching external producers, model providers, or network requests. The currently supported release line is CERT 0.2.x.
 
+In 0.3.0, the separate CLI command `repeat` starts a producer only with `--allow-exec` and a caller-selected absolute `--tool` path. It runs on copies of verified inputs. Tools can interpret arguments and execute project code with the caller’s host privileges. Use a trusted runner suited to the supplied code. See [Repeat verification steps](https://critx.ai/cert/repeat-verification/).
+
 ## Reporting a vulnerability
 
 Submit suspected vulnerabilities privately through [GitHub Security Advisories](https://github.com/CritX-AI/critx-cert/security/advisories/new); keep security findings out of public issues and pull requests.

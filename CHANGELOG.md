@@ -2,6 +2,10 @@
 
 ## 0.3.0
 
+- Read CTest dashboard XML, Cppcheck XML, Clang-Tidy diagnostics and CBMC or Kani results through ReGen 2.2.0 without a mapping file.
+- Examine `critx.verification-recipe/1` offline. The CLI can also repeat selected steps on isolated copies with `--allow-exec` and caller-bound tools.
+- Reject MCP input frames above 8 MiB before decoding. Bound the assurance case and its cited files and examine the full case before publication.
+
 - Replace exact package-version locking in `critx.run/1` reader checks with contract-based reader compatibility (`contract_version: "1"`, `compatible_reader_series: ["0.2", "0.3"]`), accepting both `0.2.x` and `0.3.x` run records (with optional `+features` build tags) while failing closed on incompatible series or mismatched builds.
 - Publish explicit `version`, `contract_version`, `compatible_reader_series`, and `supported_formats` fields in `critx-cert-capabilities/1` across library, CLI, and MCP frontends.
 - Examine `critx.add-bundle/1` Assurance-Driven Design handoffs, `critx.assurance-set/1` linked GSN `/2` sets, `critx.test-discovery/1` discovery inventories, Open Test Reporting XML (`otr@1`), CycloneDX 1.6 SBOMs (`cyclonedx@1.6`), `critx.trace-plan/1` requirement traces, `critx.coverage-report/1` coverage inventories, and ReGen `/2` workload reviews offline against `critx.inventory/1`.

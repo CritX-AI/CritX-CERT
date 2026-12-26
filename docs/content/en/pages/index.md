@@ -10,15 +10,19 @@ crumb = "CERT"
 +++
 
 :::lead
-CritX CERT lets CI pipelines, receiving integrators, and independent assessors verify original evidence bundles offline. You compare delivered bytes against independently chosen baselines, policies, and test populations without running compilers, test harnesses, or producer workspaces.
+A successful build can omit a required test suite or leave a model-checking property unresolved. CritX CERT checks the delivered evidence against the expected inputs and reports which obligations remain open.
 :::
 
-Inside the White Rabbit lifecycle, each tool holds one distinct responsibility:
+For a C++ build, compare the CTest dashboard report with the independently selected discovery list. Then examine the recorded verification steps across the delivery.
 
-- **[CritX Foundation](https://critx.ai/foundation/) ([source](https://github.com/CritX-AI/critx-foundation)) and Guidelines** define the suite's core values and assurance-driven design philosophy, fix normative rules and risk floors (`policy_sha256`), and provide `critx-wire` byte-binding manifests ([`critx.inventory/1`](term:inventory)), bounded parsers, and `critx-protocol` lifecycle and handoff schemas (`critx.add-bundle/1`).
-- **ReGen 2.2** executes deterministic two-way conversions and multi-hop chains across documents, requirements, and ten deployment or configuration formats, emitting typed metrics, element traces, round-trip verdicts, and static rollout projections.
-- **CritX Workflow 0.2** synthesizes `critx-cert-policy/1` bundles (`critx-workflow add policy`), provisions runner and verification infrastructure (`critx-workflow infra`), runs pinned checks (`critx-runners`), dispatches isolated cross-family reviews (`critx-workflow delegate`), captures Review Studio judgments, and packages `critx-workflow handoff` bundles.
-- **CritX CERT 0.3** examines those frozen originals completely offline; it flags skipped test suites, altered bytes, unresolved SARIF or SBOM gaps, blocked workload dispositions, and undeveloped GSN goals without executing ReGen, Workflow, or any target runner.
+```sh
+critx-cert test reports/ctest.xml --reader ctest-xml --input delivery/inventory.json --discovery discovery.json
+critx-cert verify verification.json --reader critx.verification-recipe/1 --input delivery/inventory.json
+```
+
+[CritX Guidelines](https://critx.ai/guidelines/) define verification strengths V1 through V5. [CritX Workflow](https://critx.ai/workflow/) records the selected work and its evidence. [CritX Foundation](https://critx.ai/foundation/) supplies inventory, handoff and recipe contracts. CERT uses those contracts and ReGen’s report readers to examine the original files offline.
+
+For dependable tools, check that the implementation handles both valid and rejected inputs. For safety-critical systems, track the evidence still needed on the target hardware. You can [repeat a selected verification step](/cert/repeat-verification/) on a local copy and retain both examinations.
 
 :::actions primary
 - [Set up an offline assessment](/cert/getting-started/)
@@ -36,43 +40,33 @@ Integrate the examiner through [CI scripts and MCP](/cert/integrate/) or [embed 
 
 ## Assess four cyber-physical system changes
 
-Step through [four interactive incident reconstructions](/cert/examples/): exercise each fault or telemetry slider, trace requirements across ReqIF and SysML v2, and identify which target or site observations remain open under `critx-cert`.
+Use the [incident reconstructions](/cert/examples/) to compare host results with missing target observations and trace the affected requirements across ReqIF and SysML v2.
 
 :::native-projects engineering=true
 :::
 
 ## Assess four open-source integrations
 
-Inspect [four pinned open-source handoffs](/cert/integrations/) from the receiving side: test the [Isolette alarm boundary](/cert/examples/isolette/), trace a [NASA cFS counter wrap](/cert/examples/cfs-monitor/), audit an [early return in NASA F Prime Health](/cert/examples/fprime-health/), and verify a [45-occurrence Eclipse S-CORE wire packet](/cert/examples/score-delivery/).
+Inspect [four pinned open-source handoffs](/cert/integrations/) to check alarm thresholds, counter wrap, control-flow coverage and packet integrity.
 
 :::native-projects integrations=true
 :::
 
 :::heading level=2 id=first-case
-Quickstart: expose two undeveloped goals in an alarm argument
+Check an alarm controller’s software and system evidence
 :::
 
-In the [Isolette thermostat workbench](/cert/examples/isolette/), a formal Kani proof verifies that cooling onto the 102 °F upper limit retains an active alarm. With the [CERT CLI](/cert/getting-started/) on your `PATH`, examine the shipped bundle from the CERT repository root.
+A controller must retain an active alarm when the temperature falls exactly to the upper limit. A Kani proof covers this software transition. The system argument also needs evidence for sensor fault tolerance and clinical response timing.
 
-1. Audit the twelve files listed in `examples/isolette-assurance/inventory.json`. Expect exit `0` and twelve `bytes` `Pass: matched` rows; if any file fails with `missing_body` or `binding_mismatch`, restore the pinned original before evaluating claims.
+From the CERT checkout, audit the [alarm controller delivery](/cert/examples/isolette/), apply its receiver policy and trace the two unresolved system goals.
 
 ```sh
 critx-cert audit examples/isolette-assurance/inventory.json --format text
-```
-
-2. Evaluate the receiver's four-criterion policy against `case.json`. Expect exit `1`: `case-valid`, `structure`, and `evidence-binding` pass, while `completeness` reports `Unknown`; if CERT exits `2`, follow the JSON refusal's `next` remedy.
-
-```sh
 critx-cert assess case.json --input examples/isolette-assurance/inventory.json --policy policy.json --format text
-```
-
-3. Analyze the GSN `/2` graph to locate every unsupported goal. Expect exit `1` with `G5` and `G6` reported as `undeveloped` and root goal `G1` marked `support_beneath_incomplete`; compare your output against [`analyze.json`](/cert/artifacts/isolette-analysis.json) if the rows differ.
-
-```sh
 critx-cert analyze case.json --input examples/isolette-assurance/inventory.json --reader critx.assurance-case/2 --format text
 ```
 
-Software proofs and regression tests establish the local alarm command; [installed sensor fault tolerance and clinical response timing](/cert/integrations/#g5) remain open engineering obligations.
+The audit matches all twelve originals and exits `0`. Assessment and analysis exit `1`. The [system argument](/cert/integrations/#g5) leaves two goals undeveloped even though the software evidence matches its bindings.
 
 ## Inspect the examiner itself
 

@@ -7,11 +7,22 @@
 
 CritX CERT checks a delivery offline against the results you require. A CI job can report success after it skips a test suite. CERT compares the saved report with an independent test list and identifies each missing, disabled, or failed case.
 
-For a supplier handoff, check the original files against the inventory, then follow requirements to tests, coverage, and assurance arguments. For a coding agent, return the unmet obligations through the CLI or MCP and check the next revision against the same expectations. CERT reads the supplied bytes without modifying them, contacting a service, or rerunning the producers.
+For a supplier handoff, check the original files against the inventory, then follow requirements to tests, coverage and assurance arguments. The CLI, MCP server and Rust examiner check recorded evidence offline without running its producers.
 
-CERT builds on [CritX Foundation](https://critx.ai/foundation/) ([source repository](https://github.com/CritX-AI/critx-foundation)), which provides the underlying `critx-wire` byte-binding manifests (`critx.inventory/1`) and bounded parsers, the `critx-protocol` lifecycle and handoff schemas (`critx.add-bundle/1`), and the suite's core values and assurance-driven design philosophy. Choose the reader and policy independently of the delivery; optional readers also examine archives, ReGen transformation receipts, and typed database exports.
+[CritX Foundation](https://critx.ai/foundation/) supplies the byte bindings in `critx.inventory/1`, the Assurance-Driven Design handoff in `critx.add-bundle/1` and the step declarations in `critx.verification-recipe/1`. Its [Wire and Protocol readers](https://github.com/CritX-AI/critx-foundation) enforce the record formats and input limits.
 
 Read the documentation at [critx.ai/cert](https://critx.ai/cert/) or [build from source](#get-the-source-libraries).
+
+## Check C, C++ and Rust verification results
+
+To check a recorded verification recipe, select its reader and the inventory it binds. For an independent C++ observation, select a step and the absolute path of a trusted local tool.
+
+```sh
+critx-cert verify verification.json --reader critx.verification-recipe/1 --input delivery/inventory.json
+critx-cert repeat verification.json --input delivery/inventory.json --step cpp-tests --allow-exec --tool ctest=/opt/verification/bin/ctest
+```
+
+CERT reads CTest, Cppcheck, Clang-Tidy, CBMC and Kani reports directly. [Repeat verification steps](https://critx.ai/cert/repeat-verification/) explains the expected evidence, including discovery, lint baselines and mechanical agreement. Only the CLI’s `repeat` command starts a producer. It runs the selected tool on a verified copy, checks input digests again and compares fresh results with recorded outcomes.
 
 ## Install from crates.io
 
