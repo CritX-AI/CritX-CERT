@@ -69,14 +69,65 @@ fn case_check() -> Command {
         )
 }
 
+fn repeat_command() -> Command {
+    Command::new("repeat")
+        .about("Independently repeat verification steps with explicitly selected local tools")
+        .arg(Arg::new("entry").value_name("RECIPE").required(true))
+        .arg(
+            Arg::new("input")
+                .long("input")
+                .value_name("INVENTORY")
+                .required(true),
+        )
+        .arg(
+            Arg::new("allow-exec")
+                .long("allow-exec")
+                .action(ArgAction::SetTrue)
+                .help(
+                    "Opt in to independent producer execution with the selected recipe arguments",
+                ),
+        )
+        .arg(
+            Arg::new("step")
+                .long("step")
+                .value_name("STEP_ID")
+                .action(ArgAction::Append),
+        )
+        .arg(
+            Arg::new("tool")
+                .long("tool")
+                .value_name("DRIVER=ABS_PATH")
+                .action(ArgAction::Append),
+        )
+        .arg(
+            Arg::new("work-dir")
+                .long("work-dir")
+                .value_name("NEW_DIR")
+                .help("Keep isolated copies outside the inventory directory"),
+        )
+        .arg(
+            Arg::new("timeout-secs")
+                .long("timeout-secs")
+                .value_name("SECS")
+                .value_parser(clap::value_parser!(u64).range(1..=3600))
+                .default_value("300"),
+        )
+        .arg(
+            Arg::new("format")
+                .long("format")
+                .value_parser(["text", "json", "junit"]),
+        )
+}
+
 fn build_command() -> Command {
     let mut cmd = Command::new("critx-cert")
         .bin_name("critx-cert")
         .version(env!("CARGO_PKG_VERSION"))
-        .about("Examine supplied originals without running their producers")
+        .about("Examine supplied originals offline or explicitly repeat selected verification steps")
         .after_help("Examinations: 0 all required rows passed, 1 unmet or unknown. Exit 2: JSON refusal or output failure. Use capabilities for readers and limits.")
         .subcommand_required(true)
         .subcommand(case_check())
+        .subcommand(repeat_command())
         .subcommand(Command::new("capabilities"));
     for p in [
         "audit", "report", "assess", "analyze", "validate", "verify", "test",
@@ -230,6 +281,12 @@ pub fn run(args: impl IntoIterator<Item = OsString>) -> u8 {
         (
             0,
             critx_wire::canonical_json_bytes(&capabilities::record()).expect("capabilities"),
+        )
+    } else if p == "repeat" {
+        present(
+            on_examination_stack(|| crate::repeat::run(m))
+                .unwrap_or_else(|_| Err(Refusal::new(Code::Limit, None, "/stack"))),
+            m.get_one::<String>("format").map(String::as_str),
         )
     } else {
         let purpose = match p {

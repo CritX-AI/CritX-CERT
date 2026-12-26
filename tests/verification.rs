@@ -293,3 +293,230 @@ fn v5_requires_separate_proved_agreement_on_matching_inputs() {
             .complete()
     );
 }
+
+#[cfg(all(unix, feature = "cli"))]
+struct Run {
+    dir: Scratch,
+    tool: String,
+    recipe: Value,
+}
+
+#[cfg(all(unix, feature = "cli"))]
+impl Run {
+    fn new(script: &str) -> Self {
+        use std::{fs, os::unix::fs::PermissionsExt};
+        let dir = Scratch::new("repetition");
+        let (mut files, mut recipe) = package("junit", PASS);
+        recipe["steps"][0]["tool"]["args"] = json!(["no shell; $(false)"]);
+        files.insert("unrelated".into(), b"other input".to_vec());
+        recipe["inventory"] = json!(seal(&mut files));
+        fs::create_dir(dir.0.join("originals")).unwrap();
+        for (k, v) in files {
+            fs::write(dir.0.join("originals").join(k), v).unwrap();
+        }
+        let tool = dir.0.join("producer");
+        fs::write(&tool, format!("#!/bin/sh\nset -eu\n{script}\n")).unwrap();
+        fs::set_permissions(&tool, fs::Permissions::from_mode(0o700)).unwrap();
+        Self {
+            tool: format!("ctest={}", tool.display()),
+            dir,
+            recipe,
+        }
+    }
+    fn run(&self, args: &[&str], exit: i32) -> Value {
+        let body = serde_json::to_vec(&self.recipe).unwrap();
+        std::fs::write(self.dir.0.join("originals/recipe"), body).unwrap();
+        let result = std::process::Command::new(env!("CARGO_BIN_EXE_critx-cert"))
+            .current_dir(&self.dir.0)
+            .env("CERT_TEST_PRIVATE", "hidden")
+            .args(["repeat", "recipe", "--input", "originals/inventory.json"])
+            .args(args)
+            .output()
+            .unwrap();
+        assert_eq!(
+            result.status.code(),
+            Some(exit),
+            "{}",
+            String::from_utf8_lossy(&result.stdout)
+        );
+        let record: Value = serde_json::from_slice(&result.stdout).unwrap();
+        if exit != 2 {
+            let report = Examination::decode(&result.stdout, &Limits::default()).unwrap();
+            assert_eq!(report.purpose, Purpose::Verify);
+            assert_eq!(report.complete(), exit == 0);
+            assert_eq!(record["options"]["mode"], "independent_repeat");
+            assert_eq!(record["options"]["grants_release_authority"], false);
+        }
+        record
+    }
+}
+
+#[cfg(all(unix, feature = "cli"))]
+/// Verifies: AC-14-4
+#[test]
+fn repeat_requires_opt_in_verified_inventory_and_explicit_tools() {
+    use std::{fs, os::unix::fs::symlink};
+    let mut run = Run::new("exit 123");
+    assert!(
+        run.run(&[], 2)["pointer"]
+            .as_str()
+            .unwrap()
+            .contains("--allow-exec")
+    );
+    run.run(&["--allow-exec"], 2);
+    symlink("producer", run.dir.0.join("link")).unwrap();
+    for tool in [
+        "ctest=producer".to_owned(),
+        format!("ctest={}", run.dir.0.display()),
+        format!("ctest={}/link", run.dir.0.display()),
+    ] {
+        run.run(&["--allow-exec", "--tool", &tool], 2);
+    }
+    let args = ["--allow-exec", "--tool", &run.tool];
+    run.run(
+        &[args[0], args[1], args[2], "--work-dir", "originals/subdir"],
+        2,
+    );
+    assert!(!run.dir.0.join("originals/subdir").exists());
+    run.run(&[args[0], args[1], args[2], "--work-dir", "."], 2);
+    run.run(&[args[0], args[1], args[2], "--step", "absent"], 2);
+    run.run(&[args[0], args[1], args[2], "--timeout-secs", "3601"], 2);
+    run.recipe["steps"][0]["tool"]["executable_sha256"] = json!("0".repeat(64));
+    run.run(&args, 2);
+    run.recipe["steps"][0]["tool"]
+        .as_object_mut()
+        .unwrap()
+        .remove("executable_sha256");
+    let file = run.dir.0.join("originals/unrelated");
+    fs::write(&file, b"changed").unwrap();
+    run.run(&args, 2);
+    fs::remove_file(&file).unwrap();
+    run.run(&args, 2);
+    symlink("result", &file).unwrap();
+    run.run(&args, 2);
+}
+
+#[cfg(all(unix, feature = "cli"))]
+/// Verifies: AC-14-4
+#[test]
+fn repeat_compares_fresh_rows_and_rechecks_inputs() {
+    let run = Run::new(
+        r#"test "$#" = 1
+test "$1" = 'no shell; $(false)'
+test "${CERT_TEST_PRIVATE-unset}" = unset
+test "$LC_ALL:$LANG:$TZ" = C:C:UTC
+test -d "$TMPDIR" && test -d "$HOME"
+test -f unrelated
+test ! -e out/fresh
+printf '\n' > out/fresh
+/bin/cat result >> out/fresh"#,
+    );
+    let result = run.run(
+        &[
+            "--allow-exec",
+            "--tool",
+            &run.tool,
+            "--step",
+            "bounds",
+            "--work-dir",
+            "review",
+        ],
+        0,
+    );
+    let step = &result["options"]["steps"][0];
+    assert_eq!(step["verdict"], "IndependentParity");
+    assert_eq!(
+        step["outputs"][0]["comparison"],
+        "byte_different_semantically_equivalent"
+    );
+    assert!(run.dir.0.join("review/out/fresh").is_file());
+    assert!(!run.dir.0.join("originals/out").exists());
+    for (script, why) in [
+        (
+            "echo changed > source.c; /bin/cat result > out/fresh",
+            "IntegrityFailed",
+        ),
+        ("exit 0", "IncompleteExecution"),
+        ("/bin/ln -s ../result out/fresh", "IncompleteExecution"),
+        (
+            "echo \"<testsuite name='suite'><testcase name='other'/></testsuite>\" > out/fresh",
+            "ParityMismatch",
+        ),
+        ("echo broken > out/fresh", "IncompleteExecution"),
+        ("/bin/cat result > out/fresh; exit 1", "BlockedTool"),
+    ] {
+        let mut run = Run::new(script);
+        run.recipe["steps"][0]["requirements"] = json!([]);
+        let result = run.run(&["--allow-exec", "--tool", &run.tool], 1);
+        assert_eq!(result["options"]["steps"][0]["verdict"], why);
+        assert_eq!(
+            std::fs::read(run.dir.0.join("originals/source.c")).unwrap(),
+            b"int bound;"
+        );
+    }
+}
+
+#[cfg(all(unix, feature = "cli"))]
+/// Verifies: AC-14-4
+#[test]
+fn repeat_rejects_stale_outputs_timeouts_and_stream_overflow() {
+    let mut run = Run::new("exit 0");
+    run.recipe["steps"][0]["outputs"][0]["output_relpath"] = json!("result");
+    run.run(&["--allow-exec", "--tool", &run.tool], 1);
+    for (script, kind) in [
+        ("exec /bin/sleep 10", "timeout"),
+        ("exec /bin/cat /dev/zero", "stream_limit_or_read_failure"),
+        (
+            "exec /bin/cat /dev/zero >&2",
+            "stream_limit_or_read_failure",
+        ),
+    ] {
+        let run = Run::new(script);
+        let result = run.run(
+            &["--allow-exec", "--tool", &run.tool, "--timeout-secs", "1"],
+            1,
+        );
+        assert_eq!(result["options"]["steps"][0]["execution"], kind);
+    }
+}
+
+#[cfg(all(unix, feature = "cli"))]
+/// Verifies: AC-14-4
+#[test]
+fn repeat_preflights_every_selected_step_before_execution() {
+    let mut run = Run::new("test ! -e out/fresh; /bin/cat result > out/fresh");
+    let mut second = run.recipe["steps"][0].clone();
+    second["id"] = json!("second");
+    second["tool"]["driver"] = json!("gtest");
+    run.recipe["steps"].as_array_mut().unwrap().push(second);
+    run.run(
+        &["--allow-exec", "--tool", &run.tool, "--work-dir", "review"],
+        2,
+    );
+    assert!(!run.dir.0.join("review").exists());
+    let selected = run.run(
+        &["--allow-exec", "--tool", &run.tool, "--step", "bounds"],
+        0,
+    );
+    assert_eq!(selected["options"]["steps"].as_array().unwrap().len(), 1);
+    let both = run.run(
+        &[
+            "--allow-exec",
+            "--tool",
+            &run.tool,
+            "--tool",
+            &run.tool.replace("ctest=", "gtest="),
+            "--work-dir",
+            "review",
+        ],
+        0,
+    );
+    for n in 0..2 {
+        assert_eq!(
+            both["options"]["steps"][n]["outputs"][0]["comparison"],
+            "byte_identical"
+        );
+    }
+    assert!(run.dir.0.join("review/step-1/out/fresh").is_file());
+    assert!(run.dir.0.join("review/step-2/out/fresh").is_file());
+}

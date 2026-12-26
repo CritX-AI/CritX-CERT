@@ -47,6 +47,8 @@ pub mod archive;
 pub mod capabilities;
 #[cfg(feature = "cli")]
 pub mod cli;
+#[cfg(feature = "cli")]
+mod repeat;
 #[cfg(any(feature = "cli", feature = "mcp"))]
 mod frontend;
 #[cfg(feature = "mcp")]

@@ -356,23 +356,33 @@ pub(crate) fn recipe_files(
     let key = Key::parse(entry)?;
     key.check_destination()?;
     if !files.entries.contains_key(&key) {
-        let path = if src.is_some() {
-            std::path::PathBuf::from(format!("{}{entry}", split(locator).0))
-        } else {
-            Path::new(locator).with_file_name(entry)
-        };
-        let path = path.to_str().ok_or_else(|| examine::invalid("/entry"))?;
-        let mut bounded = *limits;
-        bounded.artifacts.max_file_bytes = bounded
+        let max = limits
             .artifacts
             .max_file_bytes
+            .min(*left)
             .min(critx_protocol::verification::MAX_VERIFICATION_RECIPE_BYTES as u64);
-        let extra = load(src, path, false, None, &bounded, left, cache)?;
-        let body = extra
-            .bodies
-            .into_values()
-            .next()
-            .ok_or_else(|| examine::invalid("/entry"))?;
+        let body = if let Some(source) = src {
+            source.read(&format!("{}{entry}", split(locator).0), max)?
+        } else {
+            #[cfg(feature = "cli")]
+            {
+                let dir = Path::new(locator)
+                    .parent()
+                    .filter(|p| !p.as_os_str().is_empty())
+                    .unwrap_or(Path::new("."));
+                Root::open(dir)
+                    .map_err(|_io| examine::invalid("/path"))?
+                    .read(entry, max)?
+            }
+            #[cfg(not(feature = "cli"))]
+            {
+                return Err(examine::invalid("/path"));
+            }
+        }
+        .ok_or_else(|| Refusal::new(Code::MissingArtifact, Some(key.clone()), "/entry"))?;
+        *left = left
+            .checked_sub(body.len() as u64)
+            .ok_or_else(|| Refusal::new(Code::Limit, None, "/limits/artifacts/max_total_bytes"))?;
         if files.bodies.insert(key, body).is_some() {
             return Err(examine::invalid("/entry"));
         }
