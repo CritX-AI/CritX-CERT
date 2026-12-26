@@ -3,11 +3,11 @@
   "case": {
     "id": "critx-cert",
     "title": "CritX CERT offline examination and independent verification",
-    "subject": "CritX CERT 0.3.0 inventory, handoff, packet, review, report, verification recipe, run, archive, workload and assurance case examiners, the MCP transport and the CLI repeat command",
+    "subject": "CritX CERT 0.3.0 inventory, handoff, packet, review, report, verification recipe, target measurement, instrumentation equivalence, run, archive, workload and assurance case examiners, the MCP transport and the CLI repeat command",
     "root_goal": "G1",
     "revision": {
-      "number": 7,
-      "predecessor_sha256": "sha256:085c35d4021742442e59daf1e8beae3aac2468a4566a39f70f218a70f575668f"
+      "number": 8,
+      "predecessor_sha256": "sha256:870849a31802178699baafc46b35a51cd62f9ba9a752fdc1bb41d7510fdf6d1c"
     },
     "modules": []
   },
@@ -48,7 +48,7 @@
     {
       "id": "S1",
       "kind": "strategy",
-      "statement": "Check integrity across views (G9), offline interface parity (G12), policy and receipt freshness (G14), archive and report closure (G15), bounded transport and release checks (G18), and verification recipes (G19).",
+      "statement": "Check integrity across views (G9), offline interface parity (G12), policy and receipt freshness (G14), archive and report closure (G15), bounded transport and release checks (G18), verification recipes (G19) and the scope of recorded target and probe observations (G20).",
       "status": "supported",
       "undeveloped": false,
       "uninstantiated": false
@@ -104,13 +104,13 @@
     {
       "id": "Sn6",
       "kind": "solution",
-      "statement": "Archive comparison removes each observed key from the expected inventory set and emits a required failure row for every remaining unlisted expectation.",
+      "statement": "Archive comparison removes each observed key from the expected inventory set and emits a required failure row for every remaining unlisted expectation. Semantic dispatch requires a single selected declaration, refuses conflicts with existing members and supplies only matching inventory entries to the readers.",
       "status": "supported",
       "undeveloped": false,
       "uninstantiated": false,
       "evidence": {
         "path": "src/examine.rs",
-        "sha256": "sha256:74fc2158a3f95d49c8938997d220fb81357fb8c1d736aaf883ba290bc906dc59",
+        "sha256": "sha256:b079ec6965ad4dcc1b37d589e1a4fc36a46a67c6aef9f91b3322d6b0915ac8ba",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
@@ -435,13 +435,13 @@
     {
       "id": "Sn13",
       "kind": "solution",
-      "statement": "Parity tests verify cataloged artifacts and documentation workbenches against real originals and CLI contracts, and confirm byte-identical CLI and MCP examinations of GSN /2 cases and compliance records in a cleared environment.",
+      "statement": "Parity tests verify cataloged artifacts and documentation workbenches against real originals and CLI contracts, and confirm byte-identical CLI and MCP examinations of GSN /2 cases and compliance records in a cleared environment. The detached measurement and probe counterexamples require the same exit-1 findings from the CLI and both MCP transports.",
       "status": "supported",
       "undeveloped": false,
       "uninstantiated": false,
       "evidence": {
         "path": "tests/parity.rs",
-        "sha256": "sha256:80df8981d6e49a1fdca349f47a83ce2e2746b2bd085623ed1f02dcf19951eec8",
+        "sha256": "sha256:f710bb089baef7f27541a13c9407e8c5fc0231733145cc7254bcc5bef192f0c3",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
@@ -485,12 +485,12 @@
       "kind": "solution",
       "evidence": {
         "path": "src/verification_recipe.rs",
-        "sha256": "sha256:d5b2d255ee5e21692b23cb1875ba8098ee0d8f21b99e509e2797cad67d7cfeeb",
+        "sha256": "sha256:9fd821ec4f5310198ec3f434e5b7987aa0c04dfd3a18481588743833dfbcb55a",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
       },
-      "statement": "The Foundation decoder checks structure and authority declarations. CERT checks the outer recipe and inventory bindings, recorded inputs and outputs, pillar and strength constraints, reachability and unwinding. It enforces forbidden assumptions independently of any mechanical tie and checks separate agreement evidence for V5.",
+      "statement": "The recipe reader uses the shared inventory check before checking recorded inputs and outputs, pillar and strength constraints, reachability and unwinding. It enforces forbidden assumptions independently of any mechanical tie and checks separate agreement evidence for V5.",
       "status": "supported",
       "undeveloped": false,
       "uninstantiated": false
@@ -524,7 +524,7 @@
       "kind": "solution",
       "evidence": {
         "path": "src/repeat.rs",
-        "sha256": "sha256:882e8d904f68eeb1c29158ab64632bfbe877c01f4e25e1c2397a13681c062796",
+        "sha256": "sha256:12efff46865b7d99b2d6c03b94f8c775ca37da6249c71238ea3fabc0e7d97b03",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
@@ -638,7 +638,7 @@
       "kind": "solution",
       "evidence": {
         "path": "src/repeat.rs",
-        "sha256": "sha256:882e8d904f68eeb1c29158ab64632bfbe877c01f4e25e1c2397a13681c062796",
+        "sha256": "sha256:12efff46865b7d99b2d6c03b94f8c775ca37da6249c71238ea3fabc0e7d97b03",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
@@ -668,12 +668,12 @@
       "kind": "solution",
       "evidence": {
         "path": "src/frontend.rs",
-        "sha256": "sha256:0f42017fd4e4ea6d12dde566f64ed23d8512ada1c0ce691a728420fc6daff82b",
+        "sha256": "sha256:87b3ddfb4be9666ae81a2f4da7fe110982194cd01ddfaf5b8a7eab20a6505483",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
       },
-      "statement": "To support detached recipes, recipe_files can load the caller’s explicit key even when the selected inventory omits it. Loading those bytes alone cannot establish that the package lists that recipe.",
+      "statement": "The shared loader declaration_files can read the caller’s explicit key beside the selected inventory. The examiner must distinguish a declaration that pins that inventory directly from an unlisted substitute in an outer package.",
       "status": "supported",
       "undeveloped": false,
       "uninstantiated": false
@@ -713,6 +713,376 @@
       "kind": "goal",
       "claim_kind": "hypothesis",
       "statement": "A substitute recipe under an unlisted key could reuse a valid inner inventory and change the steps examined or executed.",
+      "status": "challenged",
+      "undeveloped": false,
+      "uninstantiated": false,
+      "defeated": true
+    },
+    {
+      "id": "G20",
+      "kind": "goal",
+      "claim_kind": "design_goal",
+      "statement": "For verify, analyze and validate, CERT requires bound originals, ordered observations and the declared environment level. Completion requires each scaled channel budget or exact paired control behavior and any declared timing budget. A simulation cannot satisfy a required bench or device observation.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false
+    },
+    {
+      "id": "Sn33",
+      "kind": "solution",
+      "evidence": {
+        "path": "src/declaration.rs",
+        "sha256": "sha256:078b1d73a9cd5d71693e41ef10112d95c80dcbd63eb434f1bf3be379213ddf38",
+        "kind": "design",
+        "dimension": "evidence_linked",
+        "class": "design_record"
+      },
+      "statement": "The same pin check binds each detached or packaged declaration. Provenance checks each original against the verified inventory. The required environment row stays unknown below the declared minimum.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false
+    },
+    {
+      "id": "Sn34",
+      "kind": "solution",
+      "evidence": {
+        "path": "src/capabilities.rs",
+        "sha256": "sha256:02a56aa9a186797505c4da8b395a428b2138fb46e7a5c57a5be6021948879390",
+        "kind": "design",
+        "dimension": "evidence_linked",
+        "class": "design_record"
+      },
+      "statement": "Capabilities distinguish the semantic purposes from native validation and expose both reader IDs, declaration byte limits, maximum channels and maximum stimuli.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false
+    },
+    {
+      "id": "Sn35",
+      "kind": "solution",
+      "evidence": {
+        "path": "src/target_measurement.rs",
+        "sha256": "sha256:d2318ce81e6a83ad811a580eadc8c5582940c7d3ea933a17d665e19581016f6d",
+        "kind": "design",
+        "dimension": "evidence_linked",
+        "class": "design_record"
+      },
+      "statement": "The reader takes CSV fields and JSON number spellings from ReGen, checks counters and applies Foundation fixed-point conversion to each channel. Missing, malformed and out-of-budget observations cannot complete the examination.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false
+    },
+    {
+      "id": "Sn36",
+      "kind": "solution",
+      "evidence": {
+        "path": "src/instrumentation_equivalence.rs",
+        "sha256": "sha256:93256706ade7d9205049bf59e58a4059f15d485a8c123dc0b364d664dcf2e4cc",
+        "kind": "design",
+        "dimension": "evidence_linked",
+        "class": "design_record"
+      },
+      "statement": "Foundation admits the build, isolation and authority declarations. Both ordered trace populations must equal the stimulus corpus before comparison. Functional differences and per-stimulus timing breaches fail independently.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false
+    },
+    {
+      "id": "Sn37",
+      "kind": "solution",
+      "evidence": {
+        "path": "tests/observations.rs",
+        "sha256": "sha256:40e8a62e6a317d1ce185c8383c0e6bdecb88a69726a2c58ba516ce00da78a13c",
+        "kind": "design",
+        "dimension": "evidence_linked",
+        "class": "design_record"
+      },
+      "statement": "Tests rebind counterexamples, including a one-unit decimal breach beyond binary floating-point precision, two traces with the same omission, each changed control field, missing durations, excess overhead and insufficient environments. Both sample formats honor the caller’s row limit and both readers reject incompatible database selections.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false
+    },
+    {
+      "id": "Sn38",
+      "kind": "solution",
+      "evidence": {
+        "path": "examples/verify_examples.py",
+        "sha256": "sha256:cc0575d8139ebfe92c77f8d7a5c00ffd1c4456ee31927ee37626dbb042bfcfaa",
+        "kind": "design",
+        "dimension": "evidence_linked",
+        "class": "design_record"
+      },
+      "statement": "The CLI examples check exit 0 for both controls and require exactly the environment unknown or the named behavioral divergence at exit 1. The checks compare populations and timing across the paired examples.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false
+    },
+    {
+      "id": "Sn39",
+      "kind": "solution",
+      "evidence": {
+        "path": "examples/target-measurement/target-required.json",
+        "sha256": "sha256:c472679e4bb425bfb92cc0400f12428c903ac6f3982f6326a670a7c208d430ba",
+        "kind": "design",
+        "dimension": "evidence_linked",
+        "class": "design_record"
+      },
+      "statement": "A SIL declaration can cite the same six in-budget samples as a passing simulation while requiring an embedded target.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false
+    },
+    {
+      "id": "Sn40",
+      "kind": "solution",
+      "evidence": {
+        "path": "examples/instrumentation-equivalence/probe-effect.jsonl",
+        "sha256": "sha256:7ed7427afe50fb60dc09e92fbc9b04c7344bc5517d65f98daaa8901950b55c05",
+        "kind": "design",
+        "dimension": "evidence_linked",
+        "class": "design_record"
+      },
+      "statement": "An instrumented trace can preserve stimulus order, deadlines and decisions while clearing the fault latch on the wrong-epoch stimulus.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false
+    },
+    {
+      "id": "Sn41",
+      "kind": "solution",
+      "evidence": {
+        "path": "docs/artifact-catalog.json",
+        "sha256": "sha256:1c4caf4897c8812694e05a505ba515d5f6b18d34d8c41485e1c87e5f8d500231",
+        "kind": "design",
+        "dimension": "evidence_linked",
+        "class": "design_record"
+      },
+      "statement": "The catalog identifies separate declarations for each control and counterexample. Its product entry identifies the argument revision and distinguishes design evidence from deployment judgment.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false
+    },
+    {
+      "id": "C2",
+      "kind": "context",
+      "cites": [
+        {
+          "path": "docs/requirements.md",
+          "sha256": "sha256:17d7b243f752ffce40edf6df26339de2e1e73e38bc8328feb18247ec642495ec"
+        },
+        {
+          "path": "examples/instrumentation-equivalence/coverage.jsonl",
+          "sha256": "sha256:bdc2ec2648b399507fab34c40e2cc865f09a725c387ef9db3c128c54c61844f8"
+        },
+        {
+          "path": "examples/instrumentation-equivalence/gate-coverage.img",
+          "sha256": "sha256:416277caffb72b7dfeab8123b771967177ce0f858faef171aa99072be3b97832"
+        },
+        {
+          "path": "examples/instrumentation-equivalence/gate-release.img",
+          "sha256": "sha256:db552c73477e2d2ca16706370cfabf817be663a28f20de01881e9012a9be8499"
+        },
+        {
+          "path": "examples/instrumentation-equivalence/instrumentation-equivalence.json",
+          "sha256": "sha256:f2c0a91932a7fc624f88248e8081ce79f4d6bfbd873e988fe858ce97499ccebd"
+        },
+        {
+          "path": "examples/instrumentation-equivalence/inventory.json",
+          "sha256": "sha256:3c0098510ca236bc6ce0d884e08de8d1359067dfb29ea0d4a2cd014c27906d7d"
+        },
+        {
+          "path": "examples/instrumentation-equivalence/probe-effect.json",
+          "sha256": "sha256:4ecb18b245a853ddbcb485a8c366b42f5261c1c34195fab624ca84b1a7e5473a"
+        },
+        {
+          "path": "examples/instrumentation-equivalence/release.jsonl",
+          "sha256": "sha256:e980fe8ffe0ca8557e675a844485c5b33193144dab7154cdce2d1d898bb68e5c"
+        },
+        {
+          "path": "examples/instrumentation-equivalence/stimuli.jsonl",
+          "sha256": "sha256:a5d102da23542a6b7abab1eb1d59ac324741966a001de4cbfc3d0f83bfcb5363"
+        },
+        {
+          "path": "examples/target-measurement/frames.csv",
+          "sha256": "sha256:f40d67a0372e6e6397812234830861585a062ebd239f65c722d2cecf6663783b"
+        },
+        {
+          "path": "examples/target-measurement/gate.img",
+          "sha256": "sha256:ee9bee6def9c5cdb8d7273ccdd4eefc89f4077859170e9be7c4f56c89e695e24"
+        },
+        {
+          "path": "examples/target-measurement/inventory.json",
+          "sha256": "sha256:66424f046bef963a3de53d94cf56990a23454b45a7497ed44b91cc00731a149f"
+        },
+        {
+          "path": "examples/target-measurement/restart.json",
+          "sha256": "sha256:ef483c6c6970b954bd9f12d794957036d1ba35769940cf1ffe41a5ec54f13b87"
+        },
+        {
+          "path": "examples/target-measurement/target-measurement.json",
+          "sha256": "sha256:e927c357c533d65079700ff65ff6c89f40a6b14a3f2ae9ed43b0fa665b4a56f4"
+        },
+        {
+          "path": "src/lib.rs",
+          "sha256": "sha256:6b17bb0a72e7a1111c303750c88d5cd8309d9c17d3ea17b4fa5033d9f8468ca0"
+        }
+      ],
+      "statement": "AC-14-5 and AC-14-6 concern the selected offline readers. The recorded scanner campaigns use synthetic images, samples and traces. The environment and isolation declarations identify the assumptions of each comparison. The examples establish neither physical execution nor clinical suitability.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false
+    },
+    {
+      "id": "C3",
+      "kind": "context",
+      "cites": [
+        {
+          "path": "docs/content/en/pages/architecture.md",
+          "sha256": "sha256:768a238138ba59c8bec4a108c875ab395e3a568bcc6d2e9495a621dbb5833d4d"
+        },
+        {
+          "path": "docs/content/en/pages/assessment.md",
+          "sha256": "sha256:c61b2e61daf013b7fd980821f8586e7c3f147c00c9129623bb76aa497d84d07c"
+        },
+        {
+          "path": "docs/content/en/pages/assumptions.md",
+          "sha256": "sha256:fadad3a523c2fa680c6e814da9bdd957d36b7ddd24833c2f6d107b044df6e807"
+        },
+        {
+          "path": "docs/content/en/pages/assurance-cases.md",
+          "sha256": "sha256:361f1cd059130c4b9e0ebd88b31ff1c7f084929cad212be5fb5191c67ea281ca"
+        },
+        {
+          "path": "docs/content/en/pages/examine.md",
+          "sha256": "sha256:ea31c34c80c82cac9bfec0ba73fd75664da14d1fdf2bb854f2fb5778290827cd"
+        },
+        {
+          "path": "docs/content/en/pages/examples.md",
+          "sha256": "sha256:fae8b69709fc6eab97eba1fc82e0ff3aea27ac3e0f2ebd2564dff63cf2892d43"
+        },
+        {
+          "path": "docs/content/en/pages/examples/amr.md",
+          "sha256": "sha256:8f7f0b298fa8497b4a6fdf9aebba3675ada65e411d83ad16441ce86666094740"
+        },
+        {
+          "path": "docs/content/en/pages/examples/automotive.md",
+          "sha256": "sha256:5d7d3e8e054367772761f4ba1bf1be02c0e6385406b4ea0e936b5606a9a092e9"
+        },
+        {
+          "path": "docs/content/en/pages/examples/cfs-monitor.md",
+          "sha256": "sha256:9f911ac1ea755058976df36c428e7dc7f9b34f2a79d13e00d10f743899c64407"
+        },
+        {
+          "path": "docs/content/en/pages/examples/fprime-health.md",
+          "sha256": "sha256:455cd5804e0e02516f89f57a71d3e137ccbae3e2d50c41d97d2846182c56653b"
+        },
+        {
+          "path": "docs/content/en/pages/examples/isolette.md",
+          "sha256": "sha256:cc7b87cb500151629de442d8773b9a02c328c78897cb61c44d3163e0b0492348"
+        },
+        {
+          "path": "docs/content/en/pages/examples/medical.md",
+          "sha256": "sha256:ba7debff3024447efee1374cf3f5dbb2fb178c885d9fa96c2a47b12e0aeb6fb2"
+        },
+        {
+          "path": "docs/content/en/pages/examples/satellite.md",
+          "sha256": "sha256:f633bfc49c323c8ec38cb14a94057281f7f8d8a75d583fe7ed54729a733597d0"
+        },
+        {
+          "path": "docs/content/en/pages/examples/score-delivery.md",
+          "sha256": "sha256:9ef593964854cc88957e003edaa804fa03bec31ea0e0dd65b1b006f24c417e96"
+        },
+        {
+          "path": "docs/content/en/pages/explore.md",
+          "sha256": "sha256:a950d13559bde1e1716a9e55c33b2420f7adc03b28ea9c699e0033e7b8da031a"
+        },
+        {
+          "path": "docs/content/en/pages/features.md",
+          "sha256": "sha256:f69f33d14ccd9bcf5cd099bfded8b07385b75acc85117ab1f0e54ea9f47696f5"
+        },
+        {
+          "path": "docs/content/en/pages/getting-started.md",
+          "sha256": "sha256:002603275e88eb302db8f043dac6bbabc03b8fc02edc78d2f93888df20956369"
+        },
+        {
+          "path": "docs/content/en/pages/glossary.md",
+          "sha256": "sha256:b6831512dd5e71d4e8157a447dad8bb79fe3cf7ea2f2392fdfbdbe07e7df7e80"
+        },
+        {
+          "path": "docs/content/en/pages/index.md",
+          "sha256": "sha256:18acf179f5b67d2b8b9ee090c4dfd3ae4d857dfdf940defcd24ea89e181795b7"
+        },
+        {
+          "path": "docs/content/en/pages/inputs.md",
+          "sha256": "sha256:c9c9986b3429d3754a326a864461d164cc48554991b3574310e50da9593fb0c4"
+        },
+        {
+          "path": "docs/content/en/pages/integrate.md",
+          "sha256": "sha256:35f422dc4539dbc5b064a71166279b8d033b8a6cafc51d566ba69c37a89f0c6d"
+        },
+        {
+          "path": "docs/content/en/pages/integration.md",
+          "sha256": "sha256:817dd179cf527d6d8c0f4a49528e8801b20c8ef34aecb89f7d352963ea96f407"
+        },
+        {
+          "path": "docs/content/en/pages/integrations.md",
+          "sha256": "sha256:88d2a7c6dcf2855228dda544a73f8aac9d6d9833e6e21a0223c77df38bbfc0ab"
+        },
+        {
+          "path": "docs/content/en/pages/library.md",
+          "sha256": "sha256:42b43ab90454d9feefabef3c4034ba2bf9acb11f9188060eb1a490159739d583"
+        },
+        {
+          "path": "docs/content/en/pages/product-case.md",
+          "sha256": "sha256:daebdcb09a3b5f4e4df132aa0759355f7cb57840fd4878203b4f36ab3e3c7bd1"
+        },
+        {
+          "path": "docs/content/en/pages/reference.md",
+          "sha256": "sha256:db2c8b8e2ce1d577a8ae6bca3b80152a14615b564edfbfa9fe3a8462ebf683a9"
+        },
+        {
+          "path": "docs/content/en/pages/repeat-verification.md",
+          "sha256": "sha256:54e73628f91cbb79d503d5cba3000da7fcb5de4b60f9f032b9a4a5ecbd9e4923"
+        },
+        {
+          "path": "docs/content/en/pages/scenarios.md",
+          "sha256": "sha256:ef89410136c9b05ce74333e3d8f745c18e6782f484a4e01bb462cdccf164d480"
+        },
+        {
+          "path": "docs/content/en/pages/setup.md",
+          "sha256": "sha256:9c5396ad784e36bd016bca70ff523d00a3133fa2b02ee4ae379013582d4ad0e2"
+        },
+        {
+          "path": "docs/content/en/pages/testing.md",
+          "sha256": "sha256:25ab07b5e0be3b2ce108abc3743b950402232c309a9ef6327976e542a65412fb"
+        },
+        {
+          "path": "docs/content/en/pages/transformation-receipts.md",
+          "sha256": "sha256:8a6fd81dac7533a798ff4909b1936b61e3baa166fbbe72bfe481d4d85ca657c7"
+        },
+        {
+          "path": "docs/content/en/pages/workflows.md",
+          "sha256": "sha256:e6d965e1ee40667aecc520545ef44cb3e1cad30fe36836dfb6d96b1e7b814f19"
+        },
+        {
+          "path": "examples/README.md",
+          "sha256": "sha256:98896f1bdc7abbb7e2f3567ed739639ffcbb7427d433df9895e5438797bebeaf"
+        },
+        {
+          "path": "examples/report-inputs/prepare.py",
+          "sha256": "sha256:b54c9eade2ff34bbbf838ed44cc76e50d76f5bf5c86a589644351e3e6a3f7933"
+        }
+      ],
+      "statement": "The manual links the selected reader, the scope of its claim and the project examples. The portable skipped-binary fixture illustrates a separate incomplete run. The shared Workflow publisher supplies the interactive project corpus.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false
+    },
+    {
+      "id": "CG10",
+      "kind": "goal",
+      "claim_kind": "hypothesis",
+      "statement": "Passing software budgets or matching decisions and timing could conceal a missing hardware observation or a probe-induced change to the control state, allowing an unwarranted pass.",
       "status": "challenged",
       "undeveloped": false,
       "uninstantiated": false,
@@ -1133,6 +1503,108 @@
       "kind": "challenges",
       "from": "Sn22",
       "to": "CG9"
+    },
+    {
+      "id": "L70",
+      "kind": "supported_by",
+      "from": "S1",
+      "to": "G20"
+    },
+    {
+      "id": "L71",
+      "kind": "supported_by",
+      "from": "G19",
+      "to": "Sn33"
+    },
+    {
+      "id": "L72",
+      "kind": "in_context_of",
+      "from": "G20",
+      "to": "C2"
+    },
+    {
+      "id": "L73",
+      "kind": "supported_by",
+      "from": "G20",
+      "to": "Sn6"
+    },
+    {
+      "id": "L74",
+      "kind": "supported_by",
+      "from": "G20",
+      "to": "Sn13"
+    },
+    {
+      "id": "L75",
+      "kind": "supported_by",
+      "from": "G20",
+      "to": "Sn33"
+    },
+    {
+      "id": "L76",
+      "kind": "supported_by",
+      "from": "G20",
+      "to": "Sn34"
+    },
+    {
+      "id": "L77",
+      "kind": "supported_by",
+      "from": "G20",
+      "to": "Sn35"
+    },
+    {
+      "id": "L78",
+      "kind": "supported_by",
+      "from": "G20",
+      "to": "Sn36"
+    },
+    {
+      "id": "L79",
+      "kind": "supported_by",
+      "from": "G20",
+      "to": "Sn37"
+    },
+    {
+      "id": "L80",
+      "kind": "supported_by",
+      "from": "G20",
+      "to": "Sn38"
+    },
+    {
+      "id": "L81",
+      "kind": "supported_by",
+      "from": "G12",
+      "to": "Sn41"
+    },
+    {
+      "id": "L82",
+      "kind": "in_context_of",
+      "from": "G12",
+      "to": "C3"
+    },
+    {
+      "id": "L83",
+      "kind": "challenges",
+      "from": "CG10",
+      "to": "G20"
+    },
+    {
+      "id": "L84",
+      "kind": "supported_by",
+      "from": "CG10",
+      "to": "Sn39"
+    },
+    {
+      "id": "L85",
+      "kind": "supported_by",
+      "from": "CG10",
+      "to": "Sn40"
+    },
+    {
+      "id": "L86",
+      "kind": "challenges",
+      "from": "Sn38",
+      "to": "CG10"
     }
   ],
   "authority_boundary": {
