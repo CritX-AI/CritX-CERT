@@ -8,7 +8,6 @@ publish = ["crates-io"]
 default-run = "critx-cert"
 description = "CritX CERT: supplied-evidence examination with explicit native provider composition"
 repository = "https://github.com/CritX-AI/critx-cert"
-homepage = "https://critx.ai/cert"
 documentation = "https://critx.ai/cert"
 readme = "README.crates.md"
 keywords = ["assurance", "audit", "workflow", "evidence", "critx"]
