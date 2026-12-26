@@ -45,8 +45,8 @@
       "family": "cert",
       "kind": "model",
       "source": "assurance-case.json",
-      "summary": "Inspect the complete GSN /2 goals, defeated ADD handoff challenge, and nineteen Solution bindings across eighteen SHA-256 originals.",
-      "boundary": "Repository verification records establish design and test properties; target deployment acceptance remains a separate human decision."
+      "summary": "Inspect revision 6, its four challenges and 31 solution bindings across 27 distinct originals.",
+      "boundary": "Repository records describe the tested design. Accountable engineers decide whether the evidence is sufficient for a target deployment."
     },
     {
       "id": "isolette-case",

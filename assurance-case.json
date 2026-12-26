@@ -2,12 +2,12 @@
   "format": "critx.assurance-case/2",
   "case": {
     "id": "critx-cert",
-    "title": "CritX CERT: read-only evidence examination",
-    "subject": "CritX CERT 0.3.0: inventories, Assurance-Driven Design handoffs, packet dependencies and attestations, saved reviews, run comparisons, test discovery, JUnit, Open Test Reporting and SARIF reports, CycloneDX SBOMs, requirement links, file coverage, workload decisions, tar archives, and GSN /2 sets",
+    "title": "CritX CERT offline examination and independent verification",
+    "subject": "CritX CERT 0.3.0 inventory, handoff, packet, review, report, verification recipe, run, archive, workload and assurance case examiners, the MCP transport and the CLI repeat command",
     "root_goal": "G1",
     "revision": {
-      "number": 5,
-      "predecessor_sha256": "sha256:72f2f4f95204228cfa718f34074a8f00090d4f57d813ff01ac1ace000c52e746"
+      "number": 6,
+      "predecessor_sha256": "sha256:36067113afd0a88bedf7d1d501e2db996d064cab3aa86a3f8da4b26ea6c79b0d"
     },
     "modules": []
   },
@@ -16,7 +16,7 @@
       "id": "G1",
       "kind": "goal",
       "claim_kind": "design_goal",
-      "statement": "For supplied inventories and frozen artifacts, CERT detects missing, failed, stale, or conflicting obligations offline without invoking producers or crediting incomplete handoffs as passes.",
+      "statement": "CERT checks supplied evidence offline without invoking producers. Only explicit CLI repetition can start a selected verifier, and parity requires fresh results on intact inputs.",
       "status": "supported",
       "undeveloped": false,
       "uninstantiated": false
@@ -32,7 +32,7 @@
     {
       "id": "A1",
       "kind": "assumption",
-      "statement": "On a trusted host with stable originals, the assessor selects examination purpose, inventories, readers, policy, comparison relations, and required target populations independently of supplied reports.",
+      "statement": "The assessor selects the inventory, readers, policies and expected populations independently. The host, filesystem, account and tools are trusted. A single writer controls the local state. Repetition assumes the selected tool and any project code it runs are suitable for the host and respect the work directory.",
       "status": "supported",
       "undeveloped": false,
       "uninstantiated": false
@@ -48,7 +48,7 @@
     {
       "id": "S1",
       "kind": "strategy",
-      "statement": "Confine reads to inventory-bound originals and evaluate completeness across archive and report closure (G15), receipt and policy freshness (G14), cross-view baseline and packet integrity (G9), and producer-free CLI/MCP parity (G12).",
+      "statement": "Check archive and report closure (G15), policy and receipt freshness (G14), cross-view integrity (G9), offline interface parity (G12), verification evidence (G16), independent execution (G17) and bounded input before evaluation (G18).",
       "status": "supported",
       "undeveloped": false,
       "uninstantiated": false
@@ -110,7 +110,7 @@
       "uninstantiated": false,
       "evidence": {
         "path": "src/examine.rs",
-        "sha256": "sha256:62503384e130ce72ae98a7e82bc5edb8d05cc966139131903df94f8dd8003f95",
+        "sha256": "sha256:584fca52adf1766ee959fecdb80afab301931e67dba6451c8013786c7af3ab34",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
@@ -128,13 +128,13 @@
     {
       "id": "Sn3",
       "kind": "solution",
-      "statement": "Report tests pair passing suites with unavailable gates, require unknown outcomes on disabled GoogleTest cases and expression filters, and check incomplete native and mapped SARIF runs.",
+      "statement": "Report tests check disabled and omitted test cases, incomplete SARIF invocations, CTest omissions, Cppcheck and Clang-Tidy locations, and undetermined CBMC and Kani properties despite a successful summary.",
       "status": "supported",
       "undeveloped": false,
       "uninstantiated": false,
       "evidence": {
         "path": "tests/tool_reports.rs",
-        "sha256": "sha256:f6ea1ffd780455c49551a26fddfbfdec573157049d862c750428dfb2a686f126",
+        "sha256": "sha256:18fa6cd89b05c70338f741109dc96e777e54e388db14511af1ad64f8b1885671",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
@@ -149,7 +149,7 @@
       "uninstantiated": false,
       "evidence": {
         "path": "src/report_policy.rs",
-        "sha256": "sha256:8496f3c17b581ff3d28018712012645613c98384a4506b889cf55c3859621e4d",
+        "sha256": "sha256:8ad82dbbe832465cbc5396e3064cb0921a8c068918f67c5778eb4e3494cbb4c0",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
@@ -251,7 +251,7 @@
       "uninstantiated": false,
       "evidence": {
         "path": "tests/support/db_receipt.rs",
-        "sha256": "sha256:1f4226ea505f02f795470c031600cc8db89432f9eba841a750189bfd0ce2287b",
+        "sha256": "sha256:1ae83a9fc117e505d221de0a481d65e09ff2ef3d30cba075572c8c3c3e13e824",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
@@ -441,11 +441,248 @@
       "uninstantiated": false,
       "evidence": {
         "path": "tests/parity.rs",
-        "sha256": "sha256:93ab7e6fce09b75d8d398e983c3e3a3a7a8edf54a71c8482334a2f86006b2b75",
+        "sha256": "sha256:80df8981d6e49a1fdca349f47a83ce2e2746b2bd085623ed1f02dcf19951eec8",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
       }
+    },
+    {
+      "id": "G16",
+      "kind": "goal",
+      "claim_kind": "design_goal",
+      "statement": "Explicit offline recipe examination withholds credit for missing or altered originals, unreported tests, incomplete diagnostics, undetermined properties and unsupported transfers from a model to code.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false
+    },
+    {
+      "id": "Sn20",
+      "kind": "solution",
+      "evidence": {
+        "path": "src/tool_report.rs",
+        "sha256": "sha256:815699d88740b7586fa2a30c12ba809a044374018edb2bfa067cb18e90f098c5",
+        "kind": "design",
+        "dimension": "evidence_linked",
+        "class": "design_record"
+      },
+      "statement": "The five built-in ReGen readers preserve CTest populations, Cppcheck and Clang-Tidy locations, CBMC and Kani property status, missing completion information and located mapping failures.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false
+    },
+    {
+      "id": "Sn21",
+      "kind": "solution",
+      "evidence": {
+        "path": "src/verification_recipe.rs",
+        "sha256": "sha256:150100b9c22f80914871e28e4af6aa7999496ada0eb591c5acbb98181780fa5d",
+        "kind": "design",
+        "dimension": "evidence_linked",
+        "class": "design_record"
+      },
+      "statement": "The Foundation decoder checks the recipe structure and authority boundary. CERT checks recorded bindings, pillar and strength constraints, requested reachability and unwinding, proof inputs and separate agreement evidence.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false
+    },
+    {
+      "id": "Sn22",
+      "kind": "solution",
+      "evidence": {
+        "path": "tests/verification.rs",
+        "sha256": "sha256:7d5b66ef72f369de4b9244fea5efd5475620058ecb6d36e28ec911701360b389",
+        "kind": "design",
+        "dimension": "evidence_linked",
+        "class": "design_record"
+      },
+      "statement": "Tests compare offline interfaces and challenge missing results, incorrect pins, authority assertions, sampled agreement, changed properties, stale output files, input mutation, tool selection, stream overflow and timeout on the tested host.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false
+    },
+    {
+      "id": "G17",
+      "kind": "goal",
+      "claim_kind": "design_goal",
+      "statement": "The independent repeat command requires explicit opt-in and caller-supplied executable paths. It withholds parity after input mutation, incomplete execution or changed semantic results.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false
+    },
+    {
+      "id": "Sn23",
+      "kind": "solution",
+      "evidence": {
+        "path": "src/repeat.rs",
+        "sha256": "sha256:dd5c3c6e1467014e54fa9697c8cb579a856d55e7a6694906e29354314cab5d09",
+        "kind": "design",
+        "dimension": "evidence_linked",
+        "class": "design_record"
+      },
+      "statement": "The CLI checks --allow-exec, all selected --tool mappings, any executable digest and the full inventory. It stages clean copies, bounds child execution, rechecks inputs and compares fresh and recorded outputs through common readers before replay admission.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false
+    },
+    {
+      "id": "Sn24",
+      "kind": "solution",
+      "evidence": {
+        "path": "src/cli.rs",
+        "sha256": "sha256:ca232b24a4e382c3331907d549cf1d8dce8a3fc5f5cf0daf5c38fec489883387",
+        "kind": "design",
+        "dimension": "evidence_linked",
+        "class": "design_record"
+      },
+      "statement": "The repeat subcommand routes explicit execution to a separate CLI entry point. The seven offline purposes retain the shared examiner.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false
+    },
+    {
+      "id": "G18",
+      "kind": "goal",
+      "claim_kind": "design_goal",
+      "statement": "MCP limits unfinished request frames before decoding. The release workflow checks bounded originals and the full case before publishing.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false
+    },
+    {
+      "id": "Sn25",
+      "kind": "solution",
+      "evidence": {
+        "path": "src/mcp/stdio.rs",
+        "sha256": "sha256:b84ef50eb0fea0cec6d0f42dc0a484441749b5e792a5f902454d509fc00364d6",
+        "kind": "design",
+        "dimension": "evidence_linked",
+        "class": "design_record"
+      },
+      "statement": "The input adapter counts bytes across reads, resets at newline and fails with InvalidData above 8 MiB. A unit test covers a full frame, a valid following request and an oversized stream without a delimiter.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false
+    },
+    {
+      "id": "Sn26",
+      "kind": "solution",
+      "evidence": {
+        "path": "tests/mcp.rs",
+        "sha256": "sha256:82235d3bbf708c46f24e911c27520529adab4926a334b09adc919c16c36c7e7d",
+        "kind": "design",
+        "dimension": "evidence_linked",
+        "class": "design_record"
+      },
+      "statement": "The server tests exercise valid initialization and verify that an oversized unterminated frame produces a nonzero exit and no protocol reply.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false
+    },
+    {
+      "id": "Sn27",
+      "kind": "solution",
+      "evidence": {
+        "path": "ci/cert_gate.py",
+        "sha256": "sha256:2a10399ce4225ffe4a42b931721907ac47806f64305ccbeeb906044fc64a4595",
+        "kind": "design",
+        "dimension": "evidence_linked",
+        "class": "design_record"
+      },
+      "statement": "The case gate bounds case size, file count, individual files and aggregate size and checks required SHA-256 bindings before submitting the inventory.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false
+    },
+    {
+      "id": "Sn28",
+      "kind": "solution",
+      "evidence": {
+        "path": ".github/workflows/release.yml",
+        "sha256": "sha256:deb0a3461f359f9d210fa52b2d0147cb5c36ca03dbd5e351ec776d3150205c39",
+        "kind": "design",
+        "dimension": "evidence_linked",
+        "class": "design_record"
+      },
+      "statement": "The release job builds the CLI with pinned siblings and checks the full assurance case before the registry publication step.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false
+    },
+    {
+      "id": "Sn29",
+      "kind": "solution",
+      "evidence": {
+        "path": "src/tool_report.rs",
+        "sha256": "sha256:815699d88740b7586fa2a30c12ba809a044374018edb2bfa067cb18e90f098c5",
+        "kind": "design",
+        "dimension": "evidence_linked",
+        "class": "design_record"
+      },
+      "statement": "A well-formed model-checking report can include undetermined properties despite an overall successful status.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false
+    },
+    {
+      "id": "Sn30",
+      "kind": "solution",
+      "evidence": {
+        "path": "src/repeat.rs",
+        "sha256": "sha256:dd5c3c6e1467014e54fa9697c8cb579a856d55e7a6694906e29354314cab5d09",
+        "kind": "design",
+        "dimension": "evidence_linked",
+        "class": "design_record"
+      },
+      "statement": "A copied inventory can contain the recorded product at the exact destination where a verifier is expected to write.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false
+    },
+    {
+      "id": "Sn31",
+      "kind": "solution",
+      "evidence": {
+        "path": "src/mcp/stdio.rs",
+        "sha256": "sha256:b84ef50eb0fea0cec6d0f42dc0a484441749b5e792a5f902454d509fc00364d6",
+        "kind": "design",
+        "dimension": "evidence_linked",
+        "class": "design_record"
+      },
+      "statement": "The transport accumulates a line before the application can check its decoded request size.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false
+    },
+    {
+      "id": "CG6",
+      "kind": "goal",
+      "claim_kind": "hypothesis",
+      "statement": "An overall success could hide a missing test or an undetermined model-checking property.",
+      "status": "challenged",
+      "undeveloped": false,
+      "uninstantiated": false,
+      "defeated": true
+    },
+    {
+      "id": "CG7",
+      "kind": "goal",
+      "claim_kind": "hypothesis",
+      "statement": "An unchanged recorded output could produce a false parity result when a tool writes nothing or changes its inputs.",
+      "status": "challenged",
+      "undeveloped": false,
+      "uninstantiated": false,
+      "defeated": true
+    },
+    {
+      "id": "CG8",
+      "kind": "goal",
+      "claim_kind": "hypothesis",
+      "statement": "A peer could exceed the frame budget indefinitely by withholding the newline.",
+      "status": "challenged",
+      "undeveloped": false,
+      "uninstantiated": false,
+      "defeated": true
     }
   ],
   "links": [
@@ -694,6 +931,150 @@
       "kind": "supported_by",
       "from": "G12",
       "to": "Sn13"
+    },
+    {
+      "id": "L39",
+      "kind": "supported_by",
+      "from": "S1",
+      "to": "G16"
+    },
+    {
+      "id": "L40",
+      "kind": "supported_by",
+      "from": "G16",
+      "to": "Sn3"
+    },
+    {
+      "id": "L41",
+      "kind": "supported_by",
+      "from": "G16",
+      "to": "Sn7"
+    },
+    {
+      "id": "L42",
+      "kind": "supported_by",
+      "from": "G16",
+      "to": "Sn20"
+    },
+    {
+      "id": "L43",
+      "kind": "supported_by",
+      "from": "G16",
+      "to": "Sn21"
+    },
+    {
+      "id": "L44",
+      "kind": "supported_by",
+      "from": "G16",
+      "to": "Sn22"
+    },
+    {
+      "id": "L45",
+      "kind": "supported_by",
+      "from": "S1",
+      "to": "G17"
+    },
+    {
+      "id": "L46",
+      "kind": "supported_by",
+      "from": "G17",
+      "to": "Sn22"
+    },
+    {
+      "id": "L47",
+      "kind": "supported_by",
+      "from": "G17",
+      "to": "Sn23"
+    },
+    {
+      "id": "L48",
+      "kind": "supported_by",
+      "from": "G17",
+      "to": "Sn24"
+    },
+    {
+      "id": "L49",
+      "kind": "supported_by",
+      "from": "S1",
+      "to": "G18"
+    },
+    {
+      "id": "L50",
+      "kind": "supported_by",
+      "from": "G18",
+      "to": "Sn25"
+    },
+    {
+      "id": "L51",
+      "kind": "supported_by",
+      "from": "G18",
+      "to": "Sn26"
+    },
+    {
+      "id": "L52",
+      "kind": "supported_by",
+      "from": "G18",
+      "to": "Sn27"
+    },
+    {
+      "id": "L53",
+      "kind": "supported_by",
+      "from": "G18",
+      "to": "Sn28"
+    },
+    {
+      "id": "L54",
+      "kind": "challenges",
+      "from": "CG6",
+      "to": "G16"
+    },
+    {
+      "id": "L55",
+      "kind": "supported_by",
+      "from": "CG6",
+      "to": "Sn29"
+    },
+    {
+      "id": "L56",
+      "kind": "challenges",
+      "from": "Sn3",
+      "to": "CG6"
+    },
+    {
+      "id": "L57",
+      "kind": "challenges",
+      "from": "CG7",
+      "to": "G17"
+    },
+    {
+      "id": "L58",
+      "kind": "supported_by",
+      "from": "CG7",
+      "to": "Sn30"
+    },
+    {
+      "id": "L59",
+      "kind": "challenges",
+      "from": "Sn22",
+      "to": "CG7"
+    },
+    {
+      "id": "L60",
+      "kind": "challenges",
+      "from": "CG8",
+      "to": "G18"
+    },
+    {
+      "id": "L61",
+      "kind": "supported_by",
+      "from": "CG8",
+      "to": "Sn31"
+    },
+    {
+      "id": "L62",
+      "kind": "challenges",
+      "from": "Sn26",
+      "to": "CG8"
     }
   ],
   "authority_boundary": {
