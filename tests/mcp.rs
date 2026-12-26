@@ -227,7 +227,7 @@ fn oversized_unterminated_request_fails_closed() {
         .unwrap();
     let result = child.wait_with_output().unwrap();
     assert_eq!(result.status.code(), Some(2));
-    assert!(result.stdout.is_empty());
+    assert_eq!(result.stdout.as_slice(), b"");
     assert!(
         String::from_utf8(result.stderr)
             .unwrap()

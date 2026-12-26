@@ -505,6 +505,35 @@ impl RunCheck<'_, '_> {
         }
         Ok(Some(whole_input))
     }
+    fn read_output(
+        &self,
+        b: &Bytes,
+        id: &str,
+        cache: &mut analysis::SupportCache,
+        out: &mut Examination,
+    ) -> ExamResult<Option<tool_report::Observations>> {
+        let Self { a, limits, .. } = self;
+        if tool_report::READERS.contains(&id) {
+            if tool_report::builtin(id).is_some() {
+                out.reader("regen-formats");
+            }
+            a.observe(b, id, limits)
+                .map(Some)
+                .map_err(|e| e.record(out))
+        } else {
+            if crate::measurement::READERS.contains(&id) {
+                out.reader("regen-core");
+            }
+            cache
+                .native(
+                    &reference(b, id),
+                    &ViewId::Attempt(a.r.key.clone()),
+                    a.outputs,
+                    limits,
+                )
+                .map(|()| None)
+        }
+    }
     fn outputs(
         &self,
         whole_input: bool,
@@ -552,27 +581,7 @@ impl RunCheck<'_, '_> {
                     );
                     continue;
                 };
-                let report = tool_report::READERS.contains(&id.as_str());
-                let result = if report {
-                    if tool_report::builtin(id).is_some() {
-                        out.reader("regen-formats");
-                    }
-                    a.observe(b, id, limits)
-                        .map(Some)
-                        .map_err(|e| e.record(out))
-                } else {
-                    if crate::measurement::READERS.contains(&id.as_str()) {
-                        out.reader("regen-core");
-                    }
-                    cache
-                        .native(
-                            &reference(b, id),
-                            &ViewId::Attempt(record.key.clone()),
-                            a.outputs,
-                            limits,
-                        )
-                        .map(|()| None)
-                };
+                let result = self.read_output(b, id, cache, out);
                 let obs = match result {
                     Ok(obs) => obs,
                     Err(e) if e.code != Code::Limit => {

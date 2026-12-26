@@ -7,7 +7,7 @@ pub const CONTRACT_VERSION: &str = "1";
 /// Compatible `major.minor` reader series accepted in recorded `critx.run/1` selections.
 pub const COMPATIBLE_READER_SERIES: &[&str] = &["0.2", "0.3"];
 
-/// Returns `true` when `version` is a strict `major.minor.patch` SemVer in
+/// Returns `true` when `version` is a strict `major.minor.patch` `SemVer` in
 /// [`COMPATIBLE_READER_SERIES`] and `build` matches `critx-cert@{version}`
 /// (with an optional `+<comma-separated-features>` suffix).
 #[must_use]
@@ -72,10 +72,8 @@ pub(crate) fn limits(l: &crate::Limits) -> serde_json::Value {
     let j = l.json;
     serde_json::json!({"max_files":a.max_files,"max_file_bytes":a.max_file_bytes,"max_total_bytes":a.max_total_bytes,"max_key_bytes":a.max_key_bytes,"max_component_bytes":a.max_component_bytes,"json":{"max_bytes":j.max_bytes,"max_depth":j.max_depth,"max_nodes":j.max_nodes,"max_string_bytes":j.max_string_bytes,"max_container_entries":j.max_container_entries}})
 }
-#[must_use]
-pub fn record() -> serde_json::Value {
-    use crate::tool_report::{PRESETS, READERS};
-    use critx_protocol::verification::{self, VERIFICATION_RECIPE_FORMAT};
+fn verify_readers() -> Vec<&'static str> {
+    use critx_protocol::verification::VERIFICATION_RECIPE_FORMAT;
     let mut verify = vec![
         VERIFICATION_RECIPE_FORMAT,
         "bytes",
@@ -96,6 +94,36 @@ pub fn record() -> serde_json::Value {
     if cfg!(feature = "transformation-receipts") {
         verify.push("critx-cert-transformation-input/1");
     }
+    verify
+}
+
+fn examination_limits() -> serde_json::Value {
+    use critx_protocol::verification;
+    let mut common = limits(&critx_wire::Limits::default());
+    if let Some(fields) = common.as_object_mut() {
+        fields.insert(
+            "add".into(),
+            serde_json::json!({
+                "max_bundle_bytes": critx_protocol::add::MAX_ADD_BUNDLE_BYTES
+            }),
+        );
+        fields.insert("verification".into(), serde_json::json!({
+            "max_recipe_bytes":verification::MAX_VERIFICATION_RECIPE_BYTES,
+            "max_steps":verification::MAX_STEPS,"max_argv":verification::MAX_ARGV,
+            "max_env":verification::MAX_ENV,"max_bindings_per_step":verification::MAX_BINDINGS_PER_STEP
+        }));
+        fields.insert("assurance_set".into(), crate::assurance_set::limits());
+        fields.insert("gsn".into(), crate::gsn::limits());
+    }
+    common
+}
+
+#[must_use]
+pub fn record() -> serde_json::Value {
+    use crate::tool_report::{PRESETS, READERS};
+    use critx_protocol::verification::VERIFICATION_RECIPE_FORMAT;
+    let verify = verify_readers();
+    let common = examination_limits();
     let mut analyze = vec![
         VERIFICATION_RECIPE_FORMAT,
         critx_protocol::review::FORMAT,
@@ -132,22 +160,6 @@ pub fn record() -> serde_json::Value {
     if cfg!(feature = "db-snapshots") {
         validate.push("critx-cert-db-stream-input/1");
         native.push("critx-cert-db-stream-input/1");
-    }
-    let mut common = limits(&critx_wire::Limits::default());
-    if let Some(fields) = common.as_object_mut() {
-        fields.insert(
-            "add".into(),
-            serde_json::json!({
-                "max_bundle_bytes": critx_protocol::add::MAX_ADD_BUNDLE_BYTES
-            }),
-        );
-        fields.insert("verification".into(), serde_json::json!({
-            "max_recipe_bytes":verification::MAX_VERIFICATION_RECIPE_BYTES,
-            "max_steps":verification::MAX_STEPS,"max_argv":verification::MAX_ARGV,
-            "max_env":verification::MAX_ENV,"max_bindings_per_step":verification::MAX_BINDINGS_PER_STEP
-        }));
-        fields.insert("assurance_set".into(), crate::assurance_set::limits());
-        fields.insert("gsn".into(), crate::gsn::limits());
     }
     let mut report = native.clone();
     report.extend_from_slice(crate::workload::READERS);

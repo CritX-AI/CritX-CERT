@@ -4,7 +4,7 @@ use crate::{ArtifactSet, Bytes, Code, ExamResult, Limits, Refusal, examine::inva
 use regen_formats::report_map::{self, BuiltinFormat};
 use serde::Serialize;
 use serde_json::{Value, json};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 pub const READERS: &[&str] = &[
     "sarif@2.1.0",
@@ -173,7 +173,7 @@ pub fn read(
             (None, Some(format)) => report_map::map_builtin(
                 format,
                 body,
-                &Default::default(),
+                &BTreeMap::new(),
                 &budget,
                 &regen_core::NeverCancel,
             ),
@@ -257,7 +257,7 @@ fn mapped_run(reader: &str, r: report_map::Report) -> ExamResult<ReportRun> {
             &mut source,
         )?;
         if matches!(reader, "cbmc-json" | "kani-json")
-            && source["kind"] == "review"
+            && source.get("kind").and_then(Value::as_str) == Some("review")
             && let Some(rule) = id.last()
         {
             run.omissions.insert((*rule).to_owned());
