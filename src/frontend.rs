@@ -474,7 +474,7 @@ pub fn evaluate(
         inventory: input_files.inventory.clone(),
         gsn,
         preset: options.preset.clone().or_else(|| {
-            (purpose == Purpose::Test && matches!(reader, Some("junit" | "nextest-junit")))
+            (purpose == Purpose::Test && reader.is_some_and(crate::tool_report::test_reader))
                 .then(|| "required-tests-passed".to_owned())
         }),
         lint_context: options.lint_context.as_ref().map(bytes).transpose()?,

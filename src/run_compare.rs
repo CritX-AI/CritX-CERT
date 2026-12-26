@@ -554,6 +554,9 @@ impl RunCheck<'_, '_> {
                 };
                 let report = tool_report::READERS.contains(&id.as_str());
                 let result = if report {
+                    if tool_report::builtin(id).is_some() {
+                        out.reader("regen-formats");
+                    }
                     a.observe(b, id, limits)
                         .map(Some)
                         .map_err(|e| e.record(out))
@@ -841,9 +844,7 @@ impl RunCheck<'_, '_> {
             for (key, id) in keys {
                 let both = old_a.output(role, key).zip(a.output(role, key));
                 let ok = if let Some((x, y)) = both {
-                    if relation == "member-outcomes"
-                        && matches!(id.as_str(), "junit" | "nextest-junit")
-                    {
+                    if relation == "member-outcomes" && tool_report::test_reader(id) {
                         if let Some(entry) = [old_a, a]
                             .iter()
                             .find(|attempt| !attempt.catalog_bound)

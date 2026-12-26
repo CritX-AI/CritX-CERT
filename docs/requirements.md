@@ -38,5 +38,6 @@ Each design decision (DD) groups the acceptance criteria (AC) cited by CERT test
 | ID | Shall | Acceptance | Strength |
 | --- | --- | --- | --- |
 | AC-14-1 | The MCP transport shall reject a frame exceeding 8 MiB before decoding, even without a newline. | `critx-cert::mcp::oversized_unterminated_request_fails_closed` checks the server exit and diagnostic. | ![](ranks/v2.svg) `V2` |
+| AC-14-2 | Built-in CTest, Clang-Tidy, Cppcheck, CBMC and Kani readers shall retain scope, omissions, locations and mapping faults and withhold credit for incomplete results. | `critx-cert::tool_reports::verification_mappers_preserve_scope_locations_and_unverified_properties` checks the report and preset paths. | ![](ranks/v2.svg) `V2` |
 
 **Verification strength:** ![](ranks/v2.svg) `V2` — Example-tested.

@@ -210,14 +210,14 @@ pub(crate) fn apply(
     } = population;
     let tests = preset == "required-tests-passed";
     if !tool_report::PRESETS.contains(&preset)
-        || tests == (obs.reader == "sarif@2.1.0")
+        || tests != tool_report::test_reader(&obs.reader)
         || (tests && !scope.is_empty())
         || (!tests && !discovered.is_empty())
     {
         return Err(invalid("/preset"));
     }
     out.reader("critx-cert");
-    if obs.mapping.is_some() {
+    if obs.mapped() {
         out.reader("regen-formats");
     }
     for b in scope {
@@ -536,7 +536,7 @@ fn scan_population(
         for row in &run.rows {
             let (status, reason) = finding(row)?;
             if status == Outcome::Fail {
-                unresolved |= !locate_error(row, obs.mapping.is_some(), &keys, &mut errors);
+                unresolved |= !locate_error(row, obs.mapped(), &keys, &mut errors);
             }
             unresolved |= status == Outcome::Unknown;
             out.row("finding", &json!(row.id).to_string(), status, reason, ev());

@@ -655,3 +655,71 @@ fn mapped_sarif_aborted_invocation_never_earns_pass() {
         }
     }
 }
+
+/// Verifies: AC-14-2
+#[test]
+fn verification_mappers_preserve_scope_locations_and_unverified_properties() {
+    let ctest = br#"<Site><Testing><TestList><Test>ok</Test><Test>lost</Test></TestList><Test Status="passed"><Name>ok</Name></Test><Test Status="notrun"><Name>skip</Name></Test></Testing></Site>"#;
+    let cpp = br#"<results version="2"><errors><error id="bounds" severity="error" msg="index"><location file="a.cc" line="2"/></error></errors></results>"#;
+    let tidy = b"a.cc:2:1: error: index [bounds]";
+    let cbmc = br#"{"properties":[{"property":"p","status":"UNKNOWN"}],"cProverStatus":"SUCCESS"}"#;
+    let kani =
+        br#"{"checks":[{"property":"p","status":"UNDETERMINED"}],"verification":"SUCCESSFUL"}"#;
+    for (reader, body) in [
+        ("ctest-xml", ctest.as_slice()),
+        ("cppcheck-xml", cpp),
+        ("clang-tidy", tidy),
+        ("cbmc-json", cbmc),
+        ("kani-json", kani),
+    ] {
+        let f = Files::from([
+            ("report".into(), body.to_vec()),
+            ("a.cc".into(), b"\nint i;".to_vec()),
+        ]);
+        let mut s = Selection {
+            subjects: vec![binding("report", body, reader)],
+            ..Default::default()
+        };
+        let report = evaluate(Purpose::Report, &s, &f).unwrap();
+        assert!(
+            report
+                .readers
+                .iter()
+                .any(|r| r.build == "regen-formats@2.2.0")
+        );
+        let run = &report.options["reports"][0]["observations"]["runs"][0];
+        let row = &run["rows"][0];
+        if reader == "ctest-xml" {
+            assert_eq!(run["completed_subjects"], json!(["ok"]));
+            assert_eq!(run["omissions"], json!(["lost", "skip"]));
+            assert_eq!(run["completion"], false);
+            s.preset = Some("required-tests-passed".into());
+        } else {
+            if reader.ends_with("-json") {
+                assert_eq!(run["completion"], false);
+                assert_eq!(run["omissions"], json!(["p"]));
+                assert_eq!(row["source"]["kind"], "review");
+            } else {
+                assert!(run["completion"].is_null());
+                assert_eq!(row["locations"][0]["file"]["value"], "a.cc");
+                assert_eq!(row["outcomes"], json!(["error"]));
+            }
+            s.scan_subjects.push(Bytes::of(key("a.cc"), &f["a.cc"]));
+            s.preset = Some("lint-ratchet".into());
+            assert!(!evaluate(Purpose::Assess, &s, &f).unwrap().complete());
+            s.preset = Some("no-error-findings".into());
+        }
+        let assessment = evaluate(Purpose::Assess, &s, &f).unwrap();
+        assert!(!assessment.complete());
+        if matches!(reader, "clang-tidy" | "cppcheck-xml") {
+            assert!(
+                assessment
+                    .obligations
+                    .iter()
+                    .any(|o| o.target == "a.cc" && o.outcome == Outcome::Fail)
+            );
+        }
+        let r = observations(reader, b"broken input").unwrap_err();
+        assert!(r.pointer.starts_with("/mapping/"), "{r:?}");
+    }
+}

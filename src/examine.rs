@@ -817,6 +817,20 @@ fn examine_selected(
                     return Err(invalid("/guidelines_case"));
                 }
             }
+            Purpose::Report if tool_report::READERS.contains(&r.format.as_str()) => {
+                let obs = tool_report::read(&r.format, &raw(r), None, set, limits)?;
+                out.reader("critx-cert");
+                if obs.mapped() {
+                    out.reader("regen-formats");
+                }
+                out.options
+                    .entry("reports".into())
+                    .or_insert_with(|| serde_json::json!([]))
+                    .as_array_mut()
+                    .ok_or_else(|| invalid("/options/reports"))?
+                    .push(serde_json::json!({"observations":obs}));
+                out.row("report", r.key.as_str(), Outcome::Pass, "decoded", ev());
+            }
             Purpose::Test | Purpose::Assess
                 if tool_report::READERS.contains(&r.format.as_str()) =>
             {

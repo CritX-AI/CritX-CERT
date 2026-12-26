@@ -139,6 +139,7 @@ pub fn record() -> serde_json::Value {
     }
     let mut report = native.clone();
     report.extend_from_slice(crate::workload::READERS);
+    report.extend_from_slice(READERS);
     report.push(crate::sbom::FORMAT);
     report.push(crate::otr::FORMAT);
     let mut assess = native.clone();
@@ -160,6 +161,7 @@ pub fn record() -> serde_json::Value {
         critx_protocol::Run::FORMAT,
         "junit",
         "nextest-junit",
+        "ctest-xml",
         crate::otr::FORMAT,
     ];
     let discovery = ["nextest-population", crate::report_policy::DISCOVERY];
@@ -186,5 +188,5 @@ pub fn record() -> serde_json::Value {
         .collect::<BTreeSet<_>>()
         .into_iter()
         .collect();
-    serde_json::json!({"format":"critx-cert-capabilities/1","version":env!("CARGO_PKG_VERSION"),"contract_version":CONTRACT_VERSION,"compatible_reader_series":COMPATIBLE_READER_SERIES,"supported_formats":supported_formats,"result":crate::FORMAT,"presentations":["json","text","junit"],"purposes":{"audit":[critx_wire::INVENTORY_FORMAT],"report":report,"assess":assess,"analyze":analyze,"validate":validate,"verify":verify,"test":test_formats},"review_selection":selection,"gsn_selection":gsn,"assurance_case_check":check,"validate_native":native,"output_validators":READERS.iter().chain(&native).copied().collect::<Vec<_>>(),"mapping":{"sources":["json","jsonl","yaml","toml"],"dialects":["sarif@2.1.0","junit"]},"tool_readers":READERS,"discovery":discovery,"policy_presets":PRESETS,"relations":["exact-bytes","member-outcomes"],"carriers":carriers,"limits":{"examination":common,"cli":"examination","mcp_root":{"input":"examination","max_output_bytes":67_108_864},"mcp_inline":{"max_files":65536,"max_file_bytes":4_194_304,"max_total_bytes":67_108_864,"max_output_bytes":67_108_864}},"authority":"not_established"})
+    serde_json::json!({"format":"critx-cert-capabilities/1","version":env!("CARGO_PKG_VERSION"),"contract_version":CONTRACT_VERSION,"compatible_reader_series":COMPATIBLE_READER_SERIES,"supported_formats":supported_formats,"result":crate::FORMAT,"presentations":["json","text","junit"],"purposes":{"audit":[critx_wire::INVENTORY_FORMAT],"report":report,"assess":assess,"analyze":analyze,"validate":validate,"verify":verify,"test":test_formats},"review_selection":selection,"gsn_selection":gsn,"assurance_case_check":check,"validate_native":native,"output_validators":READERS.iter().chain(&native).copied().collect::<Vec<_>>(),"mapping":{"sources":["json","jsonl","yaml","toml"],"dialects":["sarif@2.1.0","junit"]},"tool_readers":READERS,"discovery":discovery,"policy_presets":PRESETS,"relations":["exact-bytes","member-outcomes"],"carriers":carriers,"limits":{"examination":common,"cli":"examination","max_stdio_frame_bytes":8_388_608,"mcp_root":{"input":"examination","max_output_bytes":67_108_864},"mcp_inline":{"max_files":65536,"max_file_bytes":4_194_304,"max_total_bytes":67_108_864,"max_output_bytes":67_108_864}},"authority":"not_established"})
 }

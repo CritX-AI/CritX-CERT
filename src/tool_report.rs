@@ -1,11 +1,36 @@
 //! Readers observe supplied originals. No URI resolution, normalized intermediate file or policy decision.
+//! Implements: AC-14-2
 use crate::{ArtifactSet, Bytes, Code, ExamResult, Limits, Refusal, examine::invalid};
-use regen_formats::report_map;
+use regen_formats::report_map::{self, BuiltinFormat};
 use serde::Serialize;
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
 
-pub const READERS: &[&str] = &["sarif@2.1.0", "junit", "nextest-junit"];
+pub const READERS: &[&str] = &[
+    "sarif@2.1.0",
+    "junit",
+    "nextest-junit",
+    BuiltinFormat::CTestXml.as_str(),
+    BuiltinFormat::CppcheckXml.as_str(),
+    BuiltinFormat::ClangTidy.as_str(),
+    BuiltinFormat::CbmcJson.as_str(),
+    BuiltinFormat::KaniJson.as_str(),
+];
+
+pub(crate) fn builtin(reader: &str) -> Option<BuiltinFormat> {
+    BuiltinFormat::named(reader).filter(|format| READERS.contains(&format.as_str()))
+}
+
+pub(crate) fn test_reader(reader: &str) -> bool {
+    matches!(reader, "junit" | "nextest-junit" | "ctest-xml")
+}
+
+impl Observations {
+    pub(crate) fn mapped(&self) -> bool {
+        self.mapping.is_some() || builtin(&self.reader).is_some()
+    }
+}
+
 pub const PRESETS: &[&str] = &["no-error-findings", "lint-ratchet", "required-tests-passed"];
 
 #[derive(Debug, Serialize)]
@@ -35,7 +60,7 @@ pub struct Row {
 /// `ReGen`'s located mapping diagnostic, with the original inputs it describes.
 #[derive(Debug, Serialize)]
 pub struct MappingFault {
-    pub mapping: Bytes,
+    pub mapping: Option<Bytes>,
     pub raw: Bytes,
     pub code: &'static str,
     pub mapping_line: Option<usize>,
@@ -69,7 +94,7 @@ impl From<ReadError> for Refusal {
                     Code::MalformedInput
                 },
                 Some(if f.next == "fix_mapping" {
-                    f.mapping.key
+                    f.mapping.unwrap_or(f.raw).key
                 } else {
                     f.raw.key
                 }),
@@ -135,7 +160,7 @@ pub fn read(
     if body.len() > limits.json.max_bytes {
         return Err(Refusal::new(Code::Limit, Some(raw.key.clone()), "/report_bytes").into());
     }
-    let runs = if let Some(m) = mapping {
+    let runs = if mapping.is_some() || builtin(reader).is_some() {
         let budget = report_map::MapLimits {
             mapping_bytes: limits.json.max_bytes,
             report_bytes: limits.json.max_bytes,
@@ -144,59 +169,36 @@ pub fn read(
             work: limits.json.max_nodes.saturating_mul(4),
             ..Default::default()
         };
-        let r = report_map::apply(set.bind_bytes(m)?, body, &budget, &regen_core::NeverCancel)
-            .map_err(|e| {
-                ReadError::Mapping(Box::new(MappingFault {
-                    mapping: m.clone(),
-                    raw: raw.clone(),
-                    code: e.code,
-                    mapping_line: e.mapping_line,
-                    byte_offset: e.offset,
-                    next: e.mapping_next_action().unwrap_or("fix_report"),
-                    limit: e.map_limit.map(regen_core::MapLimit::name),
-                }))
-            })?;
-        if reader != r.dialect {
+        let mapped = match (mapping, builtin(reader)) {
+            (None, Some(format)) => report_map::map_builtin(
+                format,
+                body,
+                &Default::default(),
+                &budget,
+                &regen_core::NeverCancel,
+            ),
+            (Some(m), None) => {
+                report_map::apply(set.bind_bytes(m)?, body, &budget, &regen_core::NeverCancel)
+            }
+            _ => return Err(invalid("/mapping/dialect").into()),
+        }
+        .map_err(|e| {
+            ReadError::Mapping(Box::new(MappingFault {
+                mapping: mapping.cloned(),
+                raw: raw.clone(),
+                code: e.code,
+                mapping_line: e.mapping_line,
+                byte_offset: e.offset,
+                next: e.mapping_next_action().unwrap_or("fix_report"),
+                limit: e.map_limit.map(regen_core::MapLimit::name),
+            }))
+        })?;
+        if mapping.is_some() && mapped.dialect != reader {
             return Err(invalid("/mapping/dialect").into());
         }
-        let names = |values: &[report_map::Selected]| {
-            values
-                .iter()
-                .map(|v| {
-                    v.value
-                        .as_str()
-                        .map(str::to_owned)
-                        .ok_or_else(|| invalid("/scope"))
-                })
-                .collect::<ExamResult<_>>()
-        };
-        let mut run = ReportRun {
-            completion: r
-                .completion
-                .as_ref()
-                .map(|v| v.value.as_bool().ok_or_else(|| invalid("/completion")))
-                .transpose()?,
-            completed_subjects: r.completed_subjects.as_deref().map(names).transpose()?,
-            omissions: names(r.omissions.as_deref().unwrap_or_default())?,
-            source: json!({"completion":r.completion,"completed_subjects":r.completed_subjects,"omissions":r.omissions,"limits":r.limits}),
-            rows: vec![],
-        };
+        let mut run = mapped_run(reader, mapped)?;
         if reader == "sarif@2.1.0" && mapped_sarif_invocation_failed(body, limits)? {
             run.completion = Some(false);
-        }
-        for row in r.rows {
-            let mut source = json!({"bytes":row.bytes,"fields":row.fields});
-            let (id, status) = mapped_fields(
-                reader,
-                |k| row.fields.get(k).map(|field| &field.value),
-                &mut source,
-            )?;
-            run.rows.push(Row {
-                id: id.into_iter().map(str::to_owned).collect(),
-                outcomes: vec![status.into()],
-                locations: json!(row.locations),
-                source,
-            });
         }
         vec![run]
     } else {
@@ -223,12 +225,72 @@ pub fn read(
         .map_err(|_| Refusal::new(Code::Limit, Some(raw.key.clone()), "/output_bytes"))?;
     Ok(observations)
 }
+fn mapped_run(reader: &str, r: report_map::Report) -> ExamResult<ReportRun> {
+    let names = |values: &[report_map::Selected]| {
+        values
+            .iter()
+            .map(|v| {
+                v.value
+                    .as_str()
+                    .map(str::to_owned)
+                    .ok_or_else(|| invalid("/scope"))
+            })
+            .collect::<ExamResult<_>>()
+    };
+    let mut run = ReportRun {
+        completion: r
+            .completion
+            .as_ref()
+            .map(|v| v.value.as_bool().ok_or_else(|| invalid("/completion")))
+            .transpose()?,
+        completed_subjects: r.completed_subjects.as_deref().map(names).transpose()?,
+        omissions: names(r.omissions.as_deref().unwrap_or_default())?,
+        source: json!({"completion":r.completion,"completed_subjects":r.completed_subjects,"omissions":r.omissions,"limits":r.limits}),
+        rows: vec![],
+    };
+
+    for row in r.rows {
+        let mut source = json!({"bytes":row.bytes,"fields":row.fields});
+        let (id, status) = mapped_fields(
+            reader,
+            |k| row.fields.get(k).map(|field| &field.value),
+            &mut source,
+        )?;
+        if matches!(reader, "cbmc-json" | "kani-json")
+            && source["kind"] == "review"
+            && let Some(rule) = id.last()
+        {
+            run.omissions.insert((*rule).to_owned());
+        }
+        run.rows.push(Row {
+            id: id.into_iter().map(str::to_owned).collect(),
+            outcomes: vec![status.into()],
+            locations: json!(row.locations),
+            source,
+        });
+    }
+
+    Ok(run)
+}
+
 fn mapped_fields<'a>(
     reader: &str,
     get: impl Fn(&str) -> Option<&'a Value>,
     source: &mut Value,
 ) -> ExamResult<(Vec<&'a str>, &'a str)> {
     let slot = |key: &str| get(key).and_then(Value::as_str);
+    if reader == "ctest-xml" {
+        return Ok((
+            vec![
+                "ctest",
+                "",
+                slot("full_name")
+                    .or_else(|| slot("case"))
+                    .ok_or_else(|| invalid("/case"))?,
+            ],
+            slot("outcome").ok_or_else(|| invalid("/outcome"))?,
+        ));
+    }
     if reader == "junit" {
         let mut status = slot("outcome").ok_or_else(|| invalid("/outcome"))?;
         if status == "passed"
@@ -258,7 +320,10 @@ fn mapped_fields<'a>(
     } else {
         result_metadata(source, &get)?;
         Ok((
-            vec![slot("driver").unwrap_or(""), slot("rule").unwrap_or("")],
+            vec![
+                slot("driver").or_else(|| slot("harness")).unwrap_or(""),
+                slot("rule").unwrap_or(""),
+            ],
             slot("level").ok_or_else(|| invalid("/level"))?,
         ))
     }
