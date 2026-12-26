@@ -732,6 +732,18 @@ fn examine_selected(
         let [subject] = s.subjects.as_slice() else {
             return Err(invalid("/subjects"));
         };
+        // A detached recipe has no entry in its own pinned inventory. When
+        // an outer package lists it, that original binding is mandatory.
+        if members
+            .get(&subject.key)
+            .is_some_and(|(b, _)| **b != raw(subject))
+        {
+            return Err(Refusal::new(
+                Code::BindingMismatch,
+                Some(subject.key.clone()),
+                "/subjects",
+            ));
+        }
         let body = cache.bind(subject, &ViewId::Delivery, set)?;
         let verified = rows
             .iter()

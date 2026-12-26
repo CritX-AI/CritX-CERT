@@ -110,7 +110,7 @@
       "uninstantiated": false,
       "evidence": {
         "path": "src/examine.rs",
-        "sha256": "sha256:584fca52adf1766ee959fecdb80afab301931e67dba6451c8013786c7af3ab34",
+        "sha256": "sha256:b13afdfffe3b8f64787d68ab2a10e81a7129c0eff65f43c22b73e895b37e93ad",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
@@ -491,12 +491,12 @@
       "kind": "solution",
       "evidence": {
         "path": "tests/verification.rs",
-        "sha256": "sha256:7d5b66ef72f369de4b9244fea5efd5475620058ecb6d36e28ec911701360b389",
+        "sha256": "sha256:d77f4be21fc758d1bae6e49748155a77084601e8bdf5fba861decdc10ecf652a",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
       },
-      "statement": "Tests compare offline interfaces and challenge missing results, incorrect pins, authority assertions, sampled agreement, changed properties, stale output files, input mutation, tool selection, stream overflow and timeout on the tested host.",
+      "statement": "Tests compare offline interfaces and challenge missing results, incorrect pins, recipe substitution, authority assertions, sampled agreement, changed properties, stale output files, input mutation, tool selection, stream overflow and timeout on the tested host.",
       "status": "supported",
       "undeveloped": false,
       "uninstantiated": false
@@ -584,7 +584,7 @@
       "kind": "solution",
       "evidence": {
         "path": "ci/cert_gate.py",
-        "sha256": "sha256:2a10399ce4225ffe4a42b931721907ac47806f64305ccbeeb906044fc64a4595",
+        "sha256": "sha256:25acfa2492cacd2c24d70c10f02f44b14815a86d5ed1f8431ac8c6f54440f1f5",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"

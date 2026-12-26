@@ -559,3 +559,26 @@ fn explicit_lint_context_matches_only_bound_primary_sites() {
         assert_eq!(result.complete(), ok, "{result:?}");
     }
 }
+
+/// Verifies: AC-14-3
+#[test]
+fn outer_inventory_binds_the_packaged_recipe() {
+    let (mut f, mut recipe) = package("junit", PASS);
+    let inputs = f.remove("inventory.json").unwrap();
+    f.insert("inputs.json".into(), inputs);
+    recipe["inventory"]["key"] = json!("inputs.json");
+    f.insert("recipe".into(), serde_json::to_vec(&recipe).unwrap());
+    seal(&mut f);
+    assert!(
+        examine_recipe(&f, &recipe, Purpose::Verify)
+            .unwrap()
+            .complete()
+    );
+    recipe["id"] = json!("substitution");
+    assert_eq!(
+        examine_recipe(&f, &recipe, Purpose::Verify)
+            .unwrap_err()
+            .code,
+        Code::BindingMismatch
+    );
+}

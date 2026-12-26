@@ -47,14 +47,14 @@ pub mod archive;
 pub mod capabilities;
 #[cfg(feature = "cli")]
 pub mod cli;
-#[cfg(feature = "cli")]
-mod repeat;
 #[cfg(any(feature = "cli", feature = "mcp"))]
 mod frontend;
 #[cfg(feature = "mcp")]
 pub mod mcp;
 #[cfg(any(feature = "cli", feature = "mcp"))]
 mod output;
+#[cfg(feature = "cli")]
+mod repeat;
 #[cfg(feature = "review-graph")]
 pub mod review;
 fn sha256_text(bytes: &[u8]) -> String {
