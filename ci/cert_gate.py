@@ -12,6 +12,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from typing import NoReturn
 
 SAFE_KEY = re.compile(r"^[A-Za-z0-9_./-]+$")
 SHA256_HEX = re.compile(r"^[0-9a-f]{64}$")
@@ -21,7 +22,7 @@ MAX_FILE_BYTES = 268_435_456
 MAX_TOTAL_BYTES = 4_294_967_296
 
 
-def fail(message: str) -> "NoReturn":
+def fail(message: str) -> NoReturn:
     print(f"cert_gate: error: {message}", file=sys.stderr, flush=True)
     raise SystemExit(1)
 
@@ -166,12 +167,14 @@ def check_case(args: argparse.Namespace) -> None:
 
 def check_junit(args: argparse.Namespace) -> None:
     cert = resolve_cert(args.cert)
+    if args.discovery.is_symlink():
+        fail(f"refusing symlinked test discovery manifest: {args.discovery}")
+    if args.report.is_symlink():
+        fail(f"refusing symlinked JUnit report: {args.report}")
     discovery = args.discovery.resolve()
     report = args.report.resolve()
-    if not discovery.is_file():
-        fail(f"missing test discovery manifest: {discovery}")
-    if not report.is_file():
-        fail(f"missing JUnit report: {report}")
+    hash_bounded_file(discovery, MAX_FILE_BYTES, f"discovery:{discovery}")
+    hash_bounded_file(report, MAX_FILE_BYTES, f"junit:{report}")
     with tempfile.TemporaryDirectory(prefix="critx-cert-junit-") as tmp:
         stage = Path(tmp).resolve()
         shutil.copyfile(discovery, stage / "discovery.json")
