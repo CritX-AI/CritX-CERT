@@ -9,7 +9,7 @@ parent_title = "CERT"
 crumb = "Crate features and limits"
 +++
 
-Enabling `cli` builds `critx-cert` with the [strict GSN `/2` case gate](/cert/assurance-cases/#case-check), inventory audits, wire-packet and review analyzers, CycloneDX SBOM and Open Test Reporting verifiers, and JUnit/SARIF report presets. Enable optional reader features only for the additional artifact formats your assessment examines; standard `critx.review/1` analysis requires zero extra features beyond the core library.
+Enabling `cli` builds `critx-cert` with the [strict GSN `/2` case gate](/cert/assurance-cases/#case-check), inventory audits, wire-packet and review analyzers, CycloneDX SBOM and Open Test Reporting verifiers, and [verification recipe checks](/cert/repeat-verification/). Enable optional reader features only for the additional artifact formats your assessment examines; standard `critx.review/1` analysis requires zero extra features beyond the core library.
 
 ## Select binary and library targets
 
@@ -18,7 +18,7 @@ Enabling `cli` builds `critx-cert` with the [strict GSN `/2` case gate](/cert/as
 | Target | Cargo feature flags | Included surface |
 | --- | --- | --- |
 | Rust library (`critx_cert`) | `--no-default-features --lib` | Pure in-memory examiner with zero CLI, filesystem, or async runtime dependencies. |
-| CLI (`critx-cert`) | `--features cli` | Clap command parser and confined directory reads (`rustix` / `libc` on Unix, `winapi-util` on Windows). |
+| CLI (`critx-cert`) | `--features cli` | Confined directory reads and a separate `repeat` command for caller-selected tools. |
 | MCP server (`critx-cert-mcp`) | `--no-default-features --features mcp` | JSON-RPC stdio server (`rmcp`, `tokio`, `base64`) supporting `--root` and inline `artifacts`. |
 | Combined CLI and MCP | `--features cli,mcp` | Both frontends backed by the identical examination kernel. |
 

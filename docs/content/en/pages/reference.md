@@ -35,7 +35,20 @@ For focused analysis without the whole-case gate wrapper, run `critx-cert analyz
 | `analyze KEY --input INVENTORY` | Examines `critx.review/1` packages against `--requirements`, [witnessed dispatch pins](#examine-a-delegated-review), `critx-wire.packet/1` bundles, GSN cases/sets, [ADD handoffs](#add-bundle), review graphs, or recorded runs. |
 | `validate KEY --input INVENTORY [--reader FORMAT]` | Verifies lifecycle relationships (`plan`, `run`, `decision`, `release`) across caller-selected views (keeping external files byte-bound unless `--native KEY=FORMAT` is passed), or checks a [case set](#assurance-set) or [ADD handoff](#add-bundle). |
 | `verify KEY --input INVENTORY --reader FORMAT` | Verifies raw byte agreement, [ADD handoffs](#add-bundle), [`critx.assurance-set/1`](#assurance-set), proof bindings (`critx-native/2`, never V5 code equivalence), `critx.run/1` comparisons, [`critx.durable-handoff/1`](#verify-a-durable-handoff), ReGen conversion/workload/rollout records, [CycloneDX SBOMs](#cyclonedx-sbom), [Open Test Reporting XML](#open-test-reporting), tar archives, or transformation receipts. |
-| `test KEY --input INVENTORY [--run KEY ...]` | Reconciles `junit` or `nextest-junit` reports against `--discovery` under `required-tests-passed`, evaluates [`otr@1` event histories](#open-test-reporting), or compares stage attempts. |
+| `test KEY --input INVENTORY [--run KEY ...]` | Reconciles `ctest-xml`, `junit` or `nextest-junit` reports against `--discovery` under `required-tests-passed`, evaluates [`otr@1` event histories](#open-test-reporting), or compares stage attempts. |
+
+## Verification recipes and independent repetition
+
+`verify`, `analyze` and `validate` accept a single `--reader critx.verification-recipe/1` subject with `--input INVENTORY`. The caller selects the recipe key relative to the inventory directory. The recipe can sit beside its pinned inventory or appear with it in a larger inventoried package. Every input and recorded output must match an inventory entry. Use `--discovery KEY` or `--lint-context KEY` to apply a list or baseline bound in the relevant step’s inputs.
+
+```sh
+critx-cert verify verification.json --reader critx.verification-recipe/1 --input delivery/inventory.json
+critx-cert repeat verification.json --input delivery/inventory.json --step c-bounds --allow-exec --tool cbmc=/opt/verification/bin/cbmc-driver --timeout-secs 180 --format text
+```
+
+[Repeat verification steps](/cert/repeat-verification/) describes the driver and output contracts. The CLI accepts `--step ID` and `--tool DRIVER=ABS_PATH` multiple times. Omit `--step` to select the whole recipe. Use `--work-dir NEW_DIR` to keep isolated files and `--format json`, `text` or `junit` for the result. The timeout defaults to 300 seconds with a maximum of 3,600. Each process stream has a 16 MiB ceiling.
+
+`repeat` returns a Verify examination with `options.mode` set to `independent_repeat`. Each step reports the Foundation replay verdict and the recorded and fresh output digests. A Foundation `Pass` appears as `IndependentParity`. Execution requires both `--allow-exec` and an explicit executable per selected driver. An unmet step exits `1`. A missing opt-in or invalid executable exits `2` before execution. MCP and `examine()` expose only offline examination.
 
 ## Inventory resolution and isolated views
 
@@ -168,6 +181,15 @@ Open Test Reporting XML (`otr@1`)
 Parses bounded Open Test Reporting event XML (`0.1.0`, `0.2.0`, `git/...`, or unprefixed `<events>`), refusing DTDs, processing instructions, unknown entities, duplicate `<started>` IDs, parent cycles, and orphan or duplicate `<finished>` tags. Any `FAILED` node fails the examination; any `SKIPPED` or `ABORTED` node, or zero leaf tests, remains `unknown`; only a closed non-empty tree with every node `SUCCESSFUL` passes.
 
 ## JUnit, SARIF, lint ratchets, runs, and packets
+
+`report` records observations in `options.reports`. Use `test` or `assess` to apply a preset. The built-in readers below use ReGen 2.2.0 directly without `--mapping`.
+
+| Reader | Input and decision boundary |
+| --- | --- |
+| `ctest-xml` | Read a CTest dashboard report. The `required-tests-passed` preset retains omitted and skipped tests, even when other results pass. |
+| `cppcheck-xml`, `clang-tidy` | Read XML v2, text diagnostics or exported fixes. Use `--scan-subject KEY` to bind reported locations. A diagnostic stream alone leaves scan completion unknown under `no-error-findings` and `lint-ratchet`. |
+| `cbmc-json`, `kani-json` | Read model-checking outcomes, including violated and undetermined properties. Use a recipe to check required properties, reachability and unwinding. |
+
 
 - **JUnit (`junit`, `nextest-junit`).** Under `required-tests-passed`, `skipped` or `unavailable` discovery suites emit required `unknown` rows, nextest filter mismatches emit `filtered_out`, and execution attributes (`status="run"`, `result="completed"`, `disabled="false"`, `skipped="false"`, `executed="true"`, `enabled="true"`) must confirm execution or yield `not_executed`.
 - **SARIF (`sarif@2.1.0`).** Under `no-error-findings` and `lint-ratchet`, error findings fail, producer-suppressed errors stay `unknown` (`suppressed_error_unreviewed`), `open`/`review` kinds yield `review_required`, and `executionSuccessful: false` or tool error notifications emit `reported_incomplete`. Clearing absent baseline sites under `lint-ratchet` requires a `whole-input` completed Clippy run matching target, exact features, and `scan_subjects`, plus bound single-attribute `#[expect]` / `cfg_attr` ranges for justification classification.

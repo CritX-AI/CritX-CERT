@@ -9,7 +9,25 @@ parent_title = "CERT"
 crumb = "Reports, SBOMs, and runs"
 +++
 
-Use these executable procedures to verify how CERT separates passing evidence from skipped suites, unexamined scan targets, incomplete SBOM compositions, blocked workload projections, and unwitnessed reviews. Run each command from the CERT checkout root with `critx-cert` on your `PATH`; unless noted otherwise, commands run identically in PowerShell and POSIX shells.
+A CTest run that skips a suite and a bounded proof that leaves a property unverified both need follow-up. Read the original reports first, then compare them with the required population.
+
+## Examine C, C++ and Rust reports
+
+For a delivery with a CMake build, C and C++ diagnostics and a Rust proof harness, select the matching readers directly.
+
+```sh
+critx-cert test reports/ctest.xml --reader ctest-xml --input delivery/inventory.json --discovery discovery.json
+critx-cert report reports/cppcheck.xml --reader cppcheck-xml --input delivery/inventory.json
+critx-cert report reports/tidy.yaml --reader clang-tidy --input delivery/inventory.json
+critx-cert report reports/cbmc.json --reader cbmc-json --input delivery/inventory.json
+critx-cert report reports/kani.json --reader kani-json --input delivery/inventory.json
+```
+
+Inspect the reported locations and the scope in `completed_subjects` and `omissions`. A successful decode can expose a failing property. [Examine the recipe](/cert/repeat-verification/) to check the required properties and the exact input revision before repeating any step.
+
+For an existing repository, retain the baseline and source items for each configuration. The [lint comparison](#assess-a-lint-baseline) identifies new diagnostics and entries that remain listed after a fix. For an external assessment, place the same files in a separate delivery directory and leave the assessed checkout untouched.
+
+Run the remaining commands from the CERT checkout root with `critx-cert` on your `PATH`.
 
 ## Audit a flat inventory
 
@@ -83,14 +101,14 @@ critx-cert test tests/fixtures/compliance/events-otr-1.xml --reader otr@1 --form
 critx-cert report tests/fixtures/compliance/sbom-cyclonedx-1.6.json --reader cyclonedx@1.6 --format text
 ```
 
-3. Check a ten-format ReGen deployment projection receipt (`critx.workload-review/2`) such as `critx-workflow infra` consumes before provisioning verification runners, together with ReGen `/2` conversion metrics from the S-CORE exchange. Expect exit `0` (`Pass: projection-only-review` and `Pass` on `native`); blocked dispositions, failed secret screens, port/mount conflicts, or `applied: true` fail closed:
+3. Check a ten-format ReGen deployment projection receipt (`critx.workload-review/2`) such as `critx-workflow infra` consumes before provisioning verification runners, together with ReGen `/2` conversion metrics from a transferred requirements package. Expect exit `0` (`Pass: projection-only-review` and `Pass` on `native`); blocked dispositions, failed secret screens, port/mount conflicts, or `applied: true` fail closed:
 
 ```sh
 critx-cert report tests/fixtures/compliance/workload-review-v2.json --reader critx.workload-review/2 --format text
 critx-cert report examples/score-exchange/delivery/after/receive-metrics.json --reader regen.transformation-metrics/2 --format text
 ```
 
-For inventory-bound requirement traces (`critx.trace-plan/1`) and integer basis-point source coverage (`critx.coverage-report/1`), pass `--input INVENTORY` under `critx-cert verify` as shown in the [cFS monitor](/cert/examples/cfs-monitor/) and [F Prime Health](/cert/examples/fprime-health/) workbenches.
+For inventory-bound requirement traces (`critx.trace-plan/1`) and integer basis-point source coverage (`critx.coverage-report/1`), pass `--input INVENTORY` under `critx-cert verify` as shown in the [monitoring requirements](/cert/examples/cfs-monitor/) and [health-check coverage](/cert/examples/fprime-health/) workbenches.
 
 :::heading level=2 id=compare-two-recorded-runs
 Compare two recorded runs

@@ -9,7 +9,13 @@ parent_title = "CERT"
 crumb = "Verification and formal bounds"
 +++
 
-Cross-check [CERT's GSN `/2` product case](/cert/product-case/) against the exact requirement matrix (`docs/requirements.md`), bounded Kani proof records (`proofs/results.md`), and integration suites for your target triple and enabled crate features. Passing design tests on one host never substitute for native observations on another [qualified platform](/cert/getting-started/#supported-systems).
+A verification reader can accept a well-formed file and still miss an untested subject. Check that the examiner withholds credit for omitted members and that a repeated step cannot reuse a recorded file.
+
+```sh
+cargo --config ci/cargo-siblings.toml test --locked --offline --all-features --test verification --test tool_reports
+```
+
+The tests use synthetic originals and local test executables. They exercise the reader and comparison logic. A passing result supplies no new proof about a delivered C, C++ or Rust program.
 
 ## Trace examiner invariants to tests and bounded proofs
 
@@ -19,6 +25,9 @@ Cross-check [CERT's GSN `/2` product case](/cert/product-case/) against the exac
 | Can delivery bytes silently stand in for an absent baseline? | `docs/requirements.md` (`AC-04-3`) and `tests/acceptance.rs` | Exercises isolated `Baseline`, `Attempt`, and `Delivery` views alongside explicit `--native` content validators. |
 | Which frozen kernel bytes did Kani verify? | `proofs/results.md` and `tests/proof_digests.rs` | Verifies exact SHA-256 digests across 26 bounded Kani harnesses (`src/attest.rs` unwind 4, `src/promotion.rs` unwind 6, `src/kernels.rs` unwind 22) and Lean 4 specifications without re-executing Kani. |
 | Do CLI and MCP run offline without ambient producers? | `G12` / `Sn13` (`tests/parity.rs`) and `examples/verify_examples.py` | Runs `critx-cert` and `critx-cert-mcp` with cleared environments in isolated temp directories over GSN `/2`, OTR, CycloneDX, and ReGen workload originals. |
+| Can a report hide an unverified property? | `AC-14-2` and `AC-14-3` in [the product case](/cert/product-case/) and `docs/requirements.md` | Exercises all five ReGen mappings, proof receipt checks and offline parity for the recipe reader. |
+| Can a step pass with a stale output or changed input? | `AC-14-4` in `tests/verification.rs` | Unix CLI tests check opt-in, tool paths, post-run input hashes, fresh results, timeouts and stream limits. |
+| Can an unterminated request grow without bound? | `AC-14-1` in `src/mcp/stdio.rs` and `tests/mcp.rs` | Checks newline reset and rejection above 8 MiB before request decoding. |
 
 ## Run the feature-matrix and trace checks
 
@@ -58,7 +67,7 @@ critx-regen verify --root ../cert-manual --source docs
 Reproduce the saved project examinations
 :::
 
-1. Compile `critx-cert` with `--all-features` and run `examples/verify_examples.py` to check catalog bindings, all eight flagship workbench diagrams (including verbatim GSN node/link parity between `examples/isolette.md` and `examples/isolette-assurance/case.json`), the saved Isolette and Eclipse S-CORE canonical examination digests, and all five tampered S-CORE transfer variants. Expect exit `0`:
+1. Build `critx-cert` with `--all-features` and run the example checker. It compares catalog bindings, diagram nodes and links, saved examination digests and altered transfer variants. Expect exit `0`.
 
 ```sh
 python3 examples/verify_examples.py --cert target/debug/critx-cert

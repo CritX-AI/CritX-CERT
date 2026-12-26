@@ -11,6 +11,8 @@ crumb = "Architecture"
 
 CERT enforces a strict receiving-side boundary: the caller supplies the examination purpose, expected population, policy, and sealed [`critx.inventory/1`](term:inventory) views, and one shared Rust library evaluates them into canonical `critx.examination/1` obligations or a structured refusal. Supplied artifacts are inert data (`AoU-6`); no input record can select a reader, override a policy, open a network socket, or start a producer executable.
 
+[Independent repetition](/cert/repeat-verification/) is a separate CLI operation. It verifies all inventory entries, stages each selected step in a clean directory and passes recorded and fresh outputs through the same offline readers. The caller supplies both the opt-in and each executable path.
+
 Select **Examine** below (or focus it and press **Shift+Enter**) to trace how discovery reconciliation catches a skipped binary, or open **Readers** to inspect the Foundation and ReGen crates behind each check.
 
 ```regen-diagram
@@ -21,7 +23,7 @@ Select **Examine** below (or focus it and press **Shift+Enter**) to trace how di
   "views":[
     {
       "id":"interfaces", "title":"Who selects the evidence?",
-      "description":"The caller supplies both the question and the originals. No path runs a producer.",
+      "description":"The caller supplies both the question and the originals. The offline examiner never runs a producer.",
       "layout":{"kind":"architecture","direction":"down","groups":[
         {"id":"entry","label":"Caller"}, {"id":"library","label":"critx-cert"}
       ]}, "size":"fit",
@@ -87,7 +89,7 @@ Select **Examine** below (or focus it and press **Shift+Enter**) to trace how di
 
 - **ReGen 2.2** performs deterministic two-way format conversions and multi-hop chains across documents, requirements, and ten deployment/IaC/CM formats, models startup waves statically, and renders four-depth trace and architecture diagrams.
 - **CritX Workflow 0.2** orchestrates runner and verification-infrastructure setup (`critx-workflow infra`, consuming ReGen's deployment transformations), executes frozen plans via `critx-runners`, dispatches isolated cross-family critics (`critx-workflow delegate`), records line-bound Review Studio judgments and lossless conversation context, and packages `critx-workflow handoff` directories.
-- **CritX CERT 0.2** depends only on `critx-wire`, `critx-protocol`, and ReGen's format/verification crates, never on Workflow or runner binaries. It evaluates inventories, packets, GSN `/2` cases and `/1` sets, test/coverage/SARIF/SBOM reports, durable handoff journals, and ReGen conversion or deployment receipts completely offline.
+- **CritX CERT 0.3** depends only on `critx-wire`, `critx-protocol`, and ReGen's format/verification crates, never on Workflow or runner binaries. It evaluates inventories, packets, GSN `/2` cases and `/1` sets, test/coverage/SARIF/SBOM reports, durable handoff journals, and ReGen conversion or deployment receipts completely offline.
 
 ## Separate byte identity, population coverage, and view isolation
 

@@ -9,7 +9,13 @@ parent_title = "CERT"
 crumb = "CI and MCP"
 +++
 
-Run `critx-cert` in CI jobs when original artifacts are staged on disk, launch `critx-cert-mcp` for coding agents and review harnesses communicating over JSON-RPC stdio, or [call `critx_cert::examine` directly in Rust](/cert/library/). All three entry points execute the exact same examination kernel and produce byte-identical canonical `critx.examination/1` JSON.
+A CI job that captures only the final exit code loses the distinction between an omitted result and a refused request. Keep the canonical JSON alongside the exact delivery and reader selection.
+
+```sh
+critx-cert verify verification.json --reader critx.verification-recipe/1 --input delivery/inventory.json --format json > recorded.json
+```
+
+The same offline examination is available through [Rust](/cert/library/) and MCP. To compare a fresh result, run [`critx-cert repeat`](/cert/repeat-verification/) in a separate CLI job with caller-selected tools and retain its output separately. The MCP operation list excludes execution.
 
 ## Preserve canonical JSON and exit codes in CI scripts
 
@@ -91,4 +97,4 @@ Check transport and parser bounds
 | Rooted MCP (`--root`) | `limits.examination` subject to [confined file rules](/cert/getting-started/#files) | 64 MiB per response |
 | Inline MCP (`artifacts`) | Up to 65,536 entries, 4 MiB per file, 64 MiB aggregate | 64 MiB per response |
 
-Inspect `limits.examination.json` in `capabilities` for exact JSON byte, nesting-depth, node-count, string, and container ceilings. Over stdio, `critx-cert-mcp` also enforces a 16 MiB per-line JSON-RPC frame ceiling (including Base64 overhead) and drops oversized frames prior to dispatch; use `--root` for multi-megabyte bundles rather than splitting or reformatting sealed files.
+Inspect `limits.examination.json` in `capabilities` for the parser budgets. The MCP server closes the stream as soon as one JSON-RPC frame exceeds 8 MiB, even if the sender never writes a newline. Count encoded bytes, including Base64 overhead, before the newline. Use `--root` for larger deliveries so the request contains only the selection.
