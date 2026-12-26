@@ -182,7 +182,7 @@ dependencies = [
 
 [[package]]
 name = "critx-cert"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "critx-protocol",
  "critx-wire",
@@ -798,7 +798,7 @@ dependencies = [
 
 [[package]]
 name = "regen-build"
-version = "2.1.1"
+version = "2.2.0"
 dependencies = [
  "regen-core",
  "regen-formats",
@@ -809,7 +809,7 @@ dependencies = [
 
 [[package]]
 name = "regen-core"
-version = "2.1.1"
+version = "2.2.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -818,7 +818,7 @@ dependencies = [
 
 [[package]]
 name = "regen-db"
-version = "2.1.1"
+version = "2.2.0"
 dependencies = [
  "regen-core",
  "serde",
@@ -827,11 +827,12 @@ dependencies = [
 
 [[package]]
 name = "regen-formats"
-version = "2.1.1"
+version = "2.2.0"
 dependencies = [
  "regen-core",
  "regen-vendor-granit-parser",
  "regen-vendor-serde-saphyr",
+ "regex",
  "serde",
  "serde_json",
  "toml",
