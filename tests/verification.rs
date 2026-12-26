@@ -220,7 +220,12 @@ fn check_offline_frontends(files: &Files, entry: &str, input: &str, exit: i32) {
             .unwrap();
         let request = json!({"operation":op,"entry":entry,"options":{"input":input,"reader":FORMAT},"artifacts":artifacts});
         let (code, record) = mcp::evaluate(serde_json::from_value(request).unwrap(), None);
-        assert_eq!(i32::from(code), exit, "{}", String::from_utf8_lossy(&record));
+        assert_eq!(
+            i32::from(code),
+            exit,
+            "{}",
+            String::from_utf8_lossy(&record)
+        );
         assert_eq!(cli.status.code(), Some(exit));
         assert_eq!(cli.stdout, record);
         if exit == 2 {
@@ -236,23 +241,25 @@ fn assert_recipe_mismatch(error: &Refusal, entry: &str) {
     assert_eq!(error.next, critx_wire::Action::SupplyArtifact);
 }
 
-/// Verifies: AC-14-3
-#[test]
-fn v5_requires_separate_proved_agreement_on_matching_inputs() {
+fn proof_package(assumptions: &[&str]) -> (Files, Value, Value) {
     let (mut f, mut recipe) = package("critx-proof-receipt/1", "");
     let artifact = |id: &str| json!({"id":id,"format":"raw","bytes":id.len(),"digest":critx_wire::sha256_digest(id.as_bytes())});
-    let inputs = [
-        "config",
-        "model",
-        "observation",
-        "source",
-        "statement",
-        "tool",
-    ]
-    .map(|id| {
-        f.insert(id.into(), id.as_bytes().to_vec());
-        Bytes::of(key(id), id.as_bytes())
-    });
+    let inputs: Vec<_> = assumptions
+        .iter()
+        .copied()
+        .chain([
+            "config",
+            "model",
+            "observation",
+            "source",
+            "statement",
+            "tool",
+        ])
+        .map(|id| {
+            f.insert(id.into(), id.as_bytes().to_vec());
+            Bytes::of(key(id), id.as_bytes())
+        })
+        .collect();
     let mut receipt: Value =
         serde_json::from_str(include_str!("support/reports/proof.json")).unwrap();
     receipt["inputs"] = json!([artifact("config"), artifact("source")]);
@@ -264,13 +271,46 @@ fn v5_requires_separate_proved_agreement_on_matching_inputs() {
     receipt["execution"]["observation"] = artifact("observation");
     receipt["execution"]["started_at_ms"] = json!(1);
     receipt["execution"]["completed_at_ms"] = json!(2);
+    let assumptions: Vec<_> = assumptions.iter().copied().map(artifact).collect();
+    receipt["assumptions"] = json!(assumptions);
+    receipt["execution"]["assumptions_checked"] = json!(assumptions);
     let primary = serde_json::to_vec(&receipt).unwrap();
     f.insert("result".into(), primary.clone());
     let step = &mut recipe["steps"][0];
     step["inputs"] = json!(inputs);
     step["outputs"][0]["recorded"] = json!(Bytes::of(key("result"), &primary));
-    step["pillar"] = json!("prover");
     step["requirements"] = json!(["property:theorem"]);
+    recipe["inventory"] = json!(seal(&mut f));
+    (f, recipe, receipt)
+}
+
+/// Verifies: AC-14-3
+#[test]
+fn v4_enforces_forbidden_assumptions_without_mechanical_tie() {
+    let (files, mut recipe, _) = proof_package(&["assumed-bound"]);
+    let step = &mut recipe["steps"][0];
+    step["pillar"] = json!("model_check");
+    step["strength"] = json!("V4");
+    step["tool"]["driver"] = json!("cbmc");
+    step["formal"] = json!({"require_unwinding_assertions":false,"require_reachability_cover":false,
+        "forbid_sorry_axioms":false,"require_mechanical_tie":false});
+    let allowed = examine_recipe(&files, &recipe, Purpose::Verify).unwrap();
+    assert!(allowed.complete(), "{:?}", allowed.obligations);
+
+    recipe["steps"][0]["formal"]["forbid_sorry_axioms"] = json!(true);
+    let result = examine_recipe(&files, &recipe, Purpose::Verify).unwrap();
+    assert!(!result.complete());
+    let output = &result.options["steps"][0]["outputs"][0];
+    let reason: Value = serde_json::from_str(output["reason"].as_str().unwrap()).unwrap();
+    assert_eq!(reason["pointer"], "/proof/theorem_or_axioms");
+}
+
+/// Verifies: AC-14-3
+#[test]
+fn v5_requires_separate_proved_agreement_on_matching_inputs() {
+    let (mut f, mut recipe, mut receipt) = proof_package(&[]);
+    let step = &mut recipe["steps"][0];
+    step["pillar"] = json!("prover");
     step["strength"] = json!("V5");
     step["tool"]["driver"] = json!("lean");
     step["formal"] = json!({"require_unwinding_assertions":false,"require_reachability_cover":false,

@@ -519,6 +519,10 @@ impl Inspection<'_> {
         {
             return Err(invalid("/proof/incomplete"));
         }
+        if step.formal.as_ref().is_some_and(|f| f.forbid_sorry_axioms) && !p.assumptions.is_empty()
+        {
+            return Err(invalid("/proof/theorem_or_axioms"));
+        }
         if step.strength == Strength::V5
             || step
                 .formal
