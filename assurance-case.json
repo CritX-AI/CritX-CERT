@@ -6,8 +6,8 @@
     "subject": "CritX CERT 0.3.0 inventory, handoff, packet, review, report, verification recipe, target measurement, instrumentation equivalence, run, archive, workload and assurance case examiners, the MCP transport and the CLI repeat command",
     "root_goal": "G1",
     "revision": {
-      "number": 8,
-      "predecessor_sha256": "sha256:870849a31802178699baafc46b35a51cd62f9ba9a752fdc1bb41d7510fdf6d1c"
+      "number": 9,
+      "predecessor_sha256": "sha256:c4e13c7e56227ff8e1ea72b34f7ec9a7a43ec5493a31f2cec54da9a7ca67c5db"
     },
     "modules": []
   },
@@ -451,7 +451,7 @@
       "id": "G19",
       "kind": "goal",
       "claim_kind": "design_goal",
-      "statement": "Offline examination and CLI repetition check the same recipe bindings. When the caller supplies an outer inventory, it must bind the recipe key and bytes as well as the recipe’s input inventory.",
+      "statement": "Offline examination and CLI repetition check the same recipe bindings. When the caller supplies an outer inventory, it must bind the recipe key and bytes as well as the recipe\u2019s input inventory.",
       "status": "supported",
       "undeveloped": false,
       "uninstantiated": false
@@ -673,7 +673,7 @@
         "dimension": "evidence_linked",
         "class": "design_record"
       },
-      "statement": "The shared loader declaration_files can read the caller’s explicit key beside the selected inventory. The examiner must distinguish a declaration that pins that inventory directly from an unlisted substitute in an outer package.",
+      "statement": "The shared loader declaration_files can read the caller\u2019s explicit key beside the selected inventory. The examiner must distinguish a declaration that pins that inventory directly from an unlisted substitute in an outer package.",
       "status": "supported",
       "undeveloped": false,
       "uninstantiated": false
@@ -797,7 +797,7 @@
         "dimension": "evidence_linked",
         "class": "design_record"
       },
-      "statement": "Tests rebind counterexamples, including a one-unit decimal breach beyond binary floating-point precision, two traces with the same omission, each changed control field, missing durations, excess overhead and insufficient environments. Both sample formats honor the caller’s row limit and both readers reject incompatible database selections.",
+      "statement": "Tests rebind counterexamples, including a one-unit decimal breach beyond binary floating-point precision, two traces with the same omission, each changed control field, missing durations, excess overhead and insufficient environments. Both sample formats honor the caller\u2019s row limit and both readers reject incompatible database selections.",
       "status": "supported",
       "undeveloped": false,
       "uninstantiated": false
@@ -1003,7 +1003,17 @@
         {
           "path": "docs/content/en/pages/getting-started.md",
           "sha256": "sha256:002603275e88eb302db8f043dac6bbabc03b8fc02edc78d2f93888df20956369"
-        },
+        }
+      ],
+      "statement": "The manual links the selected reader and the scope of its claim across the operation and format reference pages.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false
+    },
+    {
+      "id": "C4",
+      "kind": "context",
+      "cites": [
         {
           "path": "docs/content/en/pages/glossary.md",
           "sha256": "sha256:b6831512dd5e71d4e8157a447dad8bb79fe3cf7ea2f2392fdfbdbe07e7df7e80"
@@ -1073,7 +1083,7 @@
           "sha256": "sha256:b54c9eade2ff34bbbf838ed44cc76e50d76f5bf5c86a589644351e3e6a3f7933"
         }
       ],
-      "statement": "The manual links the selected reader, the scope of its claim and the project examples. The portable skipped-binary fixture illustrates a separate incomplete run. The shared Workflow publisher supplies the interactive project corpus.",
+      "statement": "The manual worked examples and project pages bind the portable skipped-binary fixture, target observations and the interactive project corpus supplied by the shared Workflow publisher.",
       "status": "supported",
       "undeveloped": false,
       "uninstantiated": false
@@ -1605,6 +1615,12 @@
       "kind": "challenges",
       "from": "Sn38",
       "to": "CG10"
+    },
+    {
+      "id": "L87",
+      "kind": "in_context_of",
+      "from": "G12",
+      "to": "C4"
     }
   ],
   "authority_boundary": {
