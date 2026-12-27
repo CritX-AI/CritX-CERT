@@ -22,6 +22,137 @@ mod support;
 use frontends::*;
 use serde_json::json;
 use std::path::Path;
+
+#[test]
+fn initialized_server_and_cli_agree_on_identity_and_operations() {
+    let cwd = Path::new(ROOT);
+    let (status, bytes) = command(cwd, &["capabilities"]);
+    assert_eq!(status, 0);
+    let cap: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+    let info = server_info();
+    assert_eq!(info["name"], "critx-cert");
+    assert_eq!(info["name"], cap["name"]);
+    assert_eq!(info["version"], env!("CARGO_PKG_VERSION"));
+    assert_eq!(info["version"], cap["version"]);
+    assert_eq!(
+        cap["cli_only_exclusions"],
+        json!([{
+            "command":"repeat", "rule":"CX-PLAT-NOSHELL",
+            "reason":"opt-in producer execution requires CLI --allow-exec and --tool selections; MCP remains strictly producer-free"
+        }])
+    );
+
+    let tools = tools_list(&[]);
+    assert!(tools.contains("critx_cert_evaluate") && tools.contains("critx_cert_capabilities"));
+    assert!(!tools.contains("critx_cert_repeat"));
+    let (status, help) = command(cwd, &["--help"]);
+    assert_eq!(status, 0);
+    let help = std::str::from_utf8(&help).unwrap();
+    let commands = help
+        .split_once("Commands:")
+        .unwrap()
+        .1
+        .split_once("Options:")
+        .unwrap()
+        .0;
+    let mut seen = std::collections::BTreeSet::new();
+    for line in commands
+        .lines()
+        .filter(|s| s.starts_with("  ") && !s.starts_with("   "))
+    {
+        let name = line.split_whitespace().next().unwrap();
+        if name == "help" {
+            continue;
+        }
+        seen.insert(name);
+        let exposed = name == "capabilities"
+            || (cap["assurance_case_check"]["command"] == name
+                && cap["assurance_case_check"]["mcp"]["operation"] == "analyze"
+                && cap["assurance_case_check"]["mcp"]["options"]["assurance_case_check"] == true)
+            || (cap["purposes"].get(name).is_some()
+                && serde_json::from_value::<critx_cert::Purpose>(json!(name)).is_ok());
+        let excluded = cap["cli_only_exclusions"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|e| e["command"] == name);
+        assert_ne!(exposed, excluded, "{name}");
+    }
+    assert!(
+        seen.contains("repeat") && seen.contains("verify") && seen.contains("assurance-case-check")
+    );
+    let refused = server(
+        &[],
+        &[(
+            "critx_cert_evaluate",
+            json!({"operation":"repeat","entry":"recipe"}),
+        )],
+    );
+    assert!(refused[0].is_error);
+}
+
+#[test]
+fn product_case_revision_and_counts_match_the_catalog_and_guide() {
+    use serde_json::Value;
+    let case: Value = serde_json::from_str(include_str!("../assurance-case.json")).unwrap();
+    let revision = case["case"]["revision"]["number"].as_u64().unwrap();
+    let nodes = case["nodes"].as_array().unwrap();
+    let links = case["links"].as_array().unwrap();
+    let counters = nodes
+        .iter()
+        .filter(|n| {
+            n["kind"] == "goal"
+                && links
+                    .iter()
+                    .any(|link| link["kind"] == "challenges" && link["from"] == n["id"])
+        })
+        .count();
+    let solutions = nodes.iter().filter(|n| n["kind"] == "solution").count();
+    let originals: std::collections::BTreeSet<_> = nodes
+        .iter()
+        .filter_map(|n| n["evidence"]["path"].as_str())
+        .collect();
+    let citations: Vec<_> = nodes
+        .iter()
+        .filter_map(|n| n["cites"].as_array())
+        .flatten()
+        .collect();
+    let total = originals
+        .iter()
+        .copied()
+        .chain(citations.iter().map(|c| c["path"].as_str().unwrap()))
+        .collect::<std::collections::BTreeSet<_>>()
+        .len();
+    let catalog: Value =
+        serde_json::from_str(include_str!("../docs/artifact-catalog.json")).unwrap();
+    let entry = catalog["artifacts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|e| e["id"] == "cert-product-case")
+        .unwrap();
+    let guide = include_str!("../docs/content/en/pages/product-case.md");
+    let summary =
+        format!("Revision {revision} contains {counters} counter-goals and {solutions} solutions.");
+    assert!(entry["summary"].as_str().unwrap().starts_with(&summary));
+    assert!(
+        entry["summary"]
+            .as_str()
+            .unwrap()
+            .contains(&format!("bind {total} distinct originals."))
+    );
+    assert!(guide.contains(&format!("description = \"Inspect revision {revision} of ")));
+    let heading = format!("## What revision {revision} covers");
+    assert!(guide.lines().any(|line| line == heading));
+    assert!(guide.contains(&summary));
+    assert!(guide.contains(&format!(
+        "{} distinct evidence files and {} context citations",
+        originals.len(),
+        citations.len()
+    )));
+    assert!(guide.contains(&format!("its {total} cited originals")));
+}
+
 #[test]
 fn command_and_server_return_exact_canonical_bytes() {
     let cwd = Path::new(ROOT);

@@ -6,8 +6,8 @@
     "subject": "CritX CERT 0.3.0 inventory, handoff, packet, review, report, verification recipe, target measurement, instrumentation equivalence, run, archive, workload and assurance case examiners, the MCP transport and the CLI repeat command",
     "root_goal": "G1",
     "revision": {
-      "number": 9,
-      "predecessor_sha256": "sha256:c4e13c7e56227ff8e1ea72b34f7ec9a7a43ec5493a31f2cec54da9a7ca67c5db"
+      "number": 10,
+      "predecessor_sha256": "sha256:78da616cb8f8381e039d7cc53783db57b1d9ab908a4f7e086bd3afe898bb7be7"
     },
     "modules": []
   },
@@ -48,7 +48,7 @@
     {
       "id": "S1",
       "kind": "strategy",
-      "statement": "Check integrity across views (G9), offline interface parity (G12), policy and receipt freshness (G14), archive and report closure (G15), bounded transport and release checks (G18), verification recipes (G19) and the scope of recorded target and probe observations (G20).",
+      "statement": "Check integrity across views (G9), offline interface parity (G12), policy and receipt freshness (G14), archive and report closure (G15), bounded transport and release checks (G18), and verification and observation scope (G24).",
       "status": "supported",
       "undeveloped": false,
       "uninstantiated": false
@@ -110,7 +110,7 @@
       "uninstantiated": false,
       "evidence": {
         "path": "src/examine.rs",
-        "sha256": "sha256:b079ec6965ad4dcc1b37d589e1a4fc36a46a67c6aef9f91b3322d6b0915ac8ba",
+        "sha256": "sha256:6cd5dda2eded49ff0062a77d1ad0813e9fca3c08cea05fff73bf4bc14d737683",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
@@ -314,7 +314,7 @@
       "uninstantiated": false,
       "evidence": {
         "path": "src/add_bundle.rs",
-        "sha256": "sha256:c0df17fc5150df1c08ab2f097765fc50716a111db342bb8863f8d04bd759e770",
+        "sha256": "sha256:d24f2c7b216177b80225ac6f3d2ecb80c3ebaa68728697479dda30232a8dedc6",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
@@ -329,7 +329,7 @@
       "uninstantiated": false,
       "evidence": {
         "path": "tests/add_bundle.rs",
-        "sha256": "sha256:16775e2d05f49ea455a80922670737e0972cb5474fa0f49c90f91a8dfc2a0aa1",
+        "sha256": "sha256:bb311e3d806ba266ad6846649d02b6c2dedaf3e574e34c43026112ea2b9b288e",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
@@ -344,7 +344,7 @@
       "uninstantiated": false,
       "evidence": {
         "path": "src/add_bundle.rs",
-        "sha256": "sha256:c0df17fc5150df1c08ab2f097765fc50716a111db342bb8863f8d04bd759e770",
+        "sha256": "sha256:d24f2c7b216177b80225ac6f3d2ecb80c3ebaa68728697479dda30232a8dedc6",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
@@ -441,11 +441,28 @@
       "uninstantiated": false,
       "evidence": {
         "path": "tests/parity.rs",
-        "sha256": "sha256:f710bb089baef7f27541a13c9407e8c5fc0231733145cc7254bcc5bef192f0c3",
+        "sha256": "sha256:dd1fa0919cf482a476fb9298a0eec30d171c5e17e068e34b9e10318c54c93bbc",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
       }
+    },
+    {
+      "id": "G24",
+      "kind": "goal",
+      "claim_kind": "design_goal",
+      "statement": "CERT limits verification claims to the evidence supplied by recipes, opt-in CLI repetition and recorded target and instrumentation observations.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false
+    },
+    {
+      "id": "S9",
+      "kind": "strategy",
+      "statement": "Check recipe bindings and recorded and repeated results (G19), then assess target environments, measured budgets and probe effects against their separate declarations (G20).",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false
     },
     {
       "id": "G19",
@@ -460,7 +477,7 @@
       "id": "G16",
       "kind": "goal",
       "claim_kind": "design_goal",
-      "statement": "Offline recipe examination withholds credit for missing or altered originals, unreported tests, incomplete diagnostics, undetermined properties, forbidden proof assumptions and unsupported transfers from a model to code.",
+      "statement": "Offline recipe examination detects unreported tests named by an independent --discovery manifest or an explicit test:NAME requirement. It withholds credit for missing or altered originals, incomplete diagnostics, undetermined properties, missing V4 harness witnesses, forbidden proof assumptions and unsupported transfers from a model to code.",
       "status": "supported",
       "undeveloped": false,
       "uninstantiated": false
@@ -485,7 +502,7 @@
       "kind": "solution",
       "evidence": {
         "path": "src/verification_recipe.rs",
-        "sha256": "sha256:9fd821ec4f5310198ec3f434e5b7987aa0c04dfd3a18481588743833dfbcb55a",
+        "sha256": "sha256:89de4d083855f0eb89a342811c83664d154a55e430d908f407a187d8ab7eac85",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
@@ -500,7 +517,7 @@
       "kind": "solution",
       "evidence": {
         "path": "tests/verification.rs",
-        "sha256": "sha256:950a041d1927012a25c93ab16e8d957fa5bbaade1b63121a1494c5d70f2667a9",
+        "sha256": "sha256:bd6ecbf9cfadbd0564dac65ce821a00f94e1736f32ea722ac9369105a3dedbf4",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
@@ -514,7 +531,7 @@
       "id": "G17",
       "kind": "goal",
       "claim_kind": "design_goal",
-      "statement": "Independent repetition requires explicit opt-in and caller-supplied executables. It distinguishes a tool pin mismatch from an incomplete invocation and withholds parity after either failure, input mutation or changed semantic results.",
+      "statement": "Independent repetition requires explicit opt-in and caller-supplied executables. It checks both reports for tests named by an independent --discovery manifest or an explicit test:NAME requirement. Otherwise test parity covers only observed cases. A tool digest mismatch, incomplete invocation, input mutation or changed semantic result prevents parity.",
       "status": "supported",
       "undeveloped": false,
       "uninstantiated": false
@@ -524,7 +541,7 @@
       "kind": "solution",
       "evidence": {
         "path": "src/repeat.rs",
-        "sha256": "sha256:12efff46865b7d99b2d6c03b94f8c775ca37da6249c71238ea3fabc0e7d97b03",
+        "sha256": "sha256:1a1074f1b27b969963d29d4cabbb15bb62f8759adaa1217336aca4ea736f236e",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
@@ -539,7 +556,7 @@
       "kind": "solution",
       "evidence": {
         "path": "src/cli.rs",
-        "sha256": "sha256:ca232b24a4e382c3331907d549cf1d8dce8a3fc5f5cf0daf5c38fec489883387",
+        "sha256": "sha256:b572cb248d832fc45202a4b4f8dd5937894819ec760ed9c22b0e834ec98cdebc",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
@@ -638,7 +655,7 @@
       "kind": "solution",
       "evidence": {
         "path": "src/repeat.rs",
-        "sha256": "sha256:12efff46865b7d99b2d6c03b94f8c775ca37da6249c71238ea3fabc0e7d97b03",
+        "sha256": "sha256:1a1074f1b27b969963d29d4cabbb15bb62f8759adaa1217336aca4ea736f236e",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
@@ -728,6 +745,15 @@
       "uninstantiated": false
     },
     {
+      "id": "G25",
+      "kind": "goal",
+      "claim_kind": "design_goal",
+      "statement": "The CLI and MCP use the same offline measurement and equivalence readers. Both require bound originals and report an unmet environment requirement when the observed level falls short.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false
+    },
+    {
       "id": "Sn33",
       "kind": "solution",
       "evidence": {
@@ -747,7 +773,7 @@
       "kind": "solution",
       "evidence": {
         "path": "src/capabilities.rs",
-        "sha256": "sha256:02a56aa9a186797505c4da8b395a428b2138fb46e7a5c57a5be6021948879390",
+        "sha256": "sha256:68351a61370de4615c740c9053482da651e724086de8644f5cfd30e3de4edc79",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
@@ -777,7 +803,7 @@
       "kind": "solution",
       "evidence": {
         "path": "src/instrumentation_equivalence.rs",
-        "sha256": "sha256:93256706ade7d9205049bf59e58a4059f15d485a8c123dc0b364d664dcf2e4cc",
+        "sha256": "sha256:9afb374d95f893c12f25098805a3794ec319a75dc28a7428129605a779d74d9b",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
@@ -792,7 +818,7 @@
       "kind": "solution",
       "evidence": {
         "path": "tests/observations.rs",
-        "sha256": "sha256:40e8a62e6a317d1ce185c8383c0e6bdecb88a69726a2c58ba516ce00da78a13c",
+        "sha256": "sha256:8edc312b59d2cfb8608f51dd85df5d6341725f9f110c4651a0c9c7175ceced48",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
@@ -852,7 +878,7 @@
       "kind": "solution",
       "evidence": {
         "path": "docs/artifact-catalog.json",
-        "sha256": "sha256:1c4caf4897c8812694e05a505ba515d5f6b18d34d8c41485e1c87e5f8d500231",
+        "sha256": "sha256:2e3511571d87e74c4b616c8d3e0eb5fea0404c3716704f388cd7ccfb3e50cf6d",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
@@ -868,7 +894,7 @@
       "cites": [
         {
           "path": "docs/requirements.md",
-          "sha256": "sha256:17d7b243f752ffce40edf6df26339de2e1e73e38bc8328feb18247ec642495ec"
+          "sha256": "sha256:a7c9b1c5e3940779c8b8c6e62b13d8f417ef4bed4b91fdf617e42916a2fd2243"
         },
         {
           "path": "examples/instrumentation-equivalence/coverage.jsonl",
@@ -1044,15 +1070,15 @@
         },
         {
           "path": "docs/content/en/pages/product-case.md",
-          "sha256": "sha256:daebdcb09a3b5f4e4df132aa0759355f7cb57840fd4878203b4f36ab3e3c7bd1"
+          "sha256": "sha256:de79b3c0639ad86f16366f26159d9ba19159bb88dc9d2cf28e2ef95c1bc972f3"
         },
         {
           "path": "docs/content/en/pages/reference.md",
-          "sha256": "sha256:db2c8b8e2ce1d577a8ae6bca3b80152a14615b564edfbfa9fe3a8462ebf683a9"
+          "sha256": "sha256:ec328a5d0eb0f2da06b362dc1e77c703b82fc43805c6885535a57e30ee5199e4"
         },
         {
           "path": "docs/content/en/pages/repeat-verification.md",
-          "sha256": "sha256:54e73628f91cbb79d503d5cba3000da7fcb5de4b60f9f032b9a4a5ecbd9e4923"
+          "sha256": "sha256:2deff4c1b12bb3ee86193caee8d7f3b0ed92c84fe1b156c0178a43081ae6bbe5"
         },
         {
           "path": "docs/content/en/pages/scenarios.md",
@@ -1493,7 +1519,7 @@
     {
       "id": "L63",
       "kind": "supported_by",
-      "from": "S1",
+      "from": "S9",
       "to": "G19"
     },
     {
@@ -1517,7 +1543,7 @@
     {
       "id": "L70",
       "kind": "supported_by",
-      "from": "S1",
+      "from": "S9",
       "to": "G20"
     },
     {
@@ -1535,25 +1561,25 @@
     {
       "id": "L73",
       "kind": "supported_by",
-      "from": "G20",
+      "from": "G25",
       "to": "Sn6"
     },
     {
       "id": "L74",
       "kind": "supported_by",
-      "from": "G20",
+      "from": "G25",
       "to": "Sn13"
     },
     {
       "id": "L75",
       "kind": "supported_by",
-      "from": "G20",
+      "from": "G25",
       "to": "Sn33"
     },
     {
       "id": "L76",
       "kind": "supported_by",
-      "from": "G20",
+      "from": "G25",
       "to": "Sn34"
     },
     {
@@ -1621,6 +1647,24 @@
       "kind": "in_context_of",
       "from": "G12",
       "to": "C4"
+    },
+    {
+      "id": "L88",
+      "kind": "supported_by",
+      "from": "S1",
+      "to": "G24"
+    },
+    {
+      "id": "L89",
+      "kind": "supported_by",
+      "from": "G24",
+      "to": "S9"
+    },
+    {
+      "id": "L90",
+      "kind": "supported_by",
+      "from": "G20",
+      "to": "G25"
     }
   ],
   "authority_boundary": {

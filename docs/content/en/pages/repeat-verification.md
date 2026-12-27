@@ -65,14 +65,22 @@ Select `critx.verification-recipe/1` explicitly with `verify`, `analyze` or `val
 | Bounded model checking | `cbmc-json`, `kani-json` | A successful overall result, verified properties and all requested unwinding and reachability checks. An unknown property leaves the step incomplete. |
 | Mechanical proof | `critx-proof-receipt/1` | A proved disposition, bound configuration and execution evidence, checked assumptions and the requested theorem IDs. V5 also requires a separate agreement result. |
 
-Raw Clang-Tidy and Cppcheck diagnostics carry locations and severity but provide no positive completion signal in ReGen 2.2. CERT preserves that unknown status. Use a completed SARIF invocation for a recipe that requires positive scan completion. An empty error list alone leaves the obligation open.
+A successful SARIF invocation establishes `invocation_only` completion. The `artifacts` list can include inputs and outputs. Listing a file there supplies no evidence that the analyzer finished checking it. CERT records those paths in `reported_artifacts` and flags a nonempty list disjoint from the step inputs.
+
+Use `--scan-subject sensor.cc` on an offline recipe to require completion for a bound source. Repeat the option for each required source. Only a reader that reports completed subjects can establish `per_subject` completion. Inspect `completed_subjects` in the step detail. A standard SARIF invocation alone leaves this check unmet even when it reports no errors. Raw Clang-Tidy and Cppcheck diagnostics supply no positive completion signal in ReGen 2.2.
 
 :::details summary="Bind a recipe, expected subjects and proof evidence"
 [CritX Foundation](https://critx.ai/foundation/) defines the recipe and inventory. A detached recipe must pin the exact inventory you pass to `--input`. Keep the recipe beside that inventory to avoid a circular digest. If you select an outer package inventory, it must bind both the recipe and its input inventory by key, length and SHA-256. Each step binds `inputs` and each output’s `recorded` bytes. The separate `output_relpath` names the fresh product in the work directory.
 
-Use `--discovery discovery.json` for a test step that binds that list as an input. For CTest dashboard XML, use suite `ctest`, an empty class and the full test name when available. Pass `--lint-context lint.json` for a static analysis step that binds the context, sources and justification classes. CERT checks the report binding and resolves each primary byte span to a single item in the selected baseline. Unresolved locations withhold credit.
+Use `--discovery discovery.json` with offline examination or `repeat` for a test step that binds that list as an input. For CTest dashboard XML, use suite `ctest`, an empty class and the full test name when available. CERT checks both recorded and fresh reports against the same original manifest. Inspect `discovery_bindings` for its key, length and SHA-256. A true `population_checked` records that CERT performed the check. Read the obligations for its outcome.
+
+The step’s `population_basis` distinguishes reconciliation with discovery (`discovery_reconciled`) from checks of named tests (`explicit_requirements`). With neither, `observed_subset_only` limits parity to reported cases. Two filtered reports can agree while omitting the same test.
+
+Pass `--lint-context lint.json` for a static analysis step that binds the context, sources and justification classes. CERT checks the report binding and resolves each primary byte span to a single item in the selected baseline. Unresolved locations withhold credit.
 
 In the step’s `requirements` list, CERT recognizes `test:NAME` and `property:ID` as explicit expectations. Other references retain their requirement identity. A declared unwind bound must match a literal `--unwind N` or `--default-unwind N` argument. At every strength, `forbid_sorry_axioms` requires an empty `assumptions` list in each proof receipt, even when the step requires no mechanical tie.
+
+V4 requires both `require_reachability_cover` and `require_unwinding_assertions`. Each claimed property needs a satisfied cover and a passing unwinding assertion for its harness. For example, `property:sensor::range` can share `sensor.cover` and `sensor.unwind` with other properties of `sensor`. Compare `requested_strength` with `substantiated_strength` and follow each entry in `property_witnesses` to the IDs in `witnesses_by_harness`.
 
 For a V5 transfer, set `forbid_sorry_axioms` and `require_mechanical_tie`. Bind distinct proved receipts for the theorem and the `agreement` output role. The latter must cite the `exhaustive-agreement` theorem for the same model and implementation inputs. Neither receipt may leave assumptions, limitations or exclusions open. CERT checks these recorded claims and their bindings. Assess the actual domain, including encodings and rejected inputs, against the production implementation.
 :::
@@ -131,7 +139,7 @@ Each channel declares a minimum population, a unit, a decimal scale and at least
 
 Select `critx.instrumentation-equivalence/1` for two distinct builds, the stimulus corpus and both traces. Each trace must cover the entire corpus in its original order. A common omission in both traces still fails coverage. CERT compares the decision, outputs, final state, fault latch and exit code for each stimulus. The behavior row names the first divergence. `options.instrumentation_equivalence.comparison` records the total.
 
-Probe counts and durations may differ. If a timing budget is present, both observations need `elapsed_us`. CERT checks the original deadline, the instrumented deadline when required, and the positive overhead on each pair. A faster instrumented observation contributes zero overhead. The isolation declaration must exclude shared mutable control state and control-loop allocation. Trace agreement alone cannot verify the probe implementation or establish worst-case execution time.
+Probe counts and durations may differ. If a timing budget is present, both observations need `elapsed_us`. CERT checks the original deadline, the instrumented deadline when required, and the positive overhead on each pair. A faster instrumented observation contributes zero overhead. In `comparison.timing`, `cx_verify_equiv_timing_satisfied` requires a policy that enforces both deadlines, both runs within the deadline and every pair within the overhead budget. A weaker policy can pass its own timing row while this field remains false. The isolation declaration must exclude shared mutable control state and control-loop allocation. Trace agreement alone cannot verify the probe implementation or establish worst-case execution time.
 
 ### Read the environment row separately
 
@@ -147,7 +155,7 @@ To repeat the C++ step named `cpp-tests`, supply a trusted local executable for 
 critx-cert repeat verification.json --input delivery/inventory.json --step cpp-tests --allow-exec --tool ctest=/opt/verification/bin/ctest --work-dir cpp-observation --timeout-secs 120 --format json
 ```
 
-Omit `--step` to repeat every step in recipe order. Supply one `--tool DRIVER=ABS_PATH` for each selected driver, such as `cbmc`, `kani`, `cargo-nextest` or `lean`. CERT checks every selection and any executable SHA-256 pin before starting a tool. A version string by itself records a declaration.
+Omit `--step` to repeat every step in recipe order. Supply one `--tool DRIVER=ABS_PATH` for each selected driver, such as `cbmc`, `kani`, `cargo-nextest` or `lean`. CERT hashes the selected executable before and after execution. It refuses a mismatch with a declared SHA-256 pin or a change during execution. Compare `observed_executable_sha256` with `declared_executable_sha256`. Without a pin, `tool_pin_status` is `absent_declaration_only` and `tool_pin_matched` is false even when the reports agree.
 
 CERT verifies the full inventory before copying files. It leaves fresh destinations absent and checks input digests again after the process exits. Omit `--work-dir` to discard the temporary copy. A retained directory must be new or empty and outside the inventory directory. Multiple steps use separate numbered subdirectories.
 

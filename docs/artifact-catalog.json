@@ -45,7 +45,7 @@
       "family": "cert",
       "kind": "model",
       "source": "assurance-case.json",
-      "summary": "Inspect revision 8, its six counter-goals and 41 solutions. The solutions and context citations bind 86 distinct originals.",
+      "summary": "Revision 10 contains 6 counter-goals and 41 solutions. The solutions and context citations bind 86 distinct originals.",
       "boundary": "Repository records describe the tested design. Accountable engineers decide whether the evidence is sufficient for a target deployment."
     },
     {

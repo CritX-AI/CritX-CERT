@@ -593,8 +593,7 @@ fn examine_selected(
         ),
         (
             (s.mapping.is_some()
-                || (!recipe && !s.discovery.is_empty())
-                || !s.scan_subjects.is_empty())
+                || (!recipe && (!s.discovery.is_empty() || !s.scan_subjects.is_empty())))
                 && (!tool || s.preset.is_none()),
             "/preset",
         ),

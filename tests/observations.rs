@@ -565,7 +565,10 @@ fn timing_is_optional_and_independent_of_control_parity() {
     let out = p.verify().unwrap();
     assert_eq!(
         out.options["instrumentation_equivalence"]["comparison"]["timing"],
-        json!({"max_uninstrumented_us":15, "max_instrumented_us":19, "max_overhead_us":4})
+        json!({"max_uninstrumented_us":15, "max_instrumented_us":19, "max_overhead_us":4,
+             "uninstrumented_within_deadline":true, "instrumented_within_deadline":true,
+             "overhead_within_budget":true, "require_instrumented_within_deadline":true,
+             "cx_verify_equiv_timing_satisfied":true, "policy_basis":"both_runs_within_deadline"})
     );
     for (field, elapsed, why) in [
         (BASE, None, "missing_elapsed_us:nominal"),
@@ -590,9 +593,19 @@ fn timing_is_optional_and_independent_of_control_parity() {
             "functionally_equivalent",
         );
         check(&result, "equivalence-timing", Outcome::Fail, why);
+        let timing = &result.options["instrumentation_equivalence"]["comparison"]["timing"];
+        assert_eq!(timing["cx_verify_equiv_timing_satisfied"], false);
+        assert_eq!(timing["require_instrumented_within_deadline"], true);
+        if field == PROBE && elapsed == Some(16) {
+            assert_eq!(timing["instrumented_within_deadline"], true);
+            assert_eq!(timing["overhead_within_budget"], false);
+        }
         pair.record.as_object_mut().unwrap().remove("timing_budget");
         let untimed = pair.verify().unwrap();
         assert!(untimed.complete());
+        let timing = &untimed.options["instrumentation_equivalence"]["comparison"]["timing"];
+        assert_eq!(timing["policy_basis"], "no_timing_budget");
+        assert_eq!(timing["cx_verify_equiv_timing_satisfied"], false);
         assert!(
             !untimed
                 .obligations
@@ -603,8 +616,21 @@ fn timing_is_optional_and_independent_of_control_parity() {
     p.trace(BASE, |rows| rows[0]["elapsed_us"] = json!(20));
     assert!(p.verify().unwrap().complete());
     p.record["timing_budget"]["require_instrumented_within_deadline"] = json!(false);
-    p.trace(PROBE, |rows| rows[0]["elapsed_us"] = json!(24));
-    assert!(p.verify().unwrap().complete());
+    for duration in [20, 24] {
+        p.trace(PROBE, |rows| rows[0]["elapsed_us"] = json!(duration));
+        let result = p.verify().unwrap();
+        assert!(result.complete());
+        let timing = &result.options["instrumentation_equivalence"]["comparison"]["timing"];
+        assert_eq!(
+            timing["policy_basis"],
+            "uninstrumented_only_weaker_than_cx_verify_equiv"
+        );
+        assert_eq!(timing["uninstrumented_within_deadline"], true);
+        assert_eq!(timing["instrumented_within_deadline"], duration == 20);
+        assert_eq!(timing["overhead_within_budget"], true);
+        assert_eq!(timing["require_instrumented_within_deadline"], false);
+        assert_eq!(timing["cx_verify_equiv_timing_satisfied"], false);
+    }
     p.trace(PROBE, |rows| rows[0]["elapsed_us"] = json!(25));
     check(
         &p.verify().unwrap(),

@@ -1,6 +1,6 @@
 //! CLI-only, explicit producer execution on verified copies. Implements: AC-14-4
 use crate::{
-    ArtifactSet, Bytes, Code, ExamResult, Examination, Limits, Outcome, Purpose, Refusal,
+    ArtifactSet, Bytes, Code, ExamResult, Examination, Key, Limits, Outcome, Purpose, Refusal,
     SealedArtifact, Selection, analysis, capabilities,
     declaration::{Originals, Verified},
     examine::invalid,
@@ -12,6 +12,7 @@ use clap::ArgMatches;
 use critx_protocol::verification::{
     ReplayVerdict, VERIFICATION_RECIPE_FORMAT, VerificationStep, VerifierDriver, admit_replay_step,
 };
+use critx_wire::{Digest, Sha256Hex};
 use serde_json::{Value, json};
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -157,17 +158,35 @@ fn tools(args: &ArgMatches) -> ExamResult<BTreeMap<&str, &Path>> {
 struct Plan<'a> {
     step: &'a VerificationStep,
     tool: &'a Path,
+    observed: Sha256Hex,
     timeout: u64,
 }
 
-fn tool_pin_matches(tool: &Path, step: &VerificationStep) -> io::Result<bool> {
-    if !tool.symlink_metadata()?.is_file() {
-        return Ok(false);
+fn pin_mismatch() -> Refusal {
+    Refusal::new(
+        Code::BindingMismatch,
+        None,
+        "/repeat/tool/executable_sha256",
+    )
+}
+
+fn tool_digest(tool: &Path) -> ExamResult<Sha256Hex> {
+    if !tool.symlink_metadata().map_err(tool_error)?.is_file() {
+        return Err(pin_mismatch());
     }
-    let Some(pin) = &step.tool.executable_sha256 else {
-        return Ok(true);
-    };
-    Ok(critx_wire::Digest::from_reader(File::open(tool)?)? == pin.to_artifact_digest())
+    let digest = Digest::from_reader(File::open(tool).map_err(tool_error)?).map_err(tool_error)?;
+    Ok(Sha256Hex::parse(
+        digest.as_str().trim_start_matches("sha256:"),
+    )?)
+}
+
+impl Plan<'_> {
+    fn check_tool(&self) -> ExamResult<()> {
+        if tool_digest(self.tool)? != self.observed {
+            return Err(pin_mismatch());
+        }
+        Ok(())
+    }
 }
 
 fn plan<'a>(
@@ -197,12 +216,14 @@ fn plan<'a>(
         let tool = *tools
             .get(driver)
             .ok_or_else(|| invalid(&format!("{TOOL}/{driver}")))?;
-        if !tool_pin_matches(tool, step).map_err(tool_error)? {
-            return Err(Refusal::new(
-                Code::BindingMismatch,
-                None,
-                "/repeat/tool/executable_sha256",
-            ));
+        let observed = tool_digest(tool)?;
+        if step
+            .tool
+            .executable_sha256
+            .as_ref()
+            .is_some_and(|pin| pin != &observed)
+        {
+            return Err(pin_mismatch());
         }
         for b in verification_recipe::bindings(step) {
             if verified.get(&b.key).copied() != Some(b) {
@@ -233,6 +254,7 @@ fn plan<'a>(
         selected.push(Plan {
             step,
             tool,
+            observed,
             timeout: timeout.min(step.tool.timeout_seconds.get()),
         });
     }
@@ -316,9 +338,10 @@ fn input_match(root: &Root, b: &Bytes) -> bool {
 fn fresh(
     step: &VerificationStep,
     root: &Root,
-    limits: &Limits,
+    original: &Inspection<'_>,
     out: &mut Examination,
 ) -> ExamResult<StepResult> {
+    let limits = original.limits;
     let mut remaining = limits.artifacts.max_total_bytes;
     let mut bodies = Vec::new();
     let mut files = Vec::new();
@@ -338,19 +361,28 @@ fn fresh(
             files.push(None);
         }
     }
-    let artifacts: Vec<_> = bodies
+    let mut artifacts: Vec<_> = bodies
         .iter()
         .map(|(key, body)| SealedArtifact {
             key: key.as_str(),
             bytes: body,
         })
         .collect();
+    // Reconcile against the original manifest, never a producer-written copy.
+    for pin in &original.selection.discovery {
+        if step.inputs.contains(pin) {
+            artifacts.push(SealedArtifact {
+                key: pin.key.as_str(),
+                bytes: original.set.bind_bytes(pin)?,
+            });
+        }
+    }
     let set = ArtifactSet::new(&artifacts, limits.artifacts)?;
     let mut budget = limits.artifacts.max_total_bytes;
     Inspection {
         set: &set,
         limits,
-        selection: &Selection::default(),
+        selection: original.selection,
     }
     .check(step, &files, &mut budget, out)
 }
@@ -380,20 +412,28 @@ fn repeat_step(
     plan: &Plan<'_>,
     dir: &Path,
     recorded: &StepResult,
-    limits: &Limits,
+    inspection: &Inspection<'_>,
     out: &mut Examination,
 ) -> ExamResult<Value> {
     let step = plan.step;
     let root = Root::open(dir).map_err(work_error)?;
     let before = step.inputs.iter().all(|b| input_match(&root, b));
     let execution = if before {
-        execute(plan, dir).unwrap_or("spawn_or_wait_error")
+        plan.check_tool()?;
+        let status = execute(plan, dir).unwrap_or("spawn_or_wait_error");
+        plan.check_tool()?;
+        status
     } else {
         "input_changed"
     };
     let inputs = before && step.inputs.iter().all(|b| input_match(&root, b));
-    let tool_pin_matched = tool_pin_matches(plan.tool, step).unwrap_or(false);
-    let fresh = fresh(step, &root, limits, out)?;
+    let declared = &step.tool.executable_sha256;
+    let pin_status = if declared.is_some() {
+        "matched"
+    } else {
+        "absent_declaration_only"
+    };
+    let fresh = fresh(step, &root, inspection, out)?;
     let (matches, outputs) = compare(recorded, &fresh);
     let clean = execution == "clean";
     let complete = fresh.outcome() == Outcome::Pass;
@@ -401,26 +441,36 @@ fn repeat_step(
     let invoked = clean
         && fresh.outputs.iter().all(|o| o.binding.is_some())
         && (step.formal.is_some() || complete);
-    let verdict = admit_replay_step(inputs, tool_pin_matched, invoked, complete, parity);
+    // Admission requires a stable selected tool and satisfaction of any declared pin.
+    // A missing declaration supplies no binary identity claim.
+    let tool_admitted = declared.as_ref().is_none_or(|pin| pin == &plan.observed);
+    let verdict = admit_replay_step(inputs, tool_admitted, invoked, complete, parity);
     let ok = verdict == ReplayVerdict::Pass;
     let label = if ok {
         "IndependentParity".to_owned()
     } else {
         format!("{verdict:?}")
     };
+    let mut detail = json!({"id":step.id,"driver":step.tool.driver,"timeout_seconds":plan.timeout,
+        "execution":execution,"inputs_verified":inputs,"exit_clean":clean,
+        "tool_pin_status":pin_status,"tool_pin_matched":declared.is_some(),
+        "declared_executable_sha256":declared,"observed_executable_sha256":plan.observed,
+        "outputs_complete":complete,"verdict_matches_recorded":parity,"verdict":label,"replay_verdict":format!("{verdict:?}"),
+        "recorded_obligations":recorded.reason,"fresh_obligations":fresh.reason,"outputs":outputs});
+    recorded.describe_repeat(&fresh, step, inspection.selection, &mut detail, out);
+    let reason = if let Some(basis) = detail.get("population_basis").and_then(Value::as_str) {
+        format!("{label} ({execution}, {pin_status}, {basis})")
+    } else {
+        format!("{label} ({execution}, {pin_status})")
+    };
     out.row(
         "independent-repeat",
         &step.id,
         if ok { Outcome::Pass } else { Outcome::Fail },
-        format!("{label} ({execution})"),
+        reason,
         verification_recipe::bindings(step).cloned().collect(),
     );
-    Ok(
-        json!({"id":step.id,"driver":step.tool.driver,"timeout_seconds":plan.timeout,
-        "execution":execution,"inputs_verified":inputs,"tool_pin_matched":tool_pin_matched,"exit_clean":clean,
-        "outputs_complete":complete,"verdict_matches_recorded":parity,"verdict":label,"replay_verdict":format!("{verdict:?}"),
-        "recorded_obligations":recorded.reason,"fresh_obligations":fresh.reason,"outputs":outputs}),
-    )
+    Ok(detail)
 }
 
 fn recipe_location<'a>(input: &'a str, entry: &'a str) -> (&'a Path, &'a str) {
@@ -434,6 +484,19 @@ fn recipe_location<'a>(input: &'a str, entry: &'a str) -> (&'a Path, &'a str) {
         .and_then(Path::to_str)
         .unwrap_or(entry);
     (parent, key)
+}
+
+fn repeat_selection(args: &ArgMatches, verified: &Verified<'_>) -> ExamResult<Selection> {
+    let mut selection = Selection::default();
+    for key in args.get_many::<String>("discovery").into_iter().flatten() {
+        let key = Key::parse(key)?;
+        let pin = verified
+            .get(&key)
+            .copied()
+            .ok_or_else(|| Refusal::new(Code::MissingArtifact, Some(key), "/discovery"))?;
+        selection.discovery.push(pin.clone());
+    }
+    Ok(selection)
 }
 
 pub(crate) fn run(args: &ArgMatches) -> ExamResult<Examination> {
@@ -490,7 +553,8 @@ pub(crate) fn run(args: &ArgMatches) -> ExamResult<Examination> {
         .insert("mode".into(), json!("independent_repeat"));
     out.options
         .insert("max_stream_bytes".into(), json!(STREAM_LIMIT));
-    let selection = Selection::default();
+    let selection = repeat_selection(args, &verified)?;
+    verification_recipe::scope(plans.iter().map(|plan| plan.step), &selection, &mut out)?;
     let inspection = Inspection {
         set: &set,
         limits: &limits,
@@ -526,7 +590,7 @@ pub(crate) fn run(args: &ArgMatches) -> ExamResult<Examination> {
             &verified,
             &set,
         )?;
-        steps.push(repeat_step(plan, &dir, &original, &limits, &mut out)?);
+        steps.push(repeat_step(plan, &dir, &original, &inspection, &mut out)?);
     }
     out.options.insert("steps".into(), Value::Array(steps));
     Ok(out)

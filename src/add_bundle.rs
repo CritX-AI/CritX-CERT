@@ -569,7 +569,15 @@ pub(crate) fn examine(
     let reviews = originals.reviews(&bundle, limits)?;
     let mut report = Examination::new(Purpose::Analyze);
     let facts = originals.argument(&bundle, &mut report);
-    let gates = reviews.gates(&bundle, facts.as_ref().ok().copied().flatten());
+    let observed = facts.as_ref().ok().copied().flatten();
+    let gates = reviews.gates(&bundle, observed);
+    let basis = if reviews.approved > 0 {
+        "review_backed"
+    } else if observed.is_some_and(|f| f.challenges > 0) {
+        "gsn_only"
+    } else {
+        "none"
+    };
     let argument = Check::result(facts.map(|f| reviews.argument(&bundle, f, &report)), limits)?;
     row(
         "add-assurance-argument",
@@ -587,6 +595,9 @@ pub(crate) fn examine(
         gates,
         &bundle.reviews.iter().map(raw).collect::<Vec<_>>(),
     );
+    out.options.insert("challenge_basis".into(), json!(basis));
+    out.options
+        .insert("supplied_reviews".into(), json!(bundle.reviews.len()));
     Ok(())
 }
 
@@ -832,6 +843,17 @@ mod graph {
         fn read(doc: &'a Value, format: &str, members: &Members<'_>) -> ExamResult<Self> {
             if text(doc, "format")? != format || doc.get("files").is_some() {
                 return Err(invalid("/repo_graph"));
+            }
+            // Older complete graphs omit both fields. An explicitly partial
+            // scan cannot establish freshness or close the requirement count.
+            if doc
+                .get("complete")
+                .is_some_and(|v| v.as_bool() != Some(true))
+            {
+                return Err(invalid("/repo_graph/complete"));
+            }
+            if !entries(doc, "omitted_sources")?.is_empty() {
+                return Err(invalid("/repo_graph/omitted_sources"));
             }
             text(doc, "workspace_name")?;
             subsystems(doc)?;

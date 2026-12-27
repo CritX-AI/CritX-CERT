@@ -27,7 +27,25 @@ fn package(reader: &str, text: &str) -> (Files, Value) {
     (files, recipe)
 }
 
+fn add_output(files: &mut Files, recipe: &mut Value, role: &str, reader: &str, body: Vec<u8>) {
+    let recorded = Bytes::of(key(role), &body);
+    files.insert(role.into(), body);
+    recipe["inventory"] = json!(seal(files));
+    recipe["steps"][0]["outputs"].as_array_mut().unwrap().push(json!({
+        "role":role, "reader":reader, "recorded":recorded, "output_relpath":format!("out/{role}")
+    }));
+}
+
 fn examine_recipe(files: &Files, recipe: &Value, purpose: Purpose) -> ExamResult<Examination> {
+    examine_selected_recipe(files, recipe, purpose, Selection::default())
+}
+
+fn examine_selected_recipe(
+    files: &Files,
+    recipe: &Value,
+    purpose: Purpose,
+    options: Selection,
+) -> ExamResult<Examination> {
     let mut f = files.clone();
     let body = serde_json::to_vec(recipe).unwrap();
     let selection = Selection {
@@ -37,10 +55,101 @@ fn examine_recipe(files: &Files, recipe: &Value, purpose: Purpose) -> ExamResult
             &f["inventory.json"],
             critx_wire::INVENTORY_FORMAT,
         )),
-        ..Default::default()
+        ..options
     };
     f.insert("recipe".into(), body);
     evaluate(purpose, &selection, &f)
+}
+
+fn ctest_package(missing: bool) -> (Files, Value, Bytes) {
+    let report = r#"<Site><Testing><TestList><Test>temp</Test></TestList><Test Status="passed"><Name>temp</Name><FullName>temp</FullName></Test></Testing></Site>"#;
+    let (mut files, mut recipe) = package("ctest-xml", report);
+    let mut cases = vec![json!({"classname":"","name":"temp","ignored":false})];
+    if missing {
+        cases.push(json!({"classname":"","name":"speed","ignored":false}));
+    }
+    let body = serde_json::to_vec(
+        &json!({"format":"critx.test-discovery/1","producer":"ctest",
+        "suites":[{"suite":"ctest","status":"listed","cases":cases}]}),
+    )
+    .unwrap();
+    let pin = Bytes::of(key("list.json"), &body);
+    files.insert("list.json".into(), body);
+    recipe["inventory"] = json!(seal(&mut files));
+    recipe["steps"][0]["inputs"]
+        .as_array_mut()
+        .unwrap()
+        .insert(0, json!(pin));
+    recipe["steps"][0]["requirements"] = json!([]);
+    (files, recipe, pin)
+}
+
+/// Verifies: AC-14-3
+#[test]
+fn discovery_changes_recipe_scope_even_on_success() {
+    for missing in [false, true] {
+        let (files, recipe, pin) = ctest_package(missing);
+        let subset = examine_recipe(&files, &recipe, Purpose::Verify).unwrap();
+        assert!(subset.complete(), "{subset:?}");
+        assert_eq!(subset.options["population_checked"], false);
+        assert_eq!(
+            subset.options["steps"][0]["population_basis"],
+            "observed_subset_only"
+        );
+        assert_eq!(subset.options["steps"][0]["discovery_bindings"], json!([]));
+        let options = Selection {
+            discovery: vec![pin.clone()],
+            ..Default::default()
+        };
+        let checked = examine_selected_recipe(&files, &recipe, Purpose::Verify, options).unwrap();
+        assert_eq!(checked.complete(), !missing, "{checked:?}");
+        assert_ne!(
+            checked.canonical_bytes().unwrap(),
+            subset.canonical_bytes().unwrap()
+        );
+        let step = &checked.options["steps"][0];
+        for field in [
+            "discovery_bindings",
+            "population_basis",
+            "population_checked",
+        ] {
+            assert_eq!(checked.options[field], step[field]);
+        }
+        assert_eq!(step["population_basis"], "discovery_reconciled");
+        assert_eq!(step["population_checked"], true);
+        assert_eq!(step["discovery_bindings"], json!([pin]));
+    }
+}
+
+/// Verifies: AC-14-3
+#[test]
+fn discovery_must_reach_every_output() {
+    let (mut files, mut recipe, pin) = ctest_package(false);
+    let report = files["result"].clone();
+    add_output(&mut files, &mut recipe, "second", "ctest-xml", report);
+    let verify = |recipe: &Value| {
+        let selection = Selection {
+            discovery: vec![pin.clone()],
+            ..Default::default()
+        };
+        examine_selected_recipe(&files, recipe, Purpose::Verify, selection).unwrap()
+    };
+    let complete = verify(&recipe);
+    assert!(complete.complete(), "{complete:?}");
+    assert_eq!(complete.options["population_checked"], true);
+    for missing in [0_usize, 1] {
+        let mut partial = recipe.clone();
+        partial["steps"][0]["outputs"][missing]
+            .as_object_mut()
+            .unwrap()
+            .remove("recorded");
+        let out = verify(&partial);
+        assert!(!out.complete());
+        assert_eq!(out.options["population_checked"], false);
+        let step = &out.options["steps"][0];
+        assert_eq!(step["population_checked"], false);
+        assert_eq!(step["outputs"][1 - missing]["reason"], "obligations_met");
+    }
 }
 
 /// Verifies: AC-14-3
@@ -132,6 +241,36 @@ fn property_coverage_and_formal_challenges() {
         "forbid_sorry_axioms":false,"require_mechanical_tie":false,"unwind_bound":8});
     let pass = examine_recipe(&files, &recipe, Purpose::Verify).unwrap();
     assert!(pass.complete(), "{pass:?}");
+    let detail = &pass.options["steps"][0];
+    assert_eq!(detail["requested_strength"], "V4");
+    assert_eq!(detail["substantiated_strength"], "V4");
+    assert_eq!(detail["property_witnesses"]["index"]["cover_count"], 1);
+    assert_eq!(
+        detail["property_witnesses"]["index"]["unwinding_assertion_count"],
+        1
+    );
+    assert_eq!(
+        detail["witnesses_by_harness"]["index"]["cover_ids"],
+        json!(["index.cover"])
+    );
+    for (cover, unwind) in [(false, false), (false, true), (true, false)] {
+        let mut bad = recipe.clone();
+        let flags = &mut bad["steps"][0]["formal"];
+        flags["require_reachability_cover"] = json!(cover);
+        flags["require_unwinding_assertions"] = json!(unwind);
+        let result = examine_recipe(&files, &bad, Purpose::Verify).unwrap();
+        assert!(!result.complete());
+        assert!(
+            result
+                .obligations
+                .iter()
+                .any(|r| r.reason == "v4_requires_reachability_and_unwind_checks")
+        );
+        assert_eq!(
+            result.options["steps"][0]["substantiated_strength"],
+            "unsubstantiated"
+        );
+    }
     for (ptr, value) in [
         ("/requirements", json!(["property:other"])),
         ("/formal/unwind_bound", json!(9)),
@@ -160,6 +299,249 @@ fn property_coverage_and_formal_challenges() {
                 .complete()
         );
     }
+}
+
+fn v4_package(driver: &str, body: &Value, requirements: Value) -> (Files, Value) {
+    let (files, mut recipe) = package(&format!("{driver}-json"), &body.to_string());
+    let step = &mut recipe["steps"][0];
+    step["pillar"] = json!("model_check");
+    step["strength"] = json!("V4");
+    step["requirements"] = requirements;
+    step["tool"]["driver"] = json!(driver);
+    if driver == "kani" {
+        step["language"] = json!("rust");
+    }
+    step["formal"] = json!({"require_unwinding_assertions":true,"require_reachability_cover":true,
+        "forbid_sorry_axioms":false,"require_mechanical_tie":false});
+    (files, recipe)
+}
+
+/// Verifies: AC-14-3
+#[test]
+fn v4_requires_witnesses_for_each_claimed_harness() {
+    for driver in ["cbmc", "kani"] {
+        for (property, other, ok) in [
+            ("sensor", "other", false),
+            ("sensor", "sensor2", false),
+            ("sensor", "sensor", true),
+            ("sensor.assertion.1", "sensor", true),
+            ("module::sensor.assertion.1", "module::sensor", true),
+            ("sensor::range", "sensor", true),
+            ("sensor::range", "other", false),
+        ] {
+            let rows = json!([
+                {"property":property,"status":"SUCCESS"},
+                {"property":"guard","status":"SUCCESS"},
+                {"property":"guard.cover","status":"SUCCESS"},
+                {"property":"guard.unwind","status":"SUCCESS"},
+                {"property":format!("{other}.cover"),"status":"SUCCESS"},
+                {"property":format!("{other}.unwind"),"status":"SUCCESS"}
+            ]);
+            let body = if driver == "kani" {
+                json!({"checks":rows,"verification":"SUCCESSFUL"})
+            } else {
+                json!({"properties":rows,"cProverStatus":"SUCCESS"})
+            };
+            let (files, recipe) = v4_package(
+                driver,
+                &body,
+                json!(["property:guard", format!("property:{property}")]),
+            );
+            let out = examine_recipe(&files, &recipe, Purpose::Verify).unwrap();
+            assert_eq!(out.complete(), ok, "{driver}: {out:?}");
+            let witnesses = &out.options["steps"][0]["property_witnesses"];
+            assert_eq!(witnesses["guard"]["cover_count"], 1);
+            assert_eq!(witnesses[property]["cover_count"], usize::from(ok));
+            assert_eq!(
+                witnesses[property]["unwinding_assertion_count"],
+                usize::from(ok)
+            );
+        }
+        let rows = json!([
+            {"property":"range","status":"SUCCESS"},
+            {"property":"limit","status":"SUCCESS"},
+            {"property":"sensor.cover.1","status":"SUCCESS"},
+            {"property":"sensor.unwind.1","status":"SUCCESS"}
+        ]);
+        let body = if driver == "kani" {
+            json!({"harness":"sensor","checks":rows,"verification":"SUCCESSFUL"})
+        } else {
+            json!({"properties":rows,"cProverStatus":"SUCCESS"})
+        };
+        let (files, mut recipe) =
+            v4_package(driver, &body, json!(["property:limit", "property:range"]));
+        if driver == "cbmc" {
+            recipe["steps"][0]["tool"]["args"] = json!(["--function", "sensor"]);
+        }
+        let shared = examine_recipe(&files, &recipe, Purpose::Verify).unwrap();
+        assert!(shared.complete(), "{shared:?}");
+        let claims = &shared.options["steps"][0]["property_witnesses"];
+        assert_eq!(claims["range"]["harness"], "sensor");
+        assert_eq!(claims["limit"]["harness"], "sensor");
+    }
+}
+
+/// Verifies: AC-14-3
+#[test]
+fn witness_ids_take_precedence_over_cli_scope() {
+    for (cover, unwind, args, scope) in [
+        (
+            "other::cover",
+            "other::unwind",
+            json!(["--function", "sensor"]),
+            "other",
+        ),
+        ("sensor::cover", "sensor::unwind", json!([]), "sensor"),
+        (
+            "cover.1",
+            "unwind.1",
+            json!(["--function", "sensor"]),
+            "sensor",
+        ),
+    ] {
+        let body = json!({"properties":[
+            {"property":"sensor::range","status":"SUCCESS"},
+            {"property":cover,"status":"SUCCESS"},
+            {"property":unwind,"status":"SUCCESS"}
+        ],"cProverStatus":"SUCCESS"});
+        let (files, mut recipe) = v4_package("cbmc", &body, json!(["property:sensor::range"]));
+        recipe["steps"][0]["tool"]["args"] = args;
+        let out = examine_recipe(&files, &recipe, Purpose::Verify).unwrap();
+        let detail = &out.options["steps"][0];
+        assert_eq!(out.complete(), scope == "sensor", "{out:?}");
+        assert_eq!(
+            detail["property_witnesses"]["sensor::range"]["harness"],
+            "sensor"
+        );
+        let group = &detail["witnesses_by_harness"][scope];
+        assert_eq!(group["cover_ids"], json!([cover]));
+        assert_eq!(group["unwinding_assertion_ids"], json!([unwind]));
+    }
+}
+
+/// Verifies: AC-14-3
+#[test]
+fn kani_harness_owns_helper_checks_and_witnesses() {
+    let split = json!({"verification":"SUCCESSFUL","harnesses":[
+        {"harness":"h1","verification":"SUCCESSFUL","checks":[
+            {"property":"helper.assertion.1","status":"SUCCESS"}]},
+        {"harness":"h2","verification":"SUCCESSFUL","checks":[
+            {"property":"helper.cover.1","status":"SUCCESS"},
+            {"property":"helper.unwind.1","status":"SUCCESS"}]}
+    ]});
+    let (files, recipe) = v4_package("kani", &split, json!(["property:helper.assertion.1"]));
+    let out = examine_recipe(&files, &recipe, Purpose::Verify).unwrap();
+    assert!(!out.complete());
+    let detail = &out.options["steps"][0];
+    assert_eq!(detail["substantiated_strength"], "unsubstantiated");
+    assert_eq!(
+        detail["property_witnesses"]["helper.assertion.1"],
+        json!({"harness":"h1","cover_count":0,"unwinding_assertion_count":0})
+    );
+    assert_eq!(
+        detail["witnesses_by_harness"]["h2"],
+        json!({"cover_ids":["helper.cover.1"],"unwinding_assertion_ids":["helper.unwind.1"]})
+    );
+
+    let shared = json!({"harness":"proof_sensor","verification":"SUCCESSFUL","checks":[
+        {"property":"sensor::check.assertion.1","status":"SUCCESS"},
+        {"property":"proof_sensor.cover.1","status":"SUCCESS"},
+        {"property":"proof_sensor.unwind.1","status":"SUCCESS"}
+    ]});
+    let (files, recipe) = v4_package(
+        "kani",
+        &shared,
+        json!(["property:sensor::check.assertion.1"]),
+    );
+    let out = examine_recipe(&files, &recipe, Purpose::Verify).unwrap();
+    assert!(out.complete(), "{out:?}");
+    assert_eq!(
+        out.options["steps"][0]["property_witnesses"]["sensor::check.assertion.1"]["harness"],
+        "proof_sensor"
+    );
+}
+
+/// Verifies: AC-14-3
+#[test]
+fn sarif_artifact_lists_do_not_prove_subject_completion() {
+    for uri in ["source.c", "other.cc"] {
+        let report = json!({"version":"2.1.0","runs":[{"tool":{"driver":{"name":"lint"}},
+            "invocations":[{"executionSuccessful":true}],"results":[],"artifacts":[{"location":{"uri":uri}}]}]});
+        let (files, mut recipe) = package("sarif@2.1.0", &report.to_string());
+        recipe["steps"][0]["pillar"] = json!("static_analysis");
+        recipe["steps"][0]["requirements"] = json!([]);
+        recipe["steps"][0]["tool"]["driver"] = json!("clang-tidy");
+        let invocation = examine_recipe(&files, &recipe, Purpose::Verify).unwrap();
+        assert_eq!(invocation.complete(), uri == "source.c");
+        let scope = Selection {
+            scan_subjects: vec![Bytes::of(key("source.c"), &files["source.c"])],
+            ..Default::default()
+        };
+        let out = examine_selected_recipe(&files, &recipe, Purpose::Verify, scope).unwrap();
+        assert!(!out.complete());
+        let detail = &out.options["steps"][0];
+        assert_eq!(detail["completion_scope"], "invocation_only");
+        assert_eq!(detail["completed_subjects"], json!([]));
+        assert_eq!(detail["reported_artifacts"], json!([uri]));
+        assert_eq!(
+            detail["reported_artifacts_exclude_step_sources"],
+            uri == "other.cc"
+        );
+        assert!(
+            detail["outputs"][0]["reason"]
+                .as_str()
+                .unwrap()
+                .contains("completion_not_established")
+        );
+    }
+}
+
+/// Verifies: AC-14-3
+#[test]
+fn scan_failure_stays_with_its_output() {
+    let report = |uri: &str| {
+        json!({"version":"2.1.0","runs":[{"tool":{"driver":{"name":"lint"}},
+        "invocations":[{"executionSuccessful":true}],"results":[],"artifacts":[{"location":{"uri":uri}}]}]})
+    };
+    let reader = "sarif@2.1.0";
+    let (mut files, mut recipe) = package(reader, &report("other.cc").to_string());
+    let step = &mut recipe["steps"][0];
+    step["pillar"] = json!("static_analysis");
+    step["requirements"] = json!([]);
+    step["tool"]["driver"] = json!("clang-tidy");
+    add_output(
+        &mut files,
+        &mut recipe,
+        "second",
+        reader,
+        serde_json::to_vec(&report("source.c")).unwrap(),
+    );
+    let out = examine_recipe(&files, &recipe, Purpose::Verify).unwrap();
+    assert!(!out.complete());
+    let detail = &out.options["steps"][0];
+    assert_eq!(detail["reported_artifacts_exclude_step_sources"], true);
+    let outputs = &detail["outputs"];
+    let refusal: Value = serde_json::from_str(outputs[0]["reason"].as_str().unwrap()).unwrap();
+    assert_eq!(
+        refusal["pointer"],
+        "/report/reported_artifacts_exclude_step_sources"
+    );
+    assert_eq!(outputs[1]["reason"], "obligations_met");
+    assert!(outputs[1]["semantic_sha256"].is_string());
+    assert!(
+        out.obligations
+            .iter()
+            .any(|row| row.criterion == "verification-output"
+                && row.target == "bounds/second"
+                && row.outcome == Outcome::Pass)
+    );
+    assert!(
+        out.obligations
+            .iter()
+            .any(|row| row.criterion == "verification-step"
+                && row.reason == "reported_artifacts_exclude_step_sources"
+                && row.outcome == Outcome::Fail)
+    );
 }
 
 /// Verifies: AC-14-3
@@ -198,11 +580,45 @@ fn static_analysis_needs_positive_completion() {
 fn offline_cli_and_mcp_share_recipe_results() {
     let (mut files, recipe) = package("junit", PASS);
     files.insert("recipe".into(), serde_json::to_vec(&recipe).unwrap());
-    check_offline_frontends(&files, "recipe", "inventory.json", 0);
+    check_offline_frontends(&files, "recipe", "inventory.json", 0, &[], json!({}));
+    let (mut files, recipe, _) = ctest_package(true);
+    files.insert("recipe".into(), serde_json::to_vec(&recipe).unwrap());
+    check_offline_frontends(
+        &files,
+        "recipe",
+        "inventory.json",
+        1,
+        &["--discovery", "list.json"],
+        json!({"discovery":["list.json"]}),
+    );
+
+    let report = r#"{"version":"2.1.0","runs":[{"tool":{"driver":{"name":"lint"}},"invocations":[{"executionSuccessful":true}],"results":[]}]}"#;
+    let (mut files, mut recipe) = package("sarif@2.1.0", report);
+    recipe["steps"][0]["pillar"] = json!("static_analysis");
+    recipe["steps"][0]["requirements"] = json!([]);
+    recipe["steps"][0]["tool"]["driver"] = json!("clang-tidy");
+    files.insert("recipe".into(), serde_json::to_vec(&recipe).unwrap());
+    check_offline_frontends(
+        &files,
+        "recipe",
+        "inventory.json",
+        1,
+        &["--scan-subject", "source.c"],
+        json!({"scan_subjects":["source.c"]}),
+    );
 }
 
 #[cfg(all(feature = "cli", feature = "mcp"))]
-fn check_offline_frontends(files: &Files, entry: &str, input: &str, exit: i32) {
+fn check_offline_frontends(
+    files: &Files,
+    entry: &str,
+    input: &str,
+    exit: i32,
+    extra: &[&str],
+    mut options: Value,
+) {
+    options["input"] = json!(input);
+    options["reader"] = json!(FORMAT);
     let dir = Scratch::new("recipe");
     for (k, v) in files {
         std::fs::write(dir.0.join(k), v).unwrap();
@@ -216,9 +632,10 @@ fn check_offline_frontends(files: &Files, entry: &str, input: &str, exit: i32) {
             .env_clear()
             .current_dir(&dir.0)
             .args([op, entry, "--reader", FORMAT, "--input", input])
+            .args(extra)
             .output()
             .unwrap();
-        let request = json!({"operation":op,"entry":entry,"options":{"input":input,"reader":FORMAT},"artifacts":artifacts});
+        let request = json!({"operation":op,"entry":entry,"options":options,"artifacts":artifacts});
         let (code, record) = mcp::evaluate(serde_json::from_value(request).unwrap(), None);
         assert_eq!(
             i32::from(code),
@@ -295,7 +712,16 @@ fn v4_enforces_forbidden_assumptions_without_mechanical_tie() {
     step["formal"] = json!({"require_unwinding_assertions":false,"require_reachability_cover":false,
         "forbid_sorry_axioms":false,"require_mechanical_tie":false});
     let allowed = examine_recipe(&files, &recipe, Purpose::Verify).unwrap();
-    assert!(allowed.complete(), "{:?}", allowed.obligations);
+    // The receipt itself is admissible, but cannot alone substantiate V4.
+    assert!(!allowed.complete());
+    assert_eq!(
+        allowed.options["steps"][0]["outputs"][0]["reason"],
+        "obligations_met"
+    );
+    assert_eq!(
+        allowed.options["steps"][0]["substantiated_strength"],
+        "unsubstantiated"
+    );
 
     recipe["steps"][0]["formal"]["forbid_sorry_axioms"] = json!(true);
     let result = examine_recipe(&files, &recipe, Purpose::Verify).unwrap();
@@ -303,6 +729,56 @@ fn v4_enforces_forbidden_assumptions_without_mechanical_tie() {
     let output = &result.options["steps"][0]["outputs"][0];
     let reason: Value = serde_json::from_str(output["reason"].as_str().unwrap()).unwrap();
     assert_eq!(reason["pointer"], "/proof/theorem_or_axioms");
+}
+
+/// Verifies: AC-14-3
+#[test]
+fn v5_model_check_binds_requested_witnesses_to_the_claim() {
+    let (mut files, mut recipe, mut receipt) = proof_package(&[]);
+    let step = &mut recipe["steps"][0];
+    step["pillar"] = json!("model_check");
+    step["strength"] = json!("V5");
+    step["tool"]["driver"] = json!("cbmc");
+    receipt["id"] = json!("tie");
+    receipt["theorems"] = json!(["exhaustive-agreement"]);
+    add_output(
+        &mut files,
+        &mut recipe,
+        "agreement",
+        "critx-proof-receipt/1",
+        serde_json::to_vec(&receipt).unwrap(),
+    );
+    for (scope, unwind, cover, reason) in [
+        ("other", true, true, "missing_unwinding_assertion"),
+        ("other", true, false, "missing_unwinding_assertion"),
+        ("other", false, true, "missing_reachability_cover"),
+        ("other", false, false, "obligations_met"),
+        ("theorem", true, true, "obligations_met"),
+    ] {
+        let report = json!({"properties":[
+            {"property":"theorem","status":"SUCCESS"},
+            {"property":format!("{scope}.cover"),"status":"SUCCESS"},
+            {"property":format!("{scope}.unwind"),"status":"SUCCESS"}
+        ],"cProverStatus":"SUCCESS"});
+        let mut recipe = recipe.clone();
+        add_output(
+            &mut files,
+            &mut recipe,
+            "checks",
+            "cbmc-json",
+            serde_json::to_vec(&report).unwrap(),
+        );
+        recipe["steps"][0]["formal"] = json!({"require_unwinding_assertions":unwind,
+            "require_reachability_cover":cover,"forbid_sorry_axioms":true,"require_mechanical_tie":true});
+        let out = examine_recipe(&files, &recipe, Purpose::Verify).unwrap();
+        assert_eq!(out.complete(), reason == "obligations_met", "{out:?}");
+        assert!(
+            out.obligations
+                .iter()
+                .any(|row| row.criterion == "verification-step" && row.reason == reason),
+            "{out:?}"
+        );
+    }
 }
 
 /// Verifies: AC-14-3
@@ -471,6 +947,16 @@ printf '\n' > out/fresh
     );
     let step = &result["options"]["steps"][0];
     assert_eq!(step["verdict"], "IndependentParity");
+    assert_eq!(step["tool_pin_status"], "absent_declaration_only");
+    assert_eq!(step["tool_pin_matched"], false);
+    assert_eq!(step["declared_executable_sha256"], Value::Null);
+    let executable = std::fs::read(run.dir.0.join("producer")).unwrap();
+    assert_eq!(
+        step["observed_executable_sha256"],
+        json!(critx_wire::sha256_hex(&executable))
+    );
+    assert_eq!(step["population_checked"], true);
+    assert_eq!(step["population_basis"], "explicit_requirements");
     assert_eq!(
         step["outputs"][0]["comparison"],
         "byte_different_semantically_equivalent"
@@ -505,21 +991,104 @@ printf '\n' > out/fresh
 /// Verifies: AC-14-4
 #[test]
 fn repeat_distinguishes_tool_pin_from_exit_status() {
-    for (script, execution, verdict) in [
-        ("exit 1", "nonzero_exit", "IncompleteExecution"),
-        (r#"echo '# changed' >> "$0""#, "clean", "BlockedTool"),
+    for (script, exit, execution, verdict) in [
+        ("exit 0", 0, "clean", "IndependentParity"),
+        ("exit 1", 1, "nonzero_exit", "IncompleteExecution"),
     ] {
         let mut run = Run::new(&format!("/bin/cat result > out/fresh; {script}"));
         let tool = std::fs::read(run.dir.0.join("producer")).unwrap();
-        run.recipe["steps"][0]["tool"]["executable_sha256"] = json!(critx_wire::sha256_hex(&tool));
-        let result = run.run(&["--allow-exec", "--tool", &run.tool], 1);
+        let pin = json!(critx_wire::sha256_hex(&tool));
+        run.recipe["steps"][0]["tool"]["executable_sha256"] = pin.clone();
+        let result = run.run(&["--allow-exec", "--tool", &run.tool], exit);
         let step = &result["options"]["steps"][0];
         assert_eq!(step["execution"], execution);
-        assert_eq!(step["tool_pin_matched"], verdict != "BlockedTool");
+        assert_eq!(step["tool_pin_status"], "matched");
+        assert_eq!(step["tool_pin_matched"], true);
+        assert_eq!(step["declared_executable_sha256"], pin);
+        assert_eq!(step["observed_executable_sha256"], pin);
         assert_eq!(step["exit_clean"], execution == "clean");
         assert_eq!(step["verdict"], verdict);
-        assert_eq!(step["replay_verdict"], verdict);
         assert_eq!(step["outputs"][0]["comparison"], "byte_identical");
+    }
+    for pinned in [false, true] {
+        let mut run = Run::new(r#"/bin/cat result > out/fresh; echo '# changed' >> "$0""#);
+        if pinned {
+            let tool = std::fs::read(run.dir.0.join("producer")).unwrap();
+            run.recipe["steps"][0]["tool"]["executable_sha256"] =
+                json!(critx_wire::sha256_hex(&tool));
+        }
+        let refusal = run.run(&["--allow-exec", "--tool", &run.tool], 2);
+        assert_eq!(refusal["code"], json!(Code::BindingMismatch));
+        assert_eq!(refusal["pointer"], "/repeat/tool/executable_sha256");
+    }
+}
+
+#[cfg(all(unix, feature = "cli"))]
+/// Verifies: AC-14-4
+#[test]
+fn repeat_checks_the_same_discovery_before_and_after_execution() {
+    for missing in [false, true] {
+        let mut run = Run::new("/bin/cat result > out/fresh");
+        let (files, recipe, pin) = ctest_package(missing);
+        for (name, body) in files {
+            std::fs::write(run.dir.0.join("originals").join(name), body).unwrap();
+        }
+        run.recipe = recipe;
+        for key in ["unknown", "result"] {
+            run.run(
+                &[
+                    "--allow-exec",
+                    "--tool",
+                    &run.tool,
+                    "--discovery",
+                    key,
+                    "--work-dir",
+                    "unused",
+                ],
+                2,
+            );
+            assert!(!run.dir.0.join("unused").exists());
+        }
+        let mut unbound = run.recipe["steps"][0].clone();
+        unbound["id"] = json!("unbound");
+        unbound["inputs"].as_array_mut().unwrap().remove(0);
+        run.recipe["steps"].as_array_mut().unwrap().push(unbound);
+        let refused = run.run(
+            &[
+                "--allow-exec",
+                "--tool",
+                &run.tool,
+                "--step",
+                "unbound",
+                "--discovery",
+                "list.json",
+            ],
+            2,
+        );
+        assert_eq!(refused["pointer"], "/steps/inputs");
+        run.recipe["steps"].as_array_mut().unwrap().pop();
+        let subset = run.run(&["--allow-exec", "--tool", &run.tool], 0);
+        let step = &subset["options"]["steps"][0];
+        assert_eq!(step["population_basis"], "observed_subset_only");
+        assert_eq!(step["population_checked"], false);
+        let result = run.run(
+            &[
+                "--allow-exec",
+                "--tool",
+                &run.tool,
+                "--discovery",
+                "list.json",
+            ],
+            i32::from(missing),
+        );
+        let step = &result["options"]["steps"][0];
+        assert_eq!(step["population_basis"], "discovery_reconciled");
+        assert_eq!(step["population_checked"], true);
+        assert_eq!(step["discovery_bindings"], json!([pin]));
+        for field in ["recorded_obligations", "fresh_obligations"] {
+            assert_eq!(step[field] == "obligations_met", !missing);
+        }
+        assert_eq!(step["verdict"] == "IndependentParity", !missing);
     }
 }
 
@@ -545,7 +1114,7 @@ fn repeat_rejects_stale_outputs_timeouts_and_stream_overflow() {
         );
         let step = &result["options"]["steps"][0];
         assert_eq!(step["execution"], kind);
-        assert_eq!(step["tool_pin_matched"], true);
+        assert_eq!(step["tool_pin_matched"], false);
         assert_eq!(step["exit_clean"], false);
         assert_eq!(step["replay_verdict"], "IncompleteExecution");
     }
@@ -669,7 +1238,7 @@ fn outer_inventory_binds_the_packaged_recipe() {
         );
     }
     #[cfg(all(feature = "cli", feature = "mcp"))]
-    check_offline_frontends(&f, "substitute.json", "outer.json", 2);
+    check_offline_frontends(&f, "substitute.json", "outer.json", 2, &[], json!({}));
 
     #[cfg(feature = "cli")]
     {

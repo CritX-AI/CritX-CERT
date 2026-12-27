@@ -94,6 +94,15 @@ fn repeat_command() -> Command {
                 .action(ArgAction::Append),
         )
         .arg(
+            Arg::new("discovery")
+                .long("discovery")
+                .value_name("KEY")
+                .action(ArgAction::Append)
+                .help(
+                    "Check both reports against a discovery manifest bound by a selected test step",
+                ),
+        )
+        .arg(
             Arg::new("tool")
                 .long("tool")
                 .value_name("DRIVER=ABS_PATH")

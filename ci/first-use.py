@@ -46,11 +46,25 @@ def check_siblings():
         if expected is not None and pins != expected:
             raise ValueError(f"{page}: sibling clone revisions differ from README.md")
         expected = pins
+    # CI consumes the same frozen commits as the build, including before release tags exist.
+    frozen = {"ReGen": os.environ.get("CERT_REGEN_SHA"),
+              "critx-foundation": os.environ.get("CERT_FOUNDATION_SHA")}
+    if any(pin is not None for pin in frozen.values()) and not all(
+        re.fullmatch(r"[0-9a-f]{40}", pin or "") for pin in frozen.values()
+    ):
+        raise ValueError("expected full CI commit SHAs for both siblings")
     for name, (revision, url) in expected.items():
         directory = ROOT.parent / name
         remedy = f"get the named source with: git clone --branch {revision} --depth 1 {url} ../{name}"
         if not (directory / "Cargo.toml").is_file():
             raise ValueError(f"../{name}: missing source tree; {remedy}")
+        if pin := frozen[name]:
+            head = launch(f"checking ../{name} commit", subprocess.run,
+                          ["git", "-C", str(directory), "rev-parse", "HEAD"],
+                          capture_output=True, text=True)
+            if head.returncode or head.stdout.strip() != pin:
+                raise ValueError(f"../{name}: expected HEAD at frozen commit {pin}")
+            continue
         if not (directory / ".git").exists():
             print(f"../{name}: no Git metadata; cannot compare revision {revision}", flush=True)
             continue

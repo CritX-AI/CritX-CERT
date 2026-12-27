@@ -139,6 +139,13 @@ fn examination_limits() -> serde_json::Value {
     common
 }
 
+fn cli_only_exclusions() -> serde_json::Value {
+    serde_json::json!([{
+        "command":"repeat", "rule":"CX-PLAT-NOSHELL",
+        "reason":"opt-in producer execution requires CLI --allow-exec and --tool selections; MCP remains strictly producer-free"
+    }])
+}
+
 #[must_use]
 pub fn record() -> serde_json::Value {
     use crate::tool_report::{PRESETS, READERS};
@@ -236,5 +243,5 @@ pub fn record() -> serde_json::Value {
         .collect::<BTreeSet<_>>()
         .into_iter()
         .collect();
-    serde_json::json!({"format":"critx-cert-capabilities/1","version":env!("CARGO_PKG_VERSION"),"contract_version":CONTRACT_VERSION,"compatible_reader_series":COMPATIBLE_READER_SERIES,"supported_formats":supported_formats,"result":crate::FORMAT,"presentations":["json","text","junit"],"purposes":{"audit":[critx_wire::INVENTORY_FORMAT],"report":report,"assess":assess,"analyze":analyze,"validate":validate,"verify":verify,"test":test_formats},"review_selection":selection,"gsn_selection":gsn,"assurance_case_check":check,"validate_native":native,"output_validators":READERS.iter().chain(&native).copied().collect::<Vec<_>>(),"mapping":{"sources":["json","jsonl","yaml","toml"],"dialects":["sarif@2.1.0","junit"]},"tool_readers":READERS,"discovery":discovery,"policy_presets":PRESETS,"relations":["exact-bytes","member-outcomes"],"carriers":carriers,"limits":{"examination":common,"cli":"examination","max_stdio_frame_bytes":8_388_608,"mcp_root":{"input":"examination","max_output_bytes":67_108_864},"mcp_inline":{"max_files":65536,"max_file_bytes":4_194_304,"max_total_bytes":67_108_864,"max_output_bytes":67_108_864}},"authority":"not_established"})
+    serde_json::json!({"format":"critx-cert-capabilities/1","name":"critx-cert","cli_only_exclusions":cli_only_exclusions(),"version":env!("CARGO_PKG_VERSION"),"contract_version":CONTRACT_VERSION,"compatible_reader_series":COMPATIBLE_READER_SERIES,"supported_formats":supported_formats,"result":crate::FORMAT,"presentations":["json","text","junit"],"purposes":{"audit":[critx_wire::INVENTORY_FORMAT],"report":report,"assess":assess,"analyze":analyze,"validate":validate,"verify":verify,"test":test_formats},"review_selection":selection,"gsn_selection":gsn,"assurance_case_check":check,"validate_native":native,"output_validators":READERS.iter().chain(&native).copied().collect::<Vec<_>>(),"mapping":{"sources":["json","jsonl","yaml","toml"],"dialects":["sarif@2.1.0","junit"]},"tool_readers":READERS,"discovery":discovery,"policy_presets":PRESETS,"relations":["exact-bytes","member-outcomes"],"carriers":carriers,"limits":{"examination":common,"cli":"examination","max_stdio_frame_bytes":8_388_608,"mcp_root":{"input":"examination","max_output_bytes":67_108_864},"mcp_inline":{"max_files":65536,"max_file_bytes":4_194_304,"max_total_bytes":67_108_864,"max_output_bytes":67_108_864}},"authority":"not_established"})
 }

@@ -42,12 +42,34 @@ jobs:
       startsWith(github.ref, 'refs/heads/ci/windows/') || startsWith(github.ref, 'refs/heads/ci/macos/')))
     runs-on: ubuntu-26.04
     timeout-minutes: 10
+    # Resolve the release candidate once. Empty refs would check out a moving default branch.
+    outputs:
+      regen: ${{ steps.pins.outputs.REGEN_SHA }}
+      foundation: ${{ steps.pins.outputs.FOUNDATION_SHA }}
+      workflow: ${{ steps.pins.outputs.WORKFLOW_SHA }}
+    steps:
+      - name: Validate frozen sibling commits
+        id: pins
+        env:
+          REGEN_SHA: ${{ vars.CRITX_REGEN_SHA }}
+          FOUNDATION_SHA: ${{ vars.CRITX_FOUNDATION_SHA }}
+          WORKFLOW_SHA: ${{ vars.CRITX_WORKFLOW_SHA }}
+        run: |
+          for key in REGEN_SHA FOUNDATION_SHA WORKFLOW_SHA; do
+            [[ ${!key} =~ ^[0-9a-f]{40}$ ]] || { echo "::error::$key must be a full commit SHA"; exit 1; }
+            echo "$key=${!key}" >> "$GITHUB_OUTPUT"
+          done
+
+  library-msrv:
+    needs: providers
+    runs-on: ubuntu-26.04
+    timeout-minutes: 45
     steps:
       - &regen
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           repository: ${{ github.repository_owner }}/ReGen
-          ref: v2.2.0
+          ref: ${{ needs.providers.outputs.regen }}
           path: ReGen
           token: ${{ secrets.CRITX_SIBLING_READ_TOKEN || github.token }}
           persist-credentials: false
@@ -55,10 +77,65 @@ jobs:
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           repository: ${{ github.repository_owner }}/critx-foundation
-          ref: v0.3.0
+          ref: ${{ needs.providers.outputs.foundation }}
           path: critx-foundation
           token: ${{ secrets.CRITX_SIBLING_READ_TOKEN || github.token }}
           persist-credentials: false
+      - &product
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        id: checkout
+        with:
+          path: ${{ env.PRODUCT }}
+          persist-credentials: false
+      - name: Check the library at its declared minimum Rust version
+        working-directory: ${{ env.PRODUCT }}
+        run: |
+          rustup toolchain install 1.98.1 --profile minimal
+          mkdir -p .cargo
+          cp ci/cargo-siblings.toml .cargo/config.toml
+          cargo +1.98.1 fetch --locked
+          exec > >(tee "$RUNNER_TEMP/library-msrv.log") 2>&1
+          cargo +1.98.1 check --locked --offline --lib --no-default-features
+          for features in archive db-snapshots transformation-receipts review-graph archive,db-snapshots,transformation-receipts,review-graph; do
+            echo "Checking $features"
+            cargo +1.98.1 check --locked --offline --lib --no-default-features --features "$features"
+          done
+      - name: Preserve library check output
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: library-msrv-1.98.1
+          path: ${{ runner.temp }}/library-msrv.log
+
+  guidelines:
+    needs: providers
+    runs-on: ubuntu-26.04
+    timeout-minutes: 45
+    steps:
+      - *regen
+      - *foundation
+      - *product
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          repository: ${{ github.repository_owner }}/critx-workflow
+          ref: ${{ needs.providers.outputs.workflow }}
+          path: critx-workflow
+          token: ${{ secrets.CRITX_SIBLING_READ_TOKEN || github.token }}
+          persist-credentials: false
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          repository: ${{ github.repository_owner }}/critx-guidelines
+          ref: 72fd009ce72ac369ba5b82734effbcb8de3b29d8 # critx-guidelines.lock
+          path: critx-guidelines
+          token: ${{ secrets.CRITX_SIBLING_READ_TOKEN || github.token }}
+          persist-credentials: false
+      - name: Check the locked guidelines and lints
+        working-directory: ${{ env.PRODUCT }}
+        run: |
+          cargo build --locked --manifest-path ../critx-workflow/Cargo.toml --config ../critx-workflow/ci/cargo-siblings.toml \
+            --bin critx-workflow --target-dir "$RUNNER_TEMP/workflow"
+          export PATH="$RUNNER_TEMP/workflow/debug:$PATH"
+          critx-workflow guidelines update --from ../critx-guidelines --check
 
   # Job conditions are evaluated before matrix expansion, so each target has its own job.
   linux:
@@ -111,11 +188,7 @@ jobs:
           [[ $RUNNER_ARCH == X64 && $version =~ 10\.0\.26100\.[0-9]+ ]] || { echo '::error::Expected x64 Windows Server build 10.0.26100.'; exit 1; }
       - *regen
       - *foundation
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
-        id: checkout
-        with:
-          path: ${{ env.PRODUCT }}
-          persist-credentials: false
+      - *product
       - name: Install native Rust tools
         id: rust
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
@@ -170,6 +243,9 @@ jobs:
           cargo deny --locked check advisories bans licenses sources
       - name: Run Python checks
         if: *overlay-ready
+        env:
+          CERT_REGEN_SHA: ${{ needs.providers.outputs.regen }}
+          CERT_FOUNDATION_SHA: ${{ needs.providers.outputs.foundation }}
         working-directory: ${{ env.PRODUCT }}
         run: |
           python3 -B ci/test_check_trace.py
@@ -190,8 +266,11 @@ jobs:
           cargo fetch --locked --target "$TARGET"
           cargo test --no-run --all-targets "${common[@]}"
           cargo nextest list "${selection[@]}" --message-format json > "$RUNNER_TEMP/nextest-list-${CERT_FEATURES:-library}.json"
-          cargo nextest run "${selection[@]}" --test-threads 2 --no-tests=fail --retries 0 --no-fail-fast
+          status=0
+          rm -f .test-chain-nextest/ci/junit.xml
+          cargo nextest run "${selection[@]}" --test-threads 2 --no-tests=fail --retries 0 --no-fail-fast || status=$?
           cp .test-chain-nextest/ci/junit.xml "$RUNNER_TEMP/junit-${CERT_FEATURES:-library}.xml"
+          if (( status != 0 )); then exit "$status"; fi
           cargo test --doc "${common[@]}" -- --test-threads=2
           if [[ ,$CERT_FEATURES, == *,cli,* ]]; then
             exe=''
@@ -246,6 +325,16 @@ jobs:
           if [[ $RUNNER_OS == Linux ]]; then
             python3 examples/verify_examples.py --cert "$cert_bin"
           fi
+
+      - name: Preserve discovery and test reports
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: cert-reports-${{ matrix.target }}
+          path: |
+            ${{ runner.temp }}/nextest-list-*.json
+            ${{ runner.temp }}/junit-*.xml
+          if-no-files-found: error
 
   macos:
     needs: providers

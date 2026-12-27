@@ -16,7 +16,7 @@ use critx_protocol::{
 };
 use critx_wire::{PROOF_RECEIPT_FORMAT, Sha256Hex, sha256_hex};
 use serde_json::{Value, json};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 pub(crate) fn decode(body: &[u8], originals: &Originals<'_>) -> ExamResult<VerificationRecipe> {
     let recipe = VerificationRecipe::decode(body, originals.limits)?;
@@ -45,6 +45,76 @@ pub(crate) fn describe(recipe: &VerificationRecipe, out: &mut Examination) {
     );
 }
 
+// Ordered by the scope a set of test steps can claim in common.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
+enum PopulationBasis {
+    ObservedSubsetOnly,
+    ExplicitRequirements,
+    DiscoveryReconciled,
+}
+
+fn discovery(step: &VerificationStep, selection: &Selection) -> Vec<Bytes> {
+    selection
+        .discovery
+        .iter()
+        .filter(|b| step.inputs.contains(b))
+        .cloned()
+        .collect()
+}
+
+fn population_basis(step: &VerificationStep, selection: &Selection) -> PopulationBasis {
+    if selection.discovery.iter().any(|b| step.inputs.contains(b)) {
+        PopulationBasis::DiscoveryReconciled
+    } else if step.requirements.iter().any(|r| r.starts_with("test:")) {
+        PopulationBasis::ExplicitRequirements
+    } else {
+        PopulationBasis::ObservedSubsetOnly
+    }
+}
+
+// A selection must bind to a step that actually participates in this examination.
+pub(crate) fn scope<'a>(
+    steps: impl Iterator<Item = &'a VerificationStep> + Clone,
+    selection: &Selection,
+    out: &mut Examination,
+) -> ExamResult<()> {
+    for (pillar, chosen) in [
+        (Pillar::Test, selection.discovery.as_slice()),
+        (Pillar::StaticAnalysis, selection.scan_subjects.as_slice()),
+        (Pillar::StaticAnalysis, selection.lint_context.as_slice()),
+    ] {
+        let mut keys = BTreeSet::new();
+        for pin in chosen {
+            if !keys.insert(&pin.key)
+                || !steps
+                    .clone()
+                    .any(|s| s.pillar == pillar && s.inputs.contains(pin))
+            {
+                return Err(invalid("/steps/inputs"));
+            }
+        }
+    }
+    // A mix of scopes earns only the weakest common population claim.
+    let basis = steps
+        .filter(|s| s.pillar == Pillar::Test)
+        .map(|s| population_basis(s, selection))
+        .min()
+        .unwrap_or(PopulationBasis::ObservedSubsetOnly);
+    out.options
+        .insert("discovery_bindings".into(), json!(selection.discovery));
+    out.options.insert("population_basis".into(), json!(basis));
+    out.options.insert(
+        "population_checked".into(),
+        json!(basis != PopulationBasis::ObservedSubsetOnly),
+    );
+    if !selection.scan_subjects.is_empty() {
+        out.options
+            .insert("scan_subjects".into(), json!(selection.scan_subjects));
+    }
+    Ok(())
+}
+
 pub(super) fn examine(
     body: &[u8],
     selection: &Selection,
@@ -56,26 +126,18 @@ pub(super) fn examine(
     let set = originals.set;
     let verified = originals.verified;
     describe(&recipe, out);
-    for (pillar, chosen) in [
-        (Pillar::Test, selection.discovery.as_slice()),
-        (Pillar::StaticAnalysis, selection.lint_context.as_slice()),
-    ] {
-        for pin in chosen {
-            if !recipe
-                .steps
-                .iter()
-                .any(|s| s.pillar == pillar && s.inputs.contains(pin))
-            {
-                return Err(invalid("/steps/inputs"));
-            }
-        }
-    }
+    scope(recipe.steps.iter(), selection, out)?;
     let mut budget = limits.artifacts.max_total_bytes;
     let mut steps = Vec::new();
     for step in &recipe.steps {
         let mut detail = json!({"id":step.id, "language":step.language, "driver":step.tool.driver,
             "pillar":step.pillar,"strength":step.strength,"requirements":step.requirements});
         if let Some(b) = bindings(step).find(|b| verified.get(&b.key).copied() != Some(*b)) {
+            Coverage::default().describe(step, selection, false, &mut detail);
+            if step.pillar == Pillar::Test {
+                out.options
+                    .insert("population_checked".into(), json!(false));
+            }
             out.row(
                 "verification-step",
                 &step.id,
@@ -108,10 +170,17 @@ pub(super) fn examine(
                     output.binding.iter().cloned().collect(),
                 );
             }
-            detail
-                .as_object_mut()
-                .ok_or_else(|| invalid("/steps"))?
-                .insert("outputs".into(), json!(result.outputs));
+            result.coverage.describe(
+                step,
+                selection,
+                result.outcome() == Outcome::Pass,
+                &mut detail,
+            );
+            detail["outputs"] = json!(result.outputs);
+            if step.pillar == Pillar::Test && !result.coverage.population_checked {
+                out.options
+                    .insert("population_checked".into(), json!(false));
+            }
             out.row(
                 "verification-step",
                 &step.id,
@@ -126,16 +195,162 @@ pub(super) fn examine(
     Ok(())
 }
 
+#[derive(Default, serde::Serialize)]
+struct Witnesses {
+    cover_ids: BTreeSet<String>,
+    unwinding_assertion_ids: BTreeSet<String>,
+}
+
+#[derive(Default)]
+struct Scan {
+    completed: BTreeSet<String>,
+    artifacts: BTreeSet<String>,
+    invocation_only: bool,
+    disjoint: bool,
+    missing_subject: bool,
+}
+
+impl Scan {
+    fn observe(
+        &mut self,
+        step: &VerificationStep,
+        selection: &Selection,
+        obs: &tool_report::Observations,
+    ) -> ExamResult<()> {
+        let selected: BTreeSet<_> = selection
+            .scan_subjects
+            .iter()
+            .filter(|b| step.inputs.contains(b))
+            .map(|b| b.key.as_str())
+            .collect();
+        // Recipe inputs have no source role. Prefer explicit keys, otherwise
+        // compare exact input keys without guessing file types or resolving URIs.
+        let sources: BTreeSet<_> = if selected.is_empty() {
+            step.inputs
+                .iter()
+                .filter(|b| Some(*b) != selection.lint_context.as_ref())
+                .map(|b| b.key.as_str())
+                .collect()
+        } else {
+            selected.clone()
+        };
+        let mut completed = BTreeSet::new();
+        let mut disjoint = false;
+        for run in &obs.runs {
+            let artifacts: BTreeSet<_> = run
+                .source
+                .get("reported_artifacts")
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_str)
+                .collect();
+            disjoint |= !artifacts.is_empty() && artifacts.is_disjoint(&sources);
+            self.artifacts
+                .extend(artifacts.into_iter().map(str::to_owned));
+            if let Some(subjects) = &run.completed_subjects {
+                disjoint |=
+                    !subjects.is_empty() && subjects.iter().all(|s| !sources.contains(s.as_str()));
+                if run.completion == Some(true) {
+                    completed.extend(subjects.iter().map(String::as_str));
+                }
+            } else {
+                self.invocation_only = true;
+            }
+        }
+        // Each output must establish the requested scope independently.
+        let missing_subject = !selected.is_subset(&completed);
+        self.missing_subject |= missing_subject;
+        self.disjoint |= disjoint;
+        self.completed
+            .extend(completed.into_iter().map(str::to_owned));
+        if missing_subject {
+            return Err(invalid("/report/completion_not_established"));
+        }
+        if disjoint {
+            return Err(invalid("/report/reported_artifacts_exclude_step_sources"));
+        }
+        Ok(())
+    }
+
+    fn describe(&self, detail: &mut Value) {
+        let per_subject = !self.invocation_only && !self.completed.is_empty();
+        detail["completion_scope"] = json!(if per_subject {
+            "per_subject"
+        } else {
+            "invocation_only"
+        });
+        detail["completed_subjects"] = json!(self.completed);
+        detail["reported_artifacts"] = json!(self.artifacts);
+        detail["reported_artifacts_exclude_step_sources"] = json!(self.disjoint);
+    }
+}
+
 #[derive(Default)]
 struct Coverage {
     members: BTreeSet<String>,
     properties: BTreeSet<String>,
-    obligations: BTreeSet<String>,
+    population_checked: bool,
+    discovery_checks: usize,
+    remaining_scope_bytes: usize,
+    witnesses: BTreeMap<String, Witnesses>,
+    harnesses: BTreeMap<String, String>,
+    scan: Scan,
     proofs: BTreeSet<Sha256Hex>,
     agreements: BTreeSet<Sha256Hex>,
 }
 
 impl Coverage {
+    fn describe(
+        &self,
+        step: &VerificationStep,
+        selection: &Selection,
+        passed: bool,
+        detail: &mut Value,
+    ) {
+        match step.pillar {
+            Pillar::Test => {
+                detail["discovery_bindings"] = json!(discovery(step, selection));
+                detail["population_checked"] = json!(self.population_checked);
+                detail["population_basis"] = json!(population_basis(step, selection));
+            }
+            Pillar::StaticAnalysis => self.scan.describe(detail),
+            Pillar::ModelCheck | Pillar::Prover => {
+                detail["requested_strength"] = json!(step.strength);
+                detail["substantiated_strength"] = if passed {
+                    json!(step.strength)
+                } else {
+                    json!("unsubstantiated")
+                };
+                // Store shared IDs once, even for many properties in one harness.
+                detail["witnesses_by_harness"] = json!(self.witnesses);
+                let mut properties = BTreeMap::new();
+                for id in self.claims(step) {
+                    let harness = self.harnesses.get(id);
+                    let witnesses = harness.and_then(|h| self.witnesses.get(h));
+                    properties.insert(id, json!({
+                        "harness":harness,
+                        "cover_count":witnesses.map_or(0, |w| w.cover_ids.len()),
+                        "unwinding_assertion_count":witnesses.map_or(0, |w| w.unwinding_assertion_ids.len()),
+                    }));
+                }
+                detail["property_witnesses"] = json!(properties);
+            }
+        }
+    }
+
+    fn claims<'a>(&'a self, step: &'a VerificationStep) -> BTreeSet<&'a str> {
+        let mut claims: BTreeSet<_> = step
+            .requirements
+            .iter()
+            .filter_map(|r| r.strip_prefix("property:"))
+            .collect();
+        if claims.is_empty() {
+            claims.extend(self.properties.iter().map(String::as_str));
+        }
+        claims
+    }
+
     fn check(&self, step: &VerificationStep) -> Option<&'static str> {
         for requirement in &step.requirements {
             if let Some(id) = requirement.strip_prefix("property:")
@@ -156,14 +371,27 @@ impl Coverage {
     }
 
     fn formal(&self, step: &VerificationStep, f: &FormalObligations) -> Option<&'static str> {
+        if step.strength == Strength::V4
+            && !(f.require_reachability_cover && f.require_unwinding_assertions)
+        {
+            return Some("v4_requires_reachability_and_unwind_checks");
+        }
         if self.properties.is_empty() {
             return Some("no_verified_property");
         }
-        if f.require_unwinding_assertions && !self.obligations.contains("unwinding-assertion") {
-            return Some("missing_unwinding_assertion");
-        }
-        if f.require_reachability_cover && !self.obligations.contains("cover") {
-            return Some("missing_reachability_cover");
+        if f.require_unwinding_assertions || f.require_reachability_cover {
+            for id in self.claims(step) {
+                let witnesses = self.harnesses.get(id).and_then(|h| self.witnesses.get(h));
+                if f.require_unwinding_assertions
+                    && witnesses.is_none_or(|w| w.unwinding_assertion_ids.is_empty())
+                {
+                    return Some("missing_unwinding_assertion");
+                }
+                if f.require_reachability_cover && witnesses.is_none_or(|w| w.cover_ids.is_empty())
+                {
+                    return Some("missing_reachability_cover");
+                }
+            }
         }
         if let Some(bound) = f.unwind_bound {
             let bounds = step.tool.args.windows(2).filter_map(|pair| match pair {
@@ -200,9 +428,42 @@ pub(crate) struct CheckedOutput {
 pub(crate) struct StepResult {
     pub(crate) outputs: Vec<CheckedOutput>,
     pub(crate) reason: &'static str,
+    coverage: Coverage,
 }
 
 impl StepResult {
+    #[cfg(feature = "cli")]
+    pub(crate) fn describe_repeat(
+        &self,
+        fresh: &Self,
+        step: &VerificationStep,
+        selection: &Selection,
+        detail: &mut Value,
+        out: &mut Examination,
+    ) {
+        if step.pillar == Pillar::Test {
+            self.coverage
+                .describe(step, selection, self.outcome() == Outcome::Pass, detail);
+            let checked = self.coverage.population_checked && fresh.coverage.population_checked;
+            detail["population_checked"] = json!(checked);
+            if !checked {
+                out.options
+                    .insert("population_checked".into(), json!(false));
+            }
+        } else {
+            for (field, result) in [("recorded_detail", self), ("fresh_detail", fresh)] {
+                let mut observation = json!({});
+                result.coverage.describe(
+                    step,
+                    selection,
+                    result.outcome() == Outcome::Pass,
+                    &mut observation,
+                );
+                detail[field] = observation;
+            }
+        }
+    }
+
     pub(crate) fn outcome(&self) -> Outcome {
         if self.reason == "obligations_met" {
             Outcome::Pass
@@ -229,7 +490,10 @@ impl Inspection<'_> {
         if step.outputs.len() != files.len() {
             return Err(invalid("/steps/outputs"));
         }
-        let mut coverage = Coverage::default();
+        let mut coverage = Coverage {
+            remaining_scope_bytes: self.limits.json.max_bytes,
+            ..Coverage::default()
+        };
         let mut outputs = Vec::new();
         let mut success = true;
         for (spec, binding) in step.outputs.iter().zip(files) {
@@ -271,12 +535,29 @@ impl Inspection<'_> {
                 reason: why,
             });
         }
+        if step.pillar == Pillar::Test {
+            coverage.population_checked = match population_basis(step, self.selection) {
+                PopulationBasis::DiscoveryReconciled => {
+                    coverage.discovery_checks == step.outputs.len()
+                }
+                PopulationBasis::ExplicitRequirements => success,
+                PopulationBasis::ObservedSubsetOnly => false,
+            };
+        }
         let reason = if success {
             coverage.check(step).unwrap_or("obligations_met")
+        } else if coverage.scan.missing_subject {
+            "completion_not_established"
+        } else if coverage.scan.disjoint {
+            "reported_artifacts_exclude_step_sources"
         } else {
             "output_obligation_unmet"
         };
-        Ok(StepResult { outputs, reason })
+        Ok(StepResult {
+            outputs,
+            reason,
+            coverage,
+        })
     }
 
     fn observe(
@@ -306,6 +587,9 @@ impl Inspection<'_> {
                 run.completion = Some(!run.rows.is_empty());
             }
         }
+        if step.pillar == Pillar::StaticAnalysis {
+            coverage.scan.observe(step, self.selection, &obs)?;
+        }
         if obs.runs.is_empty()
             || obs
                 .runs
@@ -317,7 +601,7 @@ impl Inspection<'_> {
         match step.pillar {
             Pillar::Test => self.tests(step, &obs, coverage)?,
             Pillar::StaticAnalysis => self.diagnostics(step, &obs)?,
-            Pillar::ModelCheck | Pillar::Prover => properties(&obs, coverage)?,
+            Pillar::ModelCheck | Pillar::Prover => properties(step, &obs, coverage)?,
         }
         semantics(&obs)
     }
@@ -340,13 +624,7 @@ impl Inspection<'_> {
         if ids.is_empty() {
             return Err(invalid("/report/empty"));
         }
-        let discovery: Vec<_> = self
-            .selection
-            .discovery
-            .iter()
-            .filter(|b| step.inputs.contains(b))
-            .cloned()
-            .collect();
+        let discovery = discovery(step, self.selection);
         if !discovery.is_empty() {
             let mut check = Examination::new(Purpose::Test);
             report_policy::apply(
@@ -361,6 +639,8 @@ impl Inspection<'_> {
                 self.limits,
                 &mut check,
             )?;
+            // A completed comparison counts even when it identifies missing tests.
+            coverage.discovery_checks += 1;
             if !check.complete() {
                 return Err(invalid("/report/discovery"));
             }
@@ -530,8 +810,47 @@ impl Inspection<'_> {
     }
 }
 
-fn properties(obs: &tool_report::Observations, coverage: &mut Coverage) -> ExamResult<()> {
+// A single CLI selection can supply missing scope for unqualified IDs.
+fn shared_harness(step: &VerificationStep) -> Option<&str> {
+    let mut names = step.tool.args.windows(2).filter_map(|args| match args {
+        [flag, name] if matches!(flag.as_str(), "--harness" | "--function") => Some(name.as_str()),
+        _ => None,
+    });
+    match (names.next(), names.next()) {
+        (Some(name), None) => Some(name),
+        _ => None,
+    }
+}
+
+fn property_scope<'a>(id: &'a str, shared: Option<&'a str>) -> &'a str {
+    // Preserve a qualified function in e.g. module::sensor.assertion.1.
+    id.split_once('.')
+        .or_else(|| id.rsplit_once("::"))
+        .map_or_else(|| shared.unwrap_or(id), |(prefix, _)| prefix)
+}
+
+fn witness_scope<'a>(id: &'a str, shared: Option<&'a str>) -> Option<&'a str> {
+    // Strip the obligation and its optional numeric index, never an arbitrary
+    // string prefix (sensor2.cover must not witness sensor).
+    let stem = id
+        .rsplit_once('.')
+        .filter(|(_, suffix)| suffix.parse::<u64>().is_ok())
+        .map_or(id, |(prefix, _)| prefix);
+    stem.rsplit_once("::")
+        .filter(|(_, suffix)| !suffix.contains('.'))
+        .or_else(|| stem.rsplit_once('.'))
+        .map(|(prefix, _)| prefix)
+        .or(shared)
+        .filter(|s| !s.is_empty())
+}
+
+fn properties(
+    step: &VerificationStep,
+    obs: &tool_report::Observations,
+    coverage: &mut Coverage,
+) -> ExamResult<()> {
     let mut seen = BTreeSet::new();
+    let shared = shared_harness(step);
     for row in obs.runs.iter().flat_map(|r| &r.rows) {
         if row.source.get("kind").and_then(Value::as_str) != Some("pass") {
             return Err(invalid("/report/property_status"));
@@ -541,13 +860,60 @@ fn properties(obs: &tool_report::Observations, coverage: &mut Coverage) -> ExamR
             .pointer("/fields/obligation/value")
             .and_then(Value::as_str)
             .ok_or_else(|| invalid("/report/obligation"))?;
-        coverage.obligations.insert(kind.into());
-        if kind == "property" {
-            if !seen.insert(&row.id) {
-                return Err(invalid("/report/duplicate_property"));
+        let id = row
+            .id
+            .last()
+            .filter(|s| !s.is_empty())
+            .ok_or_else(|| invalid("/report/property"))?;
+        // A mapped harness owns even checks inside a shared helper. The first
+        // ID slot can be a driver, so only use the explicit field for ownership.
+        let owner = row
+            .source
+            .pointer("/fields/harness/value")
+            .map(|value| {
+                value
+                    .as_str()
+                    .filter(|s| !s.is_empty())
+                    .ok_or_else(|| invalid("/report/witness_scope"))
+            })
+            .transpose()?;
+        match kind {
+            "property" => {
+                let scope = owner.unwrap_or_else(|| property_scope(id, shared));
+                // One long harness argument can apply to many short rule IDs.
+                coverage.remaining_scope_bytes = coverage
+                    .remaining_scope_bytes
+                    .checked_sub(scope.len())
+                    .ok_or_else(|| {
+                        Refusal::new(
+                            Code::Limit,
+                            Some(obs.raw.key.clone()),
+                            "/report/witness_scope",
+                        )
+                    })?;
+                if scope.is_empty()
+                    || !seen.insert(&row.id)
+                    || coverage
+                        .harnesses
+                        .insert(id.clone(), scope.to_owned())
+                        .is_some_and(|prior| prior != scope)
+                {
+                    return Err(invalid("/report/duplicate_property"));
+                }
+                coverage.properties.insert(id.clone());
             }
-            let id = row.id.last().ok_or_else(|| invalid("/report/property"))?;
-            coverage.properties.insert(id.clone());
+            "cover" | "unwinding-assertion" => {
+                let scope = owner
+                    .or_else(|| witness_scope(id, shared))
+                    .ok_or_else(|| invalid("/report/witness_scope"))?;
+                let group = coverage.witnesses.entry(scope.to_owned()).or_default();
+                if kind == "cover" {
+                    group.cover_ids.insert(id.clone());
+                } else {
+                    group.unwinding_assertion_ids.insert(id.clone());
+                }
+            }
+            _ => (),
         }
     }
     Ok(())

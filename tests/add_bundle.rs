@@ -161,6 +161,11 @@ fn seven_required_checks_and_explicit_native_reader() -> Test {
         assert!(report.complete(), "{:?}", report.obligations);
         assert_eq!(report.obligations.len(), CRITERIA.len());
         assert_eq!(report.options.get("reader"), Some(&json!(FORMAT)));
+        assert_eq!(
+            report.options.get("challenge_basis"),
+            Some(&json!("gsn_only"))
+        );
+        assert_eq!(report.options.get("supplied_reviews"), Some(&json!(0)));
         for criterion in CRITERIA {
             assert_eq!(row(&report, criterion)?.outcome, Outcome::Pass);
         }
@@ -235,6 +240,23 @@ fn refuses_noncanonical_contracts_and_authority() -> Test {
 /// Verifies: AC-13-1
 #[test]
 fn changed_source_or_forged_target_defeats_freshness() -> Test {
+    for (complete, omitted, expected) in [
+        (true, json!([]), Outcome::Pass),
+        (false, json!([]), Outcome::Fail),
+        (true, json!(["src/skipped.c"]), Outcome::Fail),
+    ] {
+        let mut files = fixture();
+        let mut graph = doc(&files, GRAPH)?;
+        let fields = graph.as_object_mut().ok_or("graph")?;
+        fields.insert("complete".into(), json!(complete));
+        fields.insert("omitted_sources".into(), omitted);
+        files.insert(GRAPH.into(), serde_json::to_vec(&graph)?);
+        rebind(&mut files, GRAPH, "/repo_graph", "critx.repo-graph/1")?;
+        let report = verify(&mut files)?;
+        assert_eq!(row(&report, "add-bundle-bindings")?.outcome, Outcome::Pass);
+        assert_eq!(row(&report, "add-repo-graph-freshness")?.outcome, expected);
+        assert_eq!(row(&report, "add-trace-closure")?.outcome, expected);
+    }
     let mut files = fixture();
     files.insert(
         SOURCE.into(),
@@ -944,8 +966,15 @@ fn passing_gates_need_a_bounded_claim_and_a_real_challenge() -> Test {
         let gates = row(&report, "add-gates-complete")?;
         assert_eq!(gates.outcome, Outcome::Fail);
         assert!(gates.reason.contains("CHALLENGE"));
+        assert_eq!(report.options.get("challenge_basis"), Some(&json!("none")));
         add_review(&mut files, &verdict("approve")?)?;
-        assert!(verify(&mut files)?.complete());
+        let approved = verify(&mut files)?;
+        assert!(approved.complete());
+        assert_eq!(
+            approved.options.get("challenge_basis"),
+            Some(&json!("review_backed"))
+        );
+        assert_eq!(approved.options.get("supplied_reviews"), Some(&json!(1)));
 
         let mut review: Value =
             serde_json::from_slice(include_bytes!("fixtures/review/review-r1.json"))?;

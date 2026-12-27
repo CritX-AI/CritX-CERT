@@ -85,13 +85,15 @@ struct Block {
 }
 /// One server process, newline-delimited JSON-RPC over stdio.
 pub fn server(start: &[&str], calls: &[(&str, Value)]) -> Vec<Answer> {
-    let (answers, _) = exchange(start, calls);
-    answers
+    exchange(start, calls).0
 }
 pub fn tools_list(start: &[&str]) -> String {
     exchange(start, &[]).1
 }
-fn exchange(start: &[&str], calls: &[(&str, Value)]) -> (Vec<Answer>, String) {
+pub fn server_info() -> Value {
+    exchange(&[], &[]).2
+}
+fn exchange(start: &[&str], calls: &[(&str, Value)]) -> (Vec<Answer>, String, Value) {
     let mut child = clean_command(env!("CARGO_BIN_EXE_critx-cert-mcp"))
         .args(start)
         .stdin(Stdio::piped())
@@ -111,6 +113,8 @@ fn exchange(start: &[&str], calls: &[(&str, Value)]) -> (Vec<Answer>, String) {
         json!({"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"parity","version":"1"}}}),
     );
     output.read_line(&mut line).unwrap();
+    let mut initialize: Value = serde_json::from_str(&line).unwrap();
+    let info = initialize.pointer_mut("/result/serverInfo").unwrap().take();
     send(json!({"jsonrpc":"2.0","method":"notifications/initialized"}));
     send(json!({"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}));
     let mut tools = String::new();
@@ -135,7 +139,7 @@ fn exchange(start: &[&str], calls: &[(&str, Value)]) -> (Vec<Answer>, String) {
     let exit = child.wait_with_output().unwrap();
     assert!(exit.status.success());
     assert!(exit.stderr.is_empty(), "unexpected MCP diagnostic");
-    (answers, tools)
+    (answers, tools, info)
 }
 /// The files of a directory as exact text under their names, with a key prefix.
 pub fn artifacts(directory: &Path, files: &[&str], prefix: &str) -> Value {

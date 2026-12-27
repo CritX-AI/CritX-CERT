@@ -5,7 +5,7 @@ use critx_protocol::equivalence::{
     EquivalenceTraceRow as Row, InstrumentationEquivalence, TimingEquivalenceBudget,
     decode_stimulus_jsonl, decode_trace_jsonl,
 };
-use serde_json::json;
+use serde_json::{Value, json};
 
 fn read<T>(
     originals: &Originals<'_>,
@@ -18,42 +18,92 @@ fn read<T>(
     })
 }
 
-#[derive(Default, serde::Serialize)]
+#[derive(Default)]
 struct PeaksUs {
-    #[serde(rename = "max_uninstrumented_us")]
-    uninstrumented: u64,
-    #[serde(rename = "max_instrumented_us")]
-    instrumented: u64,
-    #[serde(rename = "max_overhead_us")]
-    overhead: u64,
+    uninstrumented: Option<u64>,
+    instrumented: Option<u64>,
+    overhead: Option<u64>,
+}
+
+impl PeaksUs {
+    fn describe(&self, budget: Option<&TimingEquivalenceBudget>) -> Value {
+        let within = |peak: Option<u64>| {
+            peak.zip(budget)
+                .is_some_and(|(us, b)| us <= b.deadline_us.get())
+        };
+        let baseline = within(self.uninstrumented);
+        let probe = within(self.instrumented);
+        let overhead = self
+            .overhead
+            .zip(budget)
+            .is_some_and(|(us, b)| us <= b.max_overhead_us);
+        let require = budget.is_some_and(|b| b.require_instrumented_within_deadline);
+        let policy_basis = match budget {
+            None => "no_timing_budget",
+            Some(_) if require => "both_runs_within_deadline",
+            Some(_) => "uninstrumented_only_weaker_than_cx_verify_equiv",
+        };
+        json!({
+            "max_uninstrumented_us":self.uninstrumented,
+            "max_instrumented_us":self.instrumented,
+            "max_overhead_us":self.overhead,
+            "uninstrumented_within_deadline":baseline,
+            "instrumented_within_deadline":probe,
+            "overhead_within_budget":overhead,
+            "require_instrumented_within_deadline":require,
+            "cx_verify_equiv_timing_satisfied":require && baseline && probe && overhead,
+            "policy_basis":policy_basis
+        })
+    }
 }
 
 fn timing(
     budget: &TimingEquivalenceBudget,
     baseline: &[Row],
     instrumented: &[Row],
-) -> Result<PeaksUs, String> {
-    let mut peaks = PeaksUs::default();
+) -> (PeaksUs, Outcome, String) {
+    // Preserve the first failure while evaluating each limit over the entire corpus.
+    let mut peaks = PeaksUs {
+        uninstrumented: Some(0),
+        instrumented: Some(0),
+        overhead: Some(0),
+    };
+    let mut failure = None;
     for (before, after) in baseline.iter().zip(instrumented) {
         let id = &before.stimulus_id;
+        peaks.uninstrumented = peaks
+            .uninstrumented
+            .zip(before.elapsed_us)
+            .map(|(x, y)| x.max(y));
+        peaks.instrumented = peaks
+            .instrumented
+            .zip(after.elapsed_us)
+            .map(|(x, y)| x.max(y));
         let (Some(u), Some(i)) = (before.elapsed_us, after.elapsed_us) else {
-            return Err(format!("missing_elapsed_us:{id}"));
+            peaks.overhead = None;
+            failure.get_or_insert_with(|| format!("missing_elapsed_us:{id}"));
+            continue;
         };
         let overhead = i.saturating_sub(u);
+        peaks.overhead = peaks.overhead.map(|us| us.max(overhead));
         if u > budget.deadline_us.get() {
-            return Err(format!("uninstrumented_deadline_exceeded:{id}"));
+            failure.get_or_insert_with(|| format!("uninstrumented_deadline_exceeded:{id}"));
+        } else if budget.require_instrumented_within_deadline && i > budget.deadline_us.get() {
+            failure.get_or_insert_with(|| format!("probe_induced_deadline_miss:{id}"));
+        } else if overhead > budget.max_overhead_us {
+            failure.get_or_insert_with(|| format!("probe_overhead_exceeded:{id}"));
         }
-        if budget.require_instrumented_within_deadline && i > budget.deadline_us.get() {
-            return Err(format!("probe_induced_deadline_miss:{id}"));
-        }
-        if overhead > budget.max_overhead_us {
-            return Err(format!("probe_overhead_exceeded:{id}"));
-        }
-        peaks.uninstrumented = peaks.uninstrumented.max(u);
-        peaks.instrumented = peaks.instrumented.max(i);
-        peaks.overhead = peaks.overhead.max(overhead);
     }
-    Ok(peaks)
+    if let Some(reason) = failure {
+        return (peaks, Outcome::Fail, reason);
+    }
+    let reason = format!(
+        "max_uninstrumented_us:{},max_instrumented_us:{},max_overhead_us:{}",
+        peaks.uninstrumented.unwrap_or_default(),
+        peaks.instrumented.unwrap_or_default(),
+        peaks.overhead.unwrap_or_default()
+    );
+    (peaks, Outcome::Pass, reason)
 }
 
 fn unpaired(record: &InstrumentationEquivalence, reason: &str, out: &mut Examination) {
@@ -81,7 +131,7 @@ struct Comparison {
     uninstrumented_rows: usize,
     instrumented_rows: usize,
     diverging_stimuli: Option<usize>,
-    timing: Option<PeaksUs>,
+    timing: Value,
 }
 
 fn compare(
@@ -104,6 +154,7 @@ fn compare(
         stimulus_count: ids.len(),
         uninstrumented_rows: baseline.len(),
         instrumented_rows: instrumented.len(),
+        timing: PeaksUs::default().describe(record.timing_budget.as_ref()),
         ..Comparison::default()
     };
     let covers = |rows: &[Row]| rows.iter().map(|r| &r.stimulus_id).eq(&ids);
@@ -140,17 +191,8 @@ fn compare(
     result.diverging_stimuli = Some(count);
     out.row("equivalence-behavior", &record.id, status, reason, traces());
     if let Some(budget) = &record.timing_budget {
-        let (status, reason) = match timing(budget, &baseline, &instrumented) {
-            Ok(peaks) => {
-                let reason = format!(
-                    "max_uninstrumented_us:{},max_instrumented_us:{},max_overhead_us:{}",
-                    peaks.uninstrumented, peaks.instrumented, peaks.overhead
-                );
-                result.timing = Some(peaks);
-                (Outcome::Pass, reason)
-            }
-            Err(reason) => (Outcome::Fail, reason),
-        };
+        let (peaks, status, reason) = timing(budget, &baseline, &instrumented);
+        result.timing = peaks.describe(Some(budget));
         out.row("equivalence-timing", &record.id, status, reason, traces());
     }
     Ok(result)
@@ -170,7 +212,7 @@ pub(super) fn examine(
         out,
     )?;
     let comparison = if verified {
-        Some(compare(&record, originals, out)?)
+        json!(compare(&record, originals, out)?)
     } else {
         out.row(
             "equivalence-coverage",
@@ -180,7 +222,7 @@ pub(super) fn examine(
             vec![],
         );
         unpaired(&record, "unverified_originals", out);
-        None
+        json!({"timing":PeaksUs::default().describe(record.timing_budget.as_ref())})
     };
     out.options.insert(
         "instrumentation_equivalence".into(),

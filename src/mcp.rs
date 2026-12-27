@@ -239,7 +239,9 @@ impl CertMcp {
 #[tool_handler]
 impl ServerHandler for CertMcp {
     fn get_info(&self) -> ServerConfig {
-        ServerConfig::new(ServerCapabilities::builder().enable_tools().build())
+        ServerConfig::new(ServerCapabilities::builder().enable_tools().build()).with_server_info(
+            rmcp::model::Implementation::new("critx-cert", env!("CARGO_PKG_VERSION")),
+        )
     }
 
     async fn call_tool(
