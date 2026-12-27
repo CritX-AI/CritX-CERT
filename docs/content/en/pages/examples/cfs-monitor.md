@@ -54,9 +54,9 @@ Note also what the packaged [Workflow frozen run](../records/cfs-monitor/workflo
       "size": "fit",
       "layout": {"kind": "architecture", "direction": "down"},
       "nodes": [
-        {"id": "cov", "label": "gcov report", "technical": "coverage-report/1", "data": {"kind": "component", "role": "input"}, "description": "Binds exact byte lengths and SHA-256 digests of monitor.c and decision.c alongside line and branch counts."},
-        {"id": "sarif", "label": "cppcheck SARIF", "technical": "sarif@2.1.0", "data": {"kind": "component", "role": "input"}, "description": "Contains six static-analysis locations; native SARIF alone does not prove whole-subject scan completion."},
-        {"id": "trace", "label": "Trace plan", "technical": "critx.trace-plan/1", "data": {"kind": "component", "role": "input"}, "description": "Maps 10 local monitor requirements to 15 GCC/Clang tests; 17 cFE service assumptions have zero test links."},
+        {"id": "cov", "label": "gcov report", "technical": "coverage-report", "data": {"kind": "component", "role": "input"}, "description": "Binds exact byte lengths and SHA-256 digests of monitor.c and decision.c alongside line and branch counts."},
+        {"id": "sarif", "label": "cppcheck SARIF", "technical": "sarif", "data": {"kind": "component", "role": "input"}, "description": "Contains six static-analysis locations; native SARIF alone does not prove whole-subject scan completion."},
+        {"id": "trace", "label": "Trace plan", "technical": "critx.trace-plan", "data": {"kind": "component", "role": "input"}, "description": "Maps 10 local monitor requirements to 15 GCC/Clang tests; 17 cFE service assumptions have zero test links."},
         {"id": "cert", "label": "CERT readers", "technical": "verify / assess", "focal": true, "description": "Checks source digests, basis-point thresholds, SARIF findings, and recorded requirement links without running GCC or cppcheck."},
         {"id": "local_ok", "label": "App: Pass", "technical": "REQ-MON-1..10", "data": {"kind": "component", "role": "store"}, "description": "15 host tests and 80/80 application branches match the bound C sources."},
         {"id": "scan_gap", "label": "Scan: Open", "technical": "6 findings", "data": {"kind": "component", "role": "store"}, "description": "Unreviewed or error findings and unbound scan scope prevent a clean no-error-findings pass."},
@@ -75,7 +75,7 @@ Note also what the packaged [Workflow frozen run](../records/cfs-monitor/workflo
 }
 ```
 
-## How the White Rabbit suite connects on this handoff
+## How the CritX ecosystem connects on this handoff
 
 **Guidelines** forbids downgrading static-analysis findings or stubbed external dependencies to passes (`CX-DOC-CLAIMS`, `CX-DOC-DIAG-WARNING`). **Foundation** binds `monitor.c`, `decision.c`, JUnit reports, `coverage.json`, and `cppcheck.sarif` in `critx.inventory/1`.
 

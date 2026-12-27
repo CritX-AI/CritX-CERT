@@ -79,7 +79,7 @@ Inspect the [shipped GSN `/2` case](/cert/artifacts/isolette-case.json) ([corpus
 }
 ```
 
-## How the White Rabbit suite connects on this handoff
+## How the CritX ecosystem connects on this handoff
 
 **Guidelines** separates technical verification from [Domain Acceptance](term:domain-acceptance) so a passing model proof never overclaims clinical safety. **Foundation** seals `case.json`, `policy.json`, `requirements.rst`, and nine evidence files in `examples/isolette-assurance/inventory.json`.
 

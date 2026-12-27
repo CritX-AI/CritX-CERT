@@ -67,7 +67,7 @@ When an assessor evaluates this handoff offline, passing host assertions support
 }
 ```
 
-## How the White Rabbit suite connects on this handoff
+## How the CritX ecosystem connects on this handoff
 
 **Guidelines** fixes a `severe` risk floor and requires independent plan criticism and delivery review before flight activation. **Foundation** binds telemetry frames, C monitor sources, and host outputs into a flat [`critx.inventory/1`](term:inventory) manifest so no post-run edit can alter the examined bytes undetected.
 

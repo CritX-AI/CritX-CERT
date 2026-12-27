@@ -41,10 +41,10 @@ Select an integration in the diagram below and choose **Open** (or press **Shift
       "layout": {"kind": "architecture", "direction": "down"},
       "nodes": [
         {"id": "cert", "label": "CERT examiner", "focal": true, "data": {"kind": "component", "role": "store"}, "description": "Evaluates inventoried originals offline and keeps unmet, unknown, and not_checked rows distinct."},
-        {"id": "iso", "label": "Isolette", "technical": "assurance-case/2", "child": "iso-view", "description": "Kani proof and 10 nextest cases pass; installed alarm path (G5) and clinical timing (G6) stay undeveloped."},
-        {"id": "cfs", "label": "cFS monitor", "technical": "sarif@2.1.0", "child": "cfs-view", "description": "15 host C tests and 80/80 app branches pass; 6 cppcheck locations and 17 stubbed cFE services remain open."},
-        {"id": "fprime", "label": "F Prime Health", "technical": "trace-plan/1", "child": "fprime-view", "description": "11 GoogleTest XML cases pass; WarningTlm returns at line 181 before reaching its warning assertions."},
-        {"id": "score", "label": "S-CORE", "technical": "critx-wire.packet/1", "child": "score-view", "description": "94 of 96 packet obligations pass; signature receipt, plan reader, and C++ opening policy hold integration."}
+        {"id": "iso", "label": "Isolette", "technical": "assurance-case", "child": "iso-view", "description": "Kani proof and 10 nextest cases pass; installed alarm path (G5) and clinical timing (G6) stay undeveloped."},
+        {"id": "cfs", "label": "cFS monitor", "technical": "sarif", "child": "cfs-view", "description": "15 host C tests and 80/80 app branches pass; 6 cppcheck locations and 17 stubbed cFE services remain open."},
+        {"id": "fprime", "label": "F Prime Health", "technical": "trace-plan", "child": "fprime-view", "description": "11 GoogleTest XML cases pass; WarningTlm returns at line 181 before reaching its warning assertions."},
+        {"id": "score", "label": "S-CORE", "technical": "critx-wire.packet", "child": "score-view", "description": "94 of 96 packet obligations pass; signature receipt, plan reader, and C++ opening policy hold integration."}
       ],
       "edges": [
         {"id": "e1", "from": "cert", "to": "iso", "label": "GSN policy"},
@@ -77,7 +77,7 @@ Select an integration in the diagram below and choose **Open** (or press **Shift
       "layout": {"kind": "architecture", "direction": "down"},
       "nodes": [
         {"id": "app", "label": "80/80 branches", "technical": "coverage.json", "data": {"kind": "component", "role": "store"}, "description": "Source-bound gcov branch counts on monitor.c and decision.c."},
-        {"id": "scan", "label": "6 findings", "technical": "sarif@2.1.0", "data": {"kind": "component", "role": "store"}, "description": "Static diagnostics require review and whole-input run scope."},
+        {"id": "scan", "label": "6 findings", "technical": "sarif", "data": {"kind": "component", "role": "store"}, "description": "Static diagnostics require review and whole-input run scope."},
         {"id": "bus", "label": "17 services", "technical": "cSB4308", "data": {"kind": "component", "role": "external"}, "description": "Requires platform integration tests against real NASA cFE services."}
       ],
       "edges": [
@@ -94,7 +94,7 @@ Select an integration in the diagram below and choose **Open** (or press **Shift
       "nodes": [
         {"id": "map", "label": "7 links", "technical": "ISF-HTH-002", "data": {"kind": "component", "role": "input"}, "description": "Human mapping avoids prefix-inferred links (inferred_link_unverified)."},
         {"id": "gtest", "label": "11 XML passes", "technical": "health.xml", "data": {"kind": "component", "role": "store"}, "description": "XML reports execution completion for WarningTlm."},
-        {"id": "early", "label": "Early return", "technical": "critx.review/1", "data": {"kind": "component", "role": "external"}, "description": "Source review shows WarningTlm returns at line 181 before cycle-count and warning assertions."}
+        {"id": "early", "label": "Early return", "technical": "critx.review", "data": {"kind": "component", "role": "external"}, "description": "Source review shows WarningTlm returns at line 181 before cycle-count and warning assertions."}
       ],
       "edges": [
         {"id": "f1", "from": "map", "to": "gtest", "label": "Trace verified"},
@@ -108,7 +108,7 @@ Select an integration in the diagram below and choose **Open** (or press **Shift
       "size": "fit",
       "layout": {"kind": "architecture", "direction": "down"},
       "nodes": [
-        {"id": "regen", "label": "104 ReqIF vals", "technical": "metrics/2", "data": {"kind": "component", "role": "input"}, "description": "Carries SUP_DEFAULT change with declared loss policy on return."},
+        {"id": "regen", "label": "104 ReqIF vals", "technical": "metrics", "data": {"kind": "component", "role": "input"}, "description": "Carries SUP_DEFAULT change with declared loss policy on return."},
         {"id": "pkt", "label": "94/96 rows", "technical": "2 not_checked", "data": {"kind": "component", "role": "store"}, "description": "45 occurrences match; signature receipt and independent plan reader absent."},
         {"id": "kvs", "label": "Store policy", "technical": "kvs_types.h", "data": {"kind": "component", "role": "external"}, "description": "Confirm target store loads defaults and authenticate sender before integration."}
       ],

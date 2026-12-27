@@ -1,6 +1,6 @@
 +++
 title = "Architecture and data flow"
-description = "Understand CERT's producer-free examination boundary inside the White Rabbit suite, its three caller interfaces, and its crate composition."
+description = "Understand CERT's producer-free examination boundary inside the CritX ecosystem, its three caller interfaces, and its crate composition."
 template = "page.html"
 slug = "architecture"
 nav = "architecture"
@@ -34,7 +34,7 @@ Select **Examine** below (or focus it and press **Shift+Enter**) to trace how di
         {"id":"rust","group":"entry","label":"Rust caller","technical":"BindingViews","description":"Supply sealed artifacts in memory. Keep the delivery, baseline and each attempt distinct even when their logical keys coincide."},
         {"id":"examine","group":"library","label":"Examine","technical":"examine","focal":true,"child":"tests","description":"Purpose, Selection and Limits determine the checks on the supplied views. Open this node to see why a retry cannot account for another binary."},
         {"id":"readers","group":"library","label":"Readers","technical":"capabilities::record","child":"dependencies","description":"The purpose limits the available interpretations. Open this node to see which dependency handles each kind of original."},
-        {"id":"result","group":"library","label":"Obligations","technical":"critx.examination/1","description":"Keep each criterion, target, required flag, outcome, reason and evidence binding. A refusal returns a diagnostic instead of this record."}
+        {"id":"result","group":"library","label":"Obligations","technical":"critx.examination","description":"Keep each criterion, target, required flag, outcome, reason and evidence binding. A refusal returns a diagnostic instead of this record."}
       ],
       "edges":[
         {"id":"disk","from":"cli","to":"examine","label":"Files"},
@@ -86,7 +86,7 @@ Select **Examine** below (or focus it and press **Shift+Enter**) to trace how di
 }
 ```
 
-## Division of responsibilities across the White Rabbit suite
+## Division of responsibilities across the CritX ecosystem
 
 - **ReGen 2.2** performs deterministic two-way format conversions and multi-hop chains across documents, requirements, and ten deployment/IaC/CM formats, models startup waves statically, and renders four-depth trace and architecture diagrams.
 - **CritX Workflow 0.2** orchestrates runner and verification-infrastructure setup (`critx-workflow infra`, consuming ReGen's deployment transformations), executes frozen plans via `critx-runners`, dispatches isolated cross-family critics (`critx-workflow delegate`), records line-bound Review Studio judgments and lossless conversation context, and packages `critx-workflow handoff` directories.

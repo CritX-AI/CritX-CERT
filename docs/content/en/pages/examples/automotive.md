@@ -67,7 +67,7 @@ Exhaustive host transition sweeps establish deterministic state-machine transiti
 }
 ```
 
-## How the White Rabbit suite connects on this handoff
+## How the CritX ecosystem connects on this handoff
 
 **Guidelines** establishes a `severe` risk floor (`policy_sha256`) across safety and cybersecurity boundaries and requires witnessed independent review. **Foundation** binds the supplier's [`integration_contracts.json`](../records/safety-workflows/automotive/integration_contracts.json.txt), C supervisor sources, test discovery manifest, and saved review records in `critx.inventory/1`.
 

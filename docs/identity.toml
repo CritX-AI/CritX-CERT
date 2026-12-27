@@ -44,8 +44,8 @@ pictogram = "carbon-pictogram-flow"
 [[nav_group]]
 id = "run"
 label = "Examine claims, receipts, and CI"
-icon = "carbon-download"
-pictogram = "carbon-pictogram-flow"
+icon = "carbon-checkmark-outline"
+pictogram = "carbon-pictogram-verify"
 
 [[nav_group]]
 id = "features"
@@ -62,13 +62,19 @@ pictogram = "carbon-pictogram-data"
 [[nav_group]]
 id = "contribute"
 label = "Examiner assurance"
-icon = "carbon-collaborate"
-pictogram = "carbon-pictogram-collaboration"
+icon = "carbon-concept"
+pictogram = "carbon-pictogram-system"
 
 [[nav]]
 id = "overview"
 label = "Overview"
 route = ""
+group = "understand"
+
+[[nav]]
+id = "map"
+label = "Choose a task on the map"
+route = "map"
 group = "understand"
 
 [[nav]]

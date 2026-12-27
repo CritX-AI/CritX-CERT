@@ -50,7 +50,7 @@ On arrival, the receiver examines [`packet.json`](/cert/artifacts/score-packet.j
       "nodes": [
         {"id": "bundle", "label": "Wire packet", "technical": "packet.json", "data": {"kind": "component", "role": "input"}, "description": "Binds 43 supplier artifacts across before/ and after/ editions plus plan.json and unsigned declaration.json."},
         {"id": "rx", "label": "Receiver pins", "technical": "pins.json", "data": {"kind": "component", "role": "input"}, "description": "Pins and policy.json held outside the packet so a supplier delivery cannot select its own plan digest or signer pins."},
-        {"id": "cert", "label": "CERT analyzer", "technical": "critx-wire.packet/1", "focal": true, "description": "Verifies occurrence closure, baseline vs delivery digests, attestation carrier bindings, and packaging rules offline."},
+        {"id": "cert", "label": "CERT analyzer", "technical": "critx-wire.packet", "focal": true, "description": "Verifies occurrence closure, baseline vs delivery digests, attestation carrier bindings, and packaging rules offline."},
         {"id": "passed", "label": "94 rows: Pass", "technical": "45 occurrences", "data": {"kind": "component", "role": "store"}, "description": "All 45 member digests match inventory.json and declaration.json covers the delivered edition."},
         {"id": "unchecked", "label": "2 unchecked", "technical": "not_checked", "data": {"kind": "component", "role": "store"}, "description": "Optional signature receipt is absent; required plan content lacks an independently selected native reader (exit 1)."},
         {"id": "kvs", "label": "Hold adoption", "technical": "kvs_types.h", "data": {"kind": "component", "role": "external"}, "description": "Receiver must authenticate sender identity and confirm default-loading policy before adopting SUP_DEFAULT."}
@@ -71,7 +71,7 @@ On arrival, the receiver examines [`packet.json`](/cert/artifacts/score-packet.j
 **Saved CERT packet examination.** In [`examination.json`](/cert/artifacts/score-examination.json) ([corpus copy](../records/score-delivery/examination.json.txt), SHA-256 `6b5bba627afad472555c8b3d3418851d8e1bdbaa19e3c31804e489014fe80cc9`), 94 of 96 obligations pass and two remain `not_checked`, returning exit `1`.
 :::
 
-## How the White Rabbit suite connects on this handoff
+## How the CritX ecosystem connects on this handoff
 
 **Guidelines** treats every incoming supplier packet as bounded, untrusted data (`AoU-6`, `CX-RUST-REFUSE`) that can never install a reader or override receiver policy. **Foundation** (`critx-wire`) defines `critx.inventory/1`, `critx-wire.packet/1`, and `critx-wire.attestation/1` occurrence bindings.
 

@@ -26,7 +26,7 @@ Use a verification recipe to check recorded results for missing tests, unresolve
     "size": "fit",
     "layout": {"kind": "architecture", "direction": "down"},
     "nodes": [
-      {"id": "delivery", "label": "Inventory and recipe", "technical": "critx.inventory/1", "data": {"kind": "component", "role": "input"}, "description": "Select the recorded inputs and outputs by key, length and SHA-256."},
+      {"id": "delivery", "label": "Inventory and recipe", "technical": "critx.inventory", "data": {"kind": "component", "role": "input"}, "description": "Select the recorded inputs and outputs by key, length and SHA-256."},
       {"id": "tools", "label": "Caller selects tools", "technical": "--tool DRIVER=/abs/path", "data": {"kind": "component", "role": "input"}, "description": "Supply one trusted executable for each selected driver."},
       {"id": "verify", "label": "critx-cert verify", "technical": "Zero tools started", "focal": true, "description": "The CLI, MCP server and library examine the inventory and recorded outputs without starting a producer."},
       {"id": "repeat", "label": "critx-cert repeat", "technical": "--allow-exec", "focal": true, "description": "Only the CLI stages verified copies and invokes the explicitly selected tool."},

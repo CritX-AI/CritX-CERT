@@ -6,8 +6,8 @@
     "subject": "CritX CERT 0.3.0 inventory, handoff, packet, review, report, verification recipe, target measurement, instrumentation equivalence, run, archive, workload and assurance case examiners, the MCP transport and the CLI repeat command",
     "root_goal": "G1",
     "revision": {
-      "number": 10,
-      "predecessor_sha256": "sha256:78da616cb8f8381e039d7cc53783db57b1d9ab908a4f7e086bd3afe898bb7be7"
+      "number": 11,
+      "predecessor_sha256": "sha256:0340286144ea08a36ee447028ba36dfc7c07d96ce791e323862041e7e8dd194c"
     },
     "modules": []
   },
@@ -878,7 +878,7 @@
       "kind": "solution",
       "evidence": {
         "path": "docs/artifact-catalog.json",
-        "sha256": "sha256:2e3511571d87e74c4b616c8d3e0eb5fea0404c3716704f388cd7ccfb3e50cf6d",
+        "sha256": "sha256:5e3ca5b8da521875cea0e15ece1ee5d49a29d0feb23ab4deac9f6bc01fb7b3ef",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
@@ -964,7 +964,7 @@
       "cites": [
         {
           "path": "docs/content/en/pages/architecture.md",
-          "sha256": "sha256:768a238138ba59c8bec4a108c875ab395e3a568bcc6d2e9495a621dbb5833d4d"
+          "sha256": "sha256:814c1a282d4cadd53abd8bf5d306c92b0f76849c7f6804dba9f1728ae97325bb"
         },
         {
           "path": "docs/content/en/pages/assessment.md",
@@ -988,23 +988,23 @@
         },
         {
           "path": "docs/content/en/pages/examples/amr.md",
-          "sha256": "sha256:8f7f0b298fa8497b4a6fdf9aebba3675ada65e411d83ad16441ce86666094740"
+          "sha256": "sha256:97374c3d7eb0179326d57c230ee13d7e9164d39142bc6166d9a199405bf12e2b"
         },
         {
           "path": "docs/content/en/pages/examples/automotive.md",
-          "sha256": "sha256:5d7d3e8e054367772761f4ba1bf1be02c0e6385406b4ea0e936b5606a9a092e9"
+          "sha256": "sha256:d24933afcd33770a0cd33597cccc68c011ef368344cfe00f3c0e250e42601bc4"
         },
         {
           "path": "docs/content/en/pages/examples/cfs-monitor.md",
-          "sha256": "sha256:9f911ac1ea755058976df36c428e7dc7f9b34f2a79d13e00d10f743899c64407"
+          "sha256": "sha256:d8a9e7cde872e85a92a6642e0a35d4bd7822db13054bef6f5f4cc5099a4172ca"
         },
         {
           "path": "docs/content/en/pages/examples/fprime-health.md",
-          "sha256": "sha256:455cd5804e0e02516f89f57a71d3e137ccbae3e2d50c41d97d2846182c56653b"
+          "sha256": "sha256:d3d204c0a50e3e394ad5e6bbbccdfcb3c851f988b96b28a68a9542c8b3ceae7f"
         },
         {
           "path": "docs/content/en/pages/examples/isolette.md",
-          "sha256": "sha256:cc7b87cb500151629de442d8773b9a02c328c78897cb61c44d3163e0b0492348"
+          "sha256": "sha256:59dde4534b18289ee42bfbba832c4eb44f928455ee634f0994371fa01bb38b23"
         },
         {
           "path": "docs/content/en/pages/examples/medical.md",
@@ -1012,11 +1012,11 @@
         },
         {
           "path": "docs/content/en/pages/examples/satellite.md",
-          "sha256": "sha256:f633bfc49c323c8ec38cb14a94057281f7f8d8a75d583fe7ed54729a733597d0"
+          "sha256": "sha256:e1e74b823732f95e1cf234431124d8e3fdf6ef1b22e3b64e32c4d7d9887ebf48"
         },
         {
           "path": "docs/content/en/pages/examples/score-delivery.md",
-          "sha256": "sha256:9ef593964854cc88957e003edaa804fa03bec31ea0e0dd65b1b006f24c417e96"
+          "sha256": "sha256:1ee9b57818710ad58af4d79f74ee45e580cc693ef3d65daf186bff2e6c0c094b"
         },
         {
           "path": "docs/content/en/pages/explore.md",
@@ -1028,7 +1028,7 @@
         },
         {
           "path": "docs/content/en/pages/getting-started.md",
-          "sha256": "sha256:002603275e88eb302db8f043dac6bbabc03b8fc02edc78d2f93888df20956369"
+          "sha256": "sha256:2d5a8d7ab4685af4784e568e91c275ece0dd4920c002b797acbaa1288074477f"
         }
       ],
       "statement": "The manual links the selected reader and the scope of its claim across the operation and format reference pages.",
@@ -1046,7 +1046,7 @@
         },
         {
           "path": "docs/content/en/pages/index.md",
-          "sha256": "sha256:18acf179f5b67d2b8b9ee090c4dfd3ae4d857dfdf940defcd24ea89e181795b7"
+          "sha256": "sha256:72b4bd78cf5a3ccb9b32a52be59e9a29f95c41b715ecdc38a3ec7142f7b070e2"
         },
         {
           "path": "docs/content/en/pages/inputs.md",
@@ -1062,15 +1062,19 @@
         },
         {
           "path": "docs/content/en/pages/integrations.md",
-          "sha256": "sha256:88d2a7c6dcf2855228dda544a73f8aac9d6d9833e6e21a0223c77df38bbfc0ab"
+          "sha256": "sha256:e07ff351ca63992d7260cec29b8e0d63418ba1564136b7397d71cdc24826bc6c"
         },
         {
           "path": "docs/content/en/pages/library.md",
           "sha256": "sha256:42b43ab90454d9feefabef3c4034ba2bf9acb11f9188060eb1a490159739d583"
         },
         {
+          "path": "docs/content/en/pages/map.md",
+          "sha256": "sha256:67829ac191cbdb68fa4a2588ad64b873417240358c212367652d0fc81a85aeec"
+        },
+        {
           "path": "docs/content/en/pages/product-case.md",
-          "sha256": "sha256:de79b3c0639ad86f16366f26159d9ba19159bb88dc9d2cf28e2ef95c1bc972f3"
+          "sha256": "sha256:5efe4cdbb94b60db48f7e0eaaf8711e9e7f56999a675132b7d0f47a713c668ce"
         },
         {
           "path": "docs/content/en/pages/reference.md",
@@ -1078,7 +1082,7 @@
         },
         {
           "path": "docs/content/en/pages/repeat-verification.md",
-          "sha256": "sha256:2deff4c1b12bb3ee86193caee8d7f3b0ed92c84fe1b156c0178a43081ae6bbe5"
+          "sha256": "sha256:462a3a54e5db3e3c0b36a3681b9cfc1c5d382f9aa057d376ba68dae426c58e33"
         },
         {
           "path": "docs/content/en/pages/scenarios.md",
@@ -1094,7 +1098,7 @@
         },
         {
           "path": "docs/content/en/pages/transformation-receipts.md",
-          "sha256": "sha256:8a6fd81dac7533a798ff4909b1936b61e3baa166fbbe72bfe481d4d85ca657c7"
+          "sha256": "sha256:c49797919ade801495830307d0b277974c8fed81e4fe16d7d0dcb17e6575ef99"
         },
         {
           "path": "docs/content/en/pages/workflows.md",

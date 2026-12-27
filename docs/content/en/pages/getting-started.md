@@ -14,6 +14,10 @@ Begin an assessment by fixing the claims, target configurations, and expected ch
 
 If you need to compile the binaries from source, start at [Supported systems](#supported-systems). With an installed binary, run `critx-cert capabilities` to inspect compiled [purposes and readers](/cert/library/#readers). Unless noted otherwise, commands run identically in PowerShell and POSIX shells.
 
+:::note
+Optional harness and environment integrations are available in [CritX Integrations](https://github.com/CritX-AI/critx-integrations) for Antigravity, Claude Code, OMP, Codex, Mistral Vibe, and `herdr` shell panes (stdio `critx-cert-mcp` catalogs, cross-family review delegation presets, and artifact-review helpers). Every integration is optional; `critx-cert` and `critx-cert-mcp` examine frozen inventories standalone.
+:::
+
 :::heading level=2 id=stepwise-adoption
 Adopt offline examination in three steps
 :::

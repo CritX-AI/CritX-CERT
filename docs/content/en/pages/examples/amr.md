@@ -67,7 +67,7 @@ When operating conditions change, previously valid environmental premises cease 
 }
 ```
 
-## How the White Rabbit suite connects on this handoff
+## How the CritX ecosystem connects on this handoff
 
 **Guidelines** anchors environmental preconditions explicitly so a site change invalidates dependent operational claims rather than hiding behind passing unit-test counts. **Foundation** binds dry-floor trial records, maintenance logs, round-trip requirement receipts, and host test outputs in `critx.inventory/1`.
 

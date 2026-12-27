@@ -54,9 +54,9 @@ Automated XML reconciliation and requirement-link checks prevent disabled tests 
       "size": "fit",
       "layout": {"kind": "architecture", "direction": "down"},
       "nodes": [
-        {"id": "reqs", "label": "Requirements", "technical": "requirement-set/1", "data": {"kind": "component", "role": "input"}, "description": "Binds HTH-001..007 to sdd.md and mapping.json."},
+        {"id": "reqs", "label": "Requirements", "technical": "requirement-set", "data": {"kind": "component", "role": "input"}, "description": "Binds HTH-001..007 to sdd.md and mapping.json."},
         {"id": "xml", "label": "GoogleTest XML", "technical": "health.xml", "data": {"kind": "component", "role": "input"}, "description": "Eleven executed cases paired with discovery.json; CERT rejects status=notrun or disabled attributes."},
-        {"id": "review", "label": "Saved review", "technical": "critx.review/1", "data": {"kind": "component", "role": "input"}, "description": "Human review of HealthTester.cpp records a blocking finding on WarningTlm's early return at line 181."},
+        {"id": "review", "label": "Saved review", "technical": "critx.review", "data": {"kind": "component", "role": "input"}, "description": "Human review of HealthTester.cpp records a blocking finding on WarningTlm's early return at line 181."},
         {"id": "cert", "label": "CERT readers", "technical": "test / analyze", "focal": true, "description": "Enforces recorded trace origin, JUnit execution status, and open review blockers without running GoogleTest."},
         {"id": "linked", "label": "Link: Pass", "technical": "recorded", "data": {"kind": "component", "role": "store"}, "description": "Confirmed human mapping HTH-002 -> ISF-HTH-002 -> WarningTlm; inferred links earn zero credit."},
         {"id": "blocker", "label": "Review: Fail", "technical": "WarningTlm:181", "data": {"kind": "component", "role": "store"}, "description": "Open blocking finding prevents warning-telemetry verification credit until the early return is removed and retested."}
@@ -73,7 +73,7 @@ Automated XML reconciliation and requirement-link checks prevent disabled tests 
 }
 ```
 
-## How the White Rabbit suite connects on this handoff
+## How the CritX ecosystem connects on this handoff
 
 **Guidelines** prohibits claiming more than a check actually establishes (`CX-DOC-CLAIMS`). **Foundation** seals `sdd.md`, `requirements.json`, `mapping.json`, `health.xml`, `discovery.json`, `trace.json`, and `review.json` in `critx.inventory/1`.
 

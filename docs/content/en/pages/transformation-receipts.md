@@ -10,7 +10,7 @@ crumb = "ReGen transformations"
 assurance = ["critx-cert:G10", "assurance:Receipt"]
 +++
 
-In the White Rabbit lifecycle, **ReGen 2.2** executes deterministic two-way conversions and multi-hop chains across documents, requirements (ReqIF, Sphinx-Needs, SysML v2, CSV/JSON), and ten deployment or configuration formats, while **CritX Workflow 0.2** consumes ReGen's deployment transformations to set up verification runners (`critx-workflow infra`) and stage handoffs. **CritX CERT 0.2** verifies every resulting measurement, trace, round-trip verdict, deployment projection, and native transformation receipt offline without re-executing ReGen or touching live infrastructure.
+In the CritX verification lifecycle, **ReGen 2.2** executes deterministic two-way conversions and multi-hop chains across documents, requirements (ReqIF, Sphinx-Needs, SysML v2, CSV/JSON), and ten deployment or configuration formats, while **CritX Workflow 0.2** consumes ReGen's deployment transformations to set up verification runners (`critx-workflow infra`) and stage handoffs. **CritX CERT 0.2** verifies every resulting measurement, trace, round-trip verdict, deployment projection, and native transformation receipt offline without re-executing ReGen or touching live infrastructure.
 
 ```regen-diagram
 {
@@ -27,12 +27,12 @@ In the White Rabbit lifecycle, **ReGen 2.2** executes deterministic two-way conv
       "size": "fit",
       "layout": {"kind": "architecture", "direction": "down"},
       "nodes": [
-        {"id": "metrics", "label": "Metrics & trace", "technical": "metrics/2, trace/2", "data": {"kind": "component", "role": "input"}, "description": "regen.transformation-metrics/2, metrics-set/2, and regen.element-trace/2 record carried and excluded populations."},
-        {"id": "round", "label": "Round trip & reqs", "technical": "roundtrip/2", "data": {"kind": "component", "role": "input"}, "description": "regen.roundtrip/2 and regen.requirement-set/1 bind source, forward, reconstructed, and mapping originals."},
-        {"id": "deploy", "label": "Workload & waves", "technical": "workload-review/2", "data": {"kind": "component", "role": "input"}, "description": "10-format deployment projections, stack verdicts, and rollout startup-wave proposals consumed by critx-workflow infra."},
-        {"id": "receipt", "label": "Native receipt", "technical": "transformation-input/1", "data": {"kind": "component", "role": "input"}, "description": "Maps regen.assurance/1 or regen.db.verification/1 against manifest, invocation, and up to 255 artifacts."},
+        {"id": "metrics", "label": "Metrics & trace", "technical": "metrics, trace", "data": {"kind": "component", "role": "input"}, "description": "regen.transformation-metrics/2, metrics-set/2, and regen.element-trace/2 record carried and excluded populations."},
+        {"id": "round", "label": "Round trip & reqs", "technical": "roundtrip", "data": {"kind": "component", "role": "input"}, "description": "regen.roundtrip/2 and regen.requirement-set/1 bind source, forward, reconstructed, and mapping originals."},
+        {"id": "deploy", "label": "Workload & waves", "technical": "workload-review", "data": {"kind": "component", "role": "input"}, "description": "10-format deployment projections, stack verdicts, and rollout startup-wave proposals consumed by critx-workflow infra."},
+        {"id": "receipt", "label": "Native receipt", "technical": "transformation-input", "data": {"kind": "component", "role": "input"}, "description": "Maps regen.assurance/1 or regen.db.verification/1 against manifest, invocation, and up to 255 artifacts."},
         {"id": "cert", "label": "CERT examiner", "technical": "report / verify", "focal": true, "description": "Validates schemas, cross-checks SHA-256 bindings in critx.inventory/1, and emits separate rows per dimension and comparison."},
-        {"id": "verdict", "label": "Obligation rows", "technical": "critx.examination/1", "data": {"kind": "component", "role": "store"}, "description": "Withholds credit on loss-policy violations, blocked dispositions, unobserved waves, or missing provider dimensions."}
+        {"id": "verdict", "label": "Obligation rows", "technical": "critx.examination", "data": {"kind": "component", "role": "store"}, "description": "Withholds credit on loss-policy violations, blocked dispositions, unobserved waves, or missing provider dimensions."}
       ],
       "edges": [
         {"id": "e1", "from": "metrics", "to": "cert", "label": "Schema & loss"},
