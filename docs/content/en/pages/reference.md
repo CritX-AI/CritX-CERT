@@ -102,7 +102,7 @@ Read `options.supplied_reviews` alongside `options.challenge_basis`. An approvin
 
 A missing original, unlisted file-backed source or justified deferral yields `Unknown` unless a failure takes precedence. A mismatch or missing or unmet gate yields `Fail`. Either outcome exits `1`. Missing delivery inventory, invalid bundle contracts and authority claims cause refusal (exit `2`).
 
-Compare lock pins against your independently selected policy and examine [transformation receipts](/cert/transformation-receipts/) separately when their contents matter. These checks do not establish reviewer independence, Domain Acceptance or release authority.
+Compare lock pins against your independently selected policy and examine [transformation receipts](/cert/transformation-receipts/) separately when their contents matter. These checks do not establish reviewer independence, domain acceptance or release authority.
 
 :::heading level=3 id=assurance-set
 Multi-case release arguments (`critx.assurance-set/1`)

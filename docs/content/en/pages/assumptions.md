@@ -26,7 +26,7 @@ In [Time Out of Orbit](/cert/examples/satellite/), the host C suite verifies rep
 
 CERT evaluates byte bindings, schemas, policies, and GSN graph rules. A SHA-256 match identifies exact bytes without authenticating who authored them, and an empty error array never proves that every required binary or target ran unless compared against an independent selection (`XPopulation`).
 
-Accountable engineers and domain owners retain [Domain Acceptance](term:domain-acceptance) and [release authorization](term:release-authorization) (`AoU-5`). Passing examinations describe only the examined bytes; no CERT exit code certifies a product, deploys infrastructure, or authorizes publication.
+Accountable engineers and domain owners retain [domain acceptance](term:domain-acceptance) and [release authorization](term:release-authorization) (`AoU-5`). Passing examinations describe only the examined bytes; no CERT exit code certifies a product, deploys infrastructure, or authorizes publication.
 
 ## Assumptions of use (`AoU-1` through `AoU-6`)
 

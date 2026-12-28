@@ -16,7 +16,9 @@ An assurance case structures the argument connecting a top safety or dependabili
 Run the strict single-case gate in CI
 :::
 
-`critx-cert assurance-case-check` evaluates one `critx.assurance-case/2` original against a caller-selected [`critx.inventory/1`](term:inventory) completely offline. It takes no `--reader` flag (for legacy `/1` cases, use `report`, `assess`, or `analyze` with `--reader critx.assurance-case/1`) and requires neither a Workflow checkout nor any evidence producer.
+`critx-cert assurance-case-check` evaluates one `critx.assurance-case/2` original against a caller-selected [`critx.inventory/1`](term:inventory) completely offline. It takes no `--reader` flag and requires neither a Workflow checkout nor any evidence producer.
+
+For legacy `/1` cases, use `report`, `assess`, or `analyze` with `--reader critx.assurance-case/1`. If `analyze` refuses the case at `/format`, check the selected reader against the original revision. Selecting the wrong revision also prevents credit for case criteria in `assess`.
 
 1. Pass the inventory path to `--input` and the case key relative to the inventory directory (evidence citations inside `case.json` resolve relative to `case.json`'s own directory). From the parent of `delivery/`, run:
 
@@ -32,7 +34,7 @@ critx-cert assurance-case-check case.json --input delivery/inventory.json --form
 | `1` | At least one required obligation failed or stayed `Unknown` (such as an undeveloped goal, open challenge, or mismatched file). | Trace the affected claim and request the missing evidence or argument update. |
 | `2` | CERT refused the request or could not deliver output (for example, `case.json` itself is missing or malformed). | Follow the refusal's `code`, `pointer`, and `next` fields rather than logging a claim failure. |
 
-3. Check that observed claims (`claim_kind: "observed"`) cite observed execution evidence rather than `design_record` files alone, and verify that `authority_boundary` claims neither Domain Acceptance nor external authority. Use `--format text` for terminal triage, `--format junit` for CI test viewers, or invoke the identical check [over MCP](/cert/integrate/#case-check-mcp) or [in Rust](/cert/library/#case-check-rust).
+3. Check that observed claims (`claim_kind: "observed"`) cite observed execution evidence rather than `design_record` files alone, and verify that `authority_boundary` claims neither domain acceptance nor external authority. Use `--format text` for terminal triage, `--format junit` for CI test viewers, or invoke the identical check [over MCP](/cert/integrate/#case-check-mcp) or [in Rust](/cert/library/#case-check-rust).
 
 ### Verify linked arguments across repositories (`critx.assurance-set/1`)
 

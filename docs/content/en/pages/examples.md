@@ -34,7 +34,7 @@ Select a system in the diagram below and choose **Open** (or focus a box and pre
   "root":"questions",
   "views":[
     {
-      "id":"questions", "title":"What could a pass hide?", "size":"fit",
+      "id":"questions", "title":"Limits of host pass records", "size":"fit",
       "description":"Compare how the spacecraft and scanner identify acquisitions, or how the vehicle and robot enforce limits.",
       "layout":{"kind":"architecture","direction":"down"},
       "nodes":[
@@ -125,7 +125,7 @@ Select a system in the diagram below and choose **Open** (or focus a box and pre
 }
 ```
 
-### Which CERT check exposes each gap
+### How CERT exposes each gap
 
 Use the [execution manifest](records/safety-workflows/evidence/manifest.json.txt) and [traceability report](records/safety-workflows/evidence/traceability.md.txt) to identify the host checks. Select a reader for the remaining question.
 

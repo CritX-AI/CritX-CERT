@@ -9,7 +9,7 @@ Follow the shared [workflow contribution policy](https://critx.ai/workflow/contr
 - Build with the pinned Rust toolchain and lockfile, exercise the affected CLI path and focused behavior tests, and report actual outcomes together with unexercised conditions and counterevidence.
 - Keep every change focused and use synthetic examples; never commit or log credentials, personal data, or confidential evidence.
 - Place user documentation in `README.md`, `docs/`, and package examples, and keep legal notices beside their sources. CERT owns its pages and artwork in `docs/`. The standalone `critx-regen` publisher supplies the shared shell and glossary.
-- Remember that no report, policy match, validator result, formal proof, or build grants certification, Domain Acceptance, or authority to take external action.
+- Remember that no report, policy match, validator result, formal proof, or build grants certification, domain acceptance, or authority to take external action.
 - You may build, run local checks, and commit locally without prior approval; obtain the responsible human's review and explicit consent before opening any public issue or pull request.
 
 ## Before any public submission

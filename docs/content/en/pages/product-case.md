@@ -1,6 +1,6 @@
 +++
 title = "CERT assurance case"
-description = "Inspect revision 11 of CERT’s assurance case and its bound evidence for offline examination, independent repetition, target measurements and probe effects."
+description = "Inspect revision 12 of CERT’s assurance case and the evidence for offline examination, independent repetition, target measurements and probe effects."
 template = "page.html"
 slug = "product-case"
 nav = "product-case"
@@ -18,9 +18,13 @@ python3 -B ci/cert_gate.py case --repo . --cert target/debug/critx-cert
 
 The gate checks the case and cited files against size and digest limits, stages the originals and evaluates the full argument. The release workflow runs this gate before registry publication.
 
-## What revision 11 covers
+## What revision 12 covers
 
-Revision 11 contains 6 counter-goals and 41 solutions. The case binds 37 distinct evidence files and 50 context citations. Under `G24`, strategy `S9` separates recipe and repetition checks from checks on target measurements and probe effects. Goal `G25` groups the shared interface and binding checks for both observation readers. The argument assumes a trusted host and toolchain, one writer and an assessor who selects policies, tools and expected populations independently.
+Revision 12 contains 6 counter-goals and 41 solutions. The case binds 37 distinct evidence files and 50 context citations. Begin at `G24` to distinguish repeated host checks from target measurements — for example, a missing duration leaves timing unknown without cancelling an observed budget breach — and follow `G25` for the interface and binding checks shared by both observation readers.
+
+To trace whether a report omitted an expected test, start at `G16`, where counter-goal `CG6` challenges whether a passing summary can conceal missing work; `Sn7` binds the reconciliation logic in `src/report_policy.rs`, and `Sn22` binds the counterexample in `tests/verification.rs`. In a recipe result, `population_checked: true` confirms that reconciliation ran, while `missing_result` rows and step obligations show whether coverage holds; a test absent from both discovery and reporting still requires a separate check against the plan.
+
+The argument assumes a trusted host and toolchain, one writer and an assessor who selects policies, tools and expected populations independently.
 
 The 26 bounded Kani harnesses in `proofs/results.md` cover specific Linux x86_64 kernels. The verification readers, process controls and MCP frame checks rely on design inspection and example tests at V2. See [verification and formal bounds](/cert/testing/) for the exercised conditions.
 

@@ -6,8 +6,8 @@
     "subject": "CritX CERT 0.3.0 inventory, handoff, packet, review, report, verification recipe, target measurement, instrumentation equivalence, run, archive, workload and assurance case examiners, the MCP transport and the CLI repeat command",
     "root_goal": "G1",
     "revision": {
-      "number": 11,
-      "predecessor_sha256": "sha256:0340286144ea08a36ee447028ba36dfc7c07d96ce791e323862041e7e8dd194c"
+      "number": 12,
+      "predecessor_sha256": "sha256:8bdc81bcf1757d79670a72350b46d9481fd05df086df8e17f3f1e386bc8ffd09"
     },
     "modules": []
   },
@@ -110,7 +110,7 @@
       "uninstantiated": false,
       "evidence": {
         "path": "src/examine.rs",
-        "sha256": "sha256:6cd5dda2eded49ff0062a77d1ad0813e9fca3c08cea05fff73bf4bc14d737683",
+        "sha256": "sha256:08cd63641a9d3ad3555352e5398330f828eebbc776d571cb27a1bef9c4767f3c",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
@@ -143,7 +143,7 @@
     {
       "id": "Sn7",
       "kind": "solution",
-      "statement": "Discovery reconciliation retains unlisted suites and filtered cases, matching JUnit classes whenever declared by the manifest.",
+      "statement": "The report policy compares the names on the discovery list with the results. A missing required test fails coverage. A filtered test or an unlisted suite stays unknown. JUnit class names participate when the list declares them.",
       "status": "supported",
       "undeveloped": false,
       "uninstantiated": false,
@@ -468,7 +468,7 @@
       "id": "G19",
       "kind": "goal",
       "claim_kind": "design_goal",
-      "statement": "Offline examination and CLI repetition check the same recipe bindings. When the caller supplies an outer inventory, it must bind the recipe key and bytes as well as the recipe\u2019s input inventory.",
+      "statement": "Offline examination and CLI repetition check the same recipe bindings. When the caller supplies an outer inventory, it must bind the recipe key and bytes as well as the recipe’s input inventory.",
       "status": "supported",
       "undeveloped": false,
       "uninstantiated": false
@@ -522,7 +522,7 @@
         "dimension": "evidence_linked",
         "class": "design_record"
       },
-      "statement": "Tests reject changed recipes under listed keys and unlisted substitutes. They compare CLI and MCP refusals with library outcomes and check that repeat refuses before tool selection. Other cases cover missing results, authority assertions, forbidden V4 assumptions, sampled agreement, changed properties, stale files, input mutation, tool pins, nonzero exits, stream overflow and timeout.",
+      "statement": "The same successful report is checked first on its own and then against a discovery list. A missing test blocks completion only when the comparison requires it. Other tests change the recipe, inputs, proof assumptions, tool or output, and compare CLI and MCP refusals with library results.",
       "status": "supported",
       "undeveloped": false,
       "uninstantiated": false
@@ -625,7 +625,7 @@
       "kind": "solution",
       "evidence": {
         "path": ".github/workflows/release.yml",
-        "sha256": "sha256:a814b2501982895e1d7566a31056ddb21c65d616fe34675bc9ffe852ef4d90d2",
+        "sha256": "sha256:1031318203d51612e38f31fd47195b7175129e3ea354d5895e98bbf4e663fbc3",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
@@ -690,7 +690,7 @@
         "dimension": "evidence_linked",
         "class": "design_record"
       },
-      "statement": "The shared loader declaration_files can read the caller\u2019s explicit key beside the selected inventory. The examiner must distinguish a declaration that pins that inventory directly from an unlisted substitute in an outer package.",
+      "statement": "The shared loader declaration_files can read the caller’s explicit key beside the selected inventory. The examiner must distinguish a declaration that pins that inventory directly from an unlisted substitute in an outer package.",
       "status": "supported",
       "undeveloped": false,
       "uninstantiated": false
@@ -803,12 +803,12 @@
       "kind": "solution",
       "evidence": {
         "path": "src/instrumentation_equivalence.rs",
-        "sha256": "sha256:9afb374d95f893c12f25098805a3794ec319a75dc28a7428129605a779d74d9b",
+        "sha256": "sha256:45502e9c492b5eee94597d048e07defb0c8b2c0dd840c2f75ef7d9e892866c51",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
       },
-      "statement": "Foundation admits the build, isolation and authority declarations. Both ordered trace populations must equal the stimulus corpus before comparison. Functional differences and per-stimulus timing breaches fail independently.",
+      "statement": "Trace comparison checks the stimulus population before crediting a result. A measured timing breach fails even if another duration is absent. Missing durations alone leave timing unknown.",
       "status": "supported",
       "undeveloped": false,
       "uninstantiated": false
@@ -818,12 +818,12 @@
       "kind": "solution",
       "evidence": {
         "path": "tests/observations.rs",
-        "sha256": "sha256:8edc312b59d2cfb8608f51dd85df5d6341725f9f110c4651a0c9c7175ceced48",
+        "sha256": "sha256:a527af974cdf7505d92f8c461466b21bd8b8b0f05d781bc786765eb4379cd806",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
       },
-      "statement": "Tests rebind counterexamples, including a one-unit decimal breach beyond binary floating-point precision, two traces with the same omission, each changed control field, missing durations, excess overhead and insufficient environments. Both sample formats honor the caller\u2019s row limit and both readers reject incompatible database selections.",
+      "statement": "Tests rebind counterexamples, including a one-unit decimal breach beyond binary floating-point precision, two traces with the same omission, each changed control field, missing durations, excess overhead and insufficient environments. Both sample formats honor the caller’s row limit and both readers reject incompatible database selections.",
       "status": "supported",
       "undeveloped": false,
       "uninstantiated": false
@@ -878,7 +878,7 @@
       "kind": "solution",
       "evidence": {
         "path": "docs/artifact-catalog.json",
-        "sha256": "sha256:5e3ca5b8da521875cea0e15ece1ee5d49a29d0feb23ab4deac9f6bc01fb7b3ef",
+        "sha256": "sha256:8b1cfab03f8adcb29b47a1cffedb12b71753426539274c7d9895bffed03d3a7e",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
@@ -972,11 +972,11 @@
         },
         {
           "path": "docs/content/en/pages/assumptions.md",
-          "sha256": "sha256:fadad3a523c2fa680c6e814da9bdd957d36b7ddd24833c2f6d107b044df6e807"
+          "sha256": "sha256:d9869ffbb8779fd3efd8d5f552ee51322888329da5080807adad99a57729c384"
         },
         {
           "path": "docs/content/en/pages/assurance-cases.md",
-          "sha256": "sha256:361f1cd059130c4b9e0ebd88b31ff1c7f084929cad212be5fb5191c67ea281ca"
+          "sha256": "sha256:347b8936d99df3118e79a1225aa1c23b74d1a9c02199e3ddee5b4e2ebc6ec886"
         },
         {
           "path": "docs/content/en/pages/examine.md",
@@ -984,7 +984,7 @@
         },
         {
           "path": "docs/content/en/pages/examples.md",
-          "sha256": "sha256:fae8b69709fc6eab97eba1fc82e0ff3aea27ac3e0f2ebd2564dff63cf2892d43"
+          "sha256": "sha256:32c1348f712e2eb90a1c9bde6e2fb466a0068e35e22fa97c34dcabe2e56b80be"
         },
         {
           "path": "docs/content/en/pages/examples/amr.md",
@@ -1004,7 +1004,7 @@
         },
         {
           "path": "docs/content/en/pages/examples/isolette.md",
-          "sha256": "sha256:59dde4534b18289ee42bfbba832c4eb44f928455ee634f0994371fa01bb38b23"
+          "sha256": "sha256:61695c2cb06271e148cbe9fd29de8599721df947f2c137818fa1ccb14feb0ceb"
         },
         {
           "path": "docs/content/en/pages/examples/medical.md",
@@ -1028,7 +1028,7 @@
         },
         {
           "path": "docs/content/en/pages/getting-started.md",
-          "sha256": "sha256:2d5a8d7ab4685af4784e568e91c275ece0dd4920c002b797acbaa1288074477f"
+          "sha256": "sha256:339686fe3df8909275aecc3af5e83aba87c1c0433724edecb3d3672ebc1e096d"
         }
       ],
       "statement": "The manual links the selected reader and the scope of its claim across the operation and format reference pages.",
@@ -1046,7 +1046,7 @@
         },
         {
           "path": "docs/content/en/pages/index.md",
-          "sha256": "sha256:72b4bd78cf5a3ccb9b32a52be59e9a29f95c41b715ecdc38a3ec7142f7b070e2"
+          "sha256": "sha256:78ab4d794c2607140089c07948250ded35578ee94a24d6d918ac36de027e2659"
         },
         {
           "path": "docs/content/en/pages/inputs.md",
@@ -1062,7 +1062,7 @@
         },
         {
           "path": "docs/content/en/pages/integrations.md",
-          "sha256": "sha256:e07ff351ca63992d7260cec29b8e0d63418ba1564136b7397d71cdc24826bc6c"
+          "sha256": "sha256:d9e3e3404088cc621f05a85e86e07fdefab44b3f5c931d37ca37535a111e49ff"
         },
         {
           "path": "docs/content/en/pages/library.md",
@@ -1074,15 +1074,15 @@
         },
         {
           "path": "docs/content/en/pages/product-case.md",
-          "sha256": "sha256:5efe4cdbb94b60db48f7e0eaaf8711e9e7f56999a675132b7d0f47a713c668ce"
+          "sha256": "sha256:e530c4d7aa80d30d29b0432904db24909f6038f96ff5b22faa34439b7e85ed9d"
         },
         {
           "path": "docs/content/en/pages/reference.md",
-          "sha256": "sha256:ec328a5d0eb0f2da06b362dc1e77c703b82fc43805c6885535a57e30ee5199e4"
+          "sha256": "sha256:193ea2f1f22b73f9cefc6edb2c4b8c1ab2e201d8f7020f07b168462ba93f9867"
         },
         {
           "path": "docs/content/en/pages/repeat-verification.md",
-          "sha256": "sha256:462a3a54e5db3e3c0b36a3681b9cfc1c5d382f9aa057d376ba68dae426c58e33"
+          "sha256": "sha256:8b3b563271875dbcbc3ac8d29b6125a9222dc2efa337122f60886c9fec0fecaa"
         },
         {
           "path": "docs/content/en/pages/scenarios.md",

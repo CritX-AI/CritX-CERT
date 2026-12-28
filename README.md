@@ -9,7 +9,7 @@ CritX CERT checks a delivery offline against the results you require. A CI job c
 
 For a supplier handoff, check the original files against the inventory, then follow requirements to tests, coverage and assurance arguments. The CLI, MCP server and Rust examiner check recorded evidence offline without running its producers.
 
-[CritX Foundation](https://critx.ai/foundation/) supplies the byte bindings in `critx.inventory/1`, the Assurance-Driven Design handoff in `critx.add-bundle/1` and the step declarations in `critx.verification-recipe/1`. Its [Wire and Protocol readers](https://github.com/CritX-AI/critx-foundation) enforce the record formats and input limits.
+[CritX Foundation](https://critx.ai/foundation/) supplies the byte bindings in `critx.inventory/1`, the Assurance-Driven Design handoff in `critx.add-bundle/1` and the step declarations in `critx.verification-recipe/1`. Its [Wire and Protocol readers](https://github.com/CritX-AI/CritX-Foundation) enforce the record formats and input limits.
 
 Read the documentation at [critx.ai/cert](https://critx.ai/cert/) or [build from source](#get-the-source-libraries).
 
@@ -125,7 +125,7 @@ Use `--format json` to retain the `critx.examination/1` record in CI.
 To build from source, install `rustup` and your platform’s native linker. From the CERT checkout, clone the pinned releases of [CritX Foundation](https://critx.ai/foundation/) and [ReGen](https://regen.critx.ai/) into sibling directories.
 
 ```sh
-git clone --branch v0.3.0 --depth 1 https://github.com/CritX-AI/critx-foundation ../critx-foundation
+git clone --branch v0.3.0 --depth 1 https://github.com/CritX-AI/CritX-Foundation ../critx-foundation
 git clone --branch v2.2.0 --depth 1 https://github.com/CritX-AI/ReGen ../ReGen
 ```
 
@@ -215,6 +215,6 @@ CERT exits with code `1`. The report records a failure and a passing retry for `
 
 ## Requirements and assurance
 
-Compare the [requirements](docs/requirements.md) with CERT’s [assurance case](assurance-case.json). A passing examination grants no certification, Domain Acceptance or authority to act.
+Compare the [requirements](docs/requirements.md) with CERT’s [assurance case](assurance-case.json). A passing examination grants no certification, domain acceptance or authority to act.
 
 See the [security policy](SECURITY.md), [Sustainable Use License 1.0](LICENSE) and [notices](NOTICE.md).

@@ -184,19 +184,51 @@ struct Case {
     argument: Argument,
 }
 
+// The inventory pass has already checked the length and digest of this
+// exact key in the delivery view. A declared digest alone is not evidence.
+fn matched_digest(members: &Members<'_>, path: &str) -> Option<String> {
+    let key = Key::parse(path).ok()?;
+    let (entry, BodyStatus::Match) = members.get(&key)? else {
+        return None;
+    };
+    Some(entry.sha256.to_artifact_digest().to_string())
+}
+
+pub(crate) fn standalone(
+    subject: &RecordRef,
+    body: &[u8],
+    members: &Members<'_>,
+) -> ExamResult<assurance_case::Examination> {
+    // Keep the standalone reader's strict bounds and structural defect rows.
+    // Neither supported revision can substitute for the one selected.
+    let document = crate::parse_strict_json(body).ok();
+    if let Some(format @ (assurance_case::FORMAT | assurance_case::FORMAT_V1)) = document
+        .as_ref()
+        .and_then(|doc| doc.get("format"))
+        .and_then(Value::as_str)
+        && format != subject.format
+    {
+        return Err(Refusal::new(
+            Code::MalformedInput,
+            Some(subject.key.clone()),
+            "/format",
+        ));
+    }
+    Ok(assurance_case::examine_document(
+        subject.key.as_str(),
+        document.as_ref(),
+        None,
+        &mut |path| matched_digest(members, path),
+    ))
+}
+
 fn read_case(binding: Bytes, document: Value, members: &Members<'_>) -> Case {
     let mut argument = Argument::default();
     let local = assurance_case::examine_document(
         binding.key.as_str(),
         Some(&document),
         Some(&mut argument),
-        &|path| {
-            let key = Key::parse(path).ok()?;
-            let (entry, BodyStatus::Match) = members.get(&key)? else {
-                return None;
-            };
-            Some(entry.sha256.to_artifact_digest().to_string())
-        },
+        &mut |path| matched_digest(members, path),
     );
     Case {
         binding,

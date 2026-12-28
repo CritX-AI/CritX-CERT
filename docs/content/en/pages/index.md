@@ -11,7 +11,7 @@ assurance = ["critx-cert:G1", "critx-cert:G12", "assurance:DocCert"]
 +++
 
 :::lead
-A successful build can omit a required test suite or leave a model-checking property unresolved. CritX CERT checks the delivered evidence against the expected inputs and reports which obligations remain open.
+A successful build can omit a required test suite or leave a model-checking property unresolved. CritX CERT examines supplied evidence offline and reports open obligations; it does not certify a system or replace human release authority.
 :::
 
 For a C++ build, compare the CTest dashboard report with the independently selected discovery list. Then examine the recorded verification steps across the delivery.
@@ -73,3 +73,5 @@ The audit matches all twelve originals and exits `0`. Assessment and analysis ex
 ## Inspect the examiner itself
 
 Follow [how CERT isolates views and readers](/cert/architecture/), state [residual gaps and authority boundaries](/cert/assumptions/), or examine [CERT's own GSN `/2` assurance case](/cert/product-case/) and [bounded Kani proof records](/cert/testing/).
+
+CritX CERT is source available under the Sustainable Use License 1.0 (SUL-1.0).

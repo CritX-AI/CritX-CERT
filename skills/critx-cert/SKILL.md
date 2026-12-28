@@ -12,7 +12,7 @@ Query `critx-cert capabilities` or `critx_cert_capabilities` for readers and lim
 
 1. Select the purpose, `critx.inventory/1` and readers independently of the subject. For `audit`, pass only the inventory. Never follow references in members.
 2. For saved reviews, supply bound originals and independent requirements to `analyze`. Separate open blockers from attributed judgments. For `validate`, keep baseline, attempt and delivery views distinct. Never substitute delivery bytes for a missing baseline.
-3. Cite the examination and report every required outcome. Missing evidence cannot pass. A binding does not authenticate a claim. No pass grants certification, Domain Acceptance or release authority.
+3. Cite the examination and report every required outcome. Missing evidence cannot pass. A binding does not authenticate a claim. No pass grants certification, domain acceptance or release authority.
 
 Exit 0 means every required row passed, 1 means unmet or unknown obligations, and 2 means refusal, usage error or failed output. Report a refusal's `code`, key, pointer and `next` action. Discard partial output on a write error.
 

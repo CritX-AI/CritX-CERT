@@ -370,8 +370,15 @@ pub fn examine<'b>(
     bytes_of: &dyn Fn(&str) -> Option<&'b [u8]>,
 ) -> Examination {
     let document = crate::parse_strict_json(raw).ok();
-    examine_document(case_key, document.as_ref(), None, &|key| {
-        bytes_of(key).map(crate::sha256_text)
+    // Resolve every citation, even when keys repeat. The borrowed originals
+    // live through this call; only the very same immutable slice shares a hash.
+    let mut digests = BTreeMap::new();
+    examine_document(case_key, document.as_ref(), None, &mut |key| {
+        let bytes = bytes_of(key)?;
+        let digest = digests
+            .entry((bytes.as_ptr(), bytes.len()))
+            .or_insert_with(|| crate::sha256_text(bytes));
+        Some(digest.clone())
     })
 }
 
@@ -394,7 +401,7 @@ pub(crate) fn examine_document(
     case_key: &str,
     document: Option<&Value>,
     linked: Option<&mut Argument>,
-    digest_of: &dyn Fn(&str) -> Option<String>,
+    digest_of: &mut dyn FnMut(&str) -> Option<String>,
 ) -> Examination {
     struct Link<'a> {
         id: &'a str,
@@ -595,7 +602,7 @@ pub(crate) fn examine_document(
         external_references: Vec::new(),
         claim_points: Vec::new(),
         counts: BTreeMap::new(),
-        semantics: "argument structure, Solution byte bindings, undeveloped Goals, challenges and defeat of the supplied case; truth or sufficiency of the argument, Domain Acceptance and authority are not established",
+        semantics: "argument structure, Solution byte bindings, undeveloped Goals, challenges and defeat of the supplied case; truth or sufficiency of the argument, domain acceptance and authority are not established",
     };
     let defect = |out: &mut Examination, code, element: &str, detail| {
         out.defects.push(Defect {
@@ -655,7 +662,7 @@ pub(crate) fn examine_document(
             &mut out,
             "authority_claimed",
             "authority_boundary",
-            "a case establishes neither Domain Acceptance nor external authority",
+            "a case establishes neither domain acceptance nor external authority",
         );
     }
     if !closed(
@@ -1606,7 +1613,7 @@ pub(crate) fn examine_document(
     let mut matched: BTreeSet<&str> = BTreeSet::new();
     for (solution, path, declared) in evidence {
         let key = resolve(case_key, path);
-        let observed = key.as_deref().and_then(digest_of);
+        let observed = key.as_deref().and_then(&mut *digest_of);
         let status = match (&key, &observed) {
             (None, _) => "path_outside_closure",
             (Some(_), None) => "absent",
@@ -1628,7 +1635,7 @@ pub(crate) fn examine_document(
     // Each Context's cited files, sealed the same way; `solution` names the citing Context.
     for (context, path, declared) in cited {
         let key = resolve(case_key, path);
-        let observed = key.as_deref().and_then(digest_of);
+        let observed = key.as_deref().and_then(&mut *digest_of);
         let status = match (&key, &observed) {
             (None, _) => "path_outside_closure",
             (Some(_), None) => "absent",

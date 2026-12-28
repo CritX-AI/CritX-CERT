@@ -21,7 +21,7 @@ Use a verification recipe to check recorded results for missing tests, unresolve
   "root": "execution",
   "views": [{
     "id": "execution",
-    "title": "When does a tool run?",
+    "title": "Explicit tool execution boundaries",
     "description": "An offline finding concerns supplied bytes. A repeated step adds an observation on a verified copy.",
     "size": "fit",
     "layout": {"kind": "architecture", "direction": "down"},
@@ -139,7 +139,9 @@ Each channel declares a minimum population, a unit, a decimal scale and at least
 
 Select `critx.instrumentation-equivalence/1` for two distinct builds, the stimulus corpus and both traces. Each trace must cover the entire corpus in its original order. A common omission in both traces still fails coverage. CERT compares the decision, outputs, final state, fault latch and exit code for each stimulus. The behavior row names the first divergence. `options.instrumentation_equivalence.comparison` records the total.
 
-Probe counts and durations may differ. If a timing budget is present, both observations need `elapsed_us`. CERT checks the original deadline, the instrumented deadline when required, and the positive overhead on each pair. A faster instrumented observation contributes zero overhead. In `comparison.timing`, `cx_verify_equiv_timing_satisfied` requires a policy that enforces both deadlines, both runs within the deadline and every pair within the overhead budget. A weaker policy can pass its own timing row while this field remains false. The isolation declaration must exclude shared mutable control state and control-loop allocation. Trace agreement alone cannot verify the probe implementation or establish worst-case execution time.
+Probe counts and durations may differ. With a timing budget, CERT checks the original deadline, the instrumented deadline when required, and the positive overhead on each pair. A faster instrumented observation contributes zero overhead. A missing `elapsed_us` leaves timing `Unknown` unless CERT observes a breach. A breach produces `Fail` and names the first offending stimulus, even if the other trace lacks a duration. Both outcomes exit `1`.
+
+In `comparison.timing`, `cx_verify_equiv_timing_satisfied` requires a policy that enforces both deadlines, both runs within the deadline and every pair within the overhead budget. A weaker policy can pass its own timing row while this field remains false. The isolation declaration must exclude shared mutable control state and control-loop allocation. Trace agreement alone cannot verify the probe implementation or establish worst-case execution time.
 
 ### Read the environment row separately
 
@@ -185,4 +187,4 @@ The timeout defaults to 300 seconds. Select 1 through 3,600 seconds with `--time
 | V4 | A bounded proof covers the stated domain and assumptions with reachability and unwinding checks. |
 | V5 | A deductive proof covers its contract. Transferring a separate model’s theorem to shipped code requires exhaustive mechanical agreement. |
 
-For a dependable tool, compare accepted and rejected inputs across supported builds. For a safety-critical system, distinguish software results from target timing, hardware behavior and operational evidence. A host repetition cannot supply an absent target observation. Domain Acceptance and release authority remain with the responsible people.
+For a dependable tool, compare accepted and rejected inputs across supported builds. For a safety-critical system, distinguish software results from target timing, hardware behavior and operational evidence. A host repetition cannot supply an absent target observation. Domain acceptance and release authority remain with the responsible people.

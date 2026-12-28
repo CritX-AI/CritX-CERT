@@ -81,7 +81,7 @@ Inspect the [shipped GSN `/2` case](/cert/artifacts/isolette-case.json) ([corpus
 
 ## How the CritX ecosystem connects on this handoff
 
-**Guidelines** separates technical verification from [Domain Acceptance](term:domain-acceptance) so a passing model proof never overclaims clinical safety. **Foundation** seals `case.json`, `policy.json`, `requirements.rst`, and nine evidence files in `examples/isolette-assurance/inventory.json`.
+**Guidelines** separates technical verification from [domain acceptance](term:domain-acceptance) so a passing model proof never overclaims clinical safety. **Foundation** seals `case.json`, `policy.json`, `requirements.rst`, and nine evidence files in `examples/isolette-assurance/inventory.json`.
 
 **ReGen** exports Sphinx-Needs requirements to ReqIF and SysML v2 while mapping `nextest` and `Clippy` outputs into `findings.json`. **Workflow** freezes the [change plan](../records/isolette/workflow/frozen-plan.json.txt) and [index run](../records/isolette/workflow/frozen-run.json.txt), captures the [Review Studio inspection](../records/isolette/workflow/studio-review.json.txt), and records the [hold decision](../records/isolette/workflow/decision.json.txt).
 

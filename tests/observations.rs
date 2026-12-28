@@ -558,9 +558,54 @@ fn behavior_compares_every_control_field_and_counts_divergences() {
     }
 }
 
+fn check_partial_timing() {
+    for (absent, measured, why) in [
+        (BASE, PROBE, "probe_induced_deadline_miss:nominal"),
+        (PROBE, BASE, "uninstrumented_deadline_exceeded:nominal"),
+    ] {
+        let mut pair = Package::equivalence();
+        pair.trace(absent, |rows| {
+            rows[0].as_object_mut().unwrap().remove("elapsed_us");
+        });
+        pair.trace(measured, |rows| rows[0]["elapsed_us"] = json!(21));
+        check(
+            &pair.verify().unwrap(),
+            "equivalence-timing",
+            Outcome::Fail,
+            why,
+        );
+        if absent == BASE {
+            pair.record["timing_budget"]["require_instrumented_within_deadline"] = json!(false);
+            check(
+                &pair.verify().unwrap(),
+                "equivalence-timing",
+                Outcome::Unknown,
+                "missing_elapsed_us:nominal",
+            );
+        }
+    }
+    for (gap, breach, why) in [
+        (0, 1, "probe_overhead_exceeded:age-limit"),
+        (1, 0, "probe_overhead_exceeded:nominal"),
+    ] {
+        let mut pair = Package::equivalence();
+        pair.trace(PROBE, |rows| {
+            rows[gap].as_object_mut().unwrap().remove("elapsed_us");
+            rows[breach]["elapsed_us"] = json!(17);
+        });
+        let result = pair.verify().unwrap();
+        check(&result, "equivalence-timing", Outcome::Fail, why);
+        let timing = &result.options["instrumentation_equivalence"]["comparison"]["timing"];
+        assert_eq!(timing["max_overhead_us"], Value::Null);
+        assert_eq!(timing["max_instrumented_us"], Value::Null);
+        assert_eq!(timing["max_uninstrumented_us"], 15);
+    }
+}
+
 /// Verifies: AC-14-6
 #[test]
 fn timing_is_optional_and_independent_of_control_parity() {
+    check_partial_timing();
     let mut p = Package::equivalence();
     let out = p.verify().unwrap();
     assert_eq!(
@@ -592,7 +637,12 @@ fn timing_is_optional_and_independent_of_control_parity() {
             Outcome::Pass,
             "functionally_equivalent",
         );
-        check(&result, "equivalence-timing", Outcome::Fail, why);
+        let expected = if elapsed.is_some() {
+            Outcome::Fail
+        } else {
+            Outcome::Unknown
+        };
+        check(&result, "equivalence-timing", expected, why);
         let timing = &result.options["instrumentation_equivalence"]["comparison"]["timing"];
         assert_eq!(timing["cx_verify_equiv_timing_satisfied"], false);
         assert_eq!(timing["require_instrumented_within_deadline"], true);

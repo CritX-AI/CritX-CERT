@@ -110,7 +110,7 @@ jobs:
 
           def lookup(name, version):
               url = f"https://index.crates.io/{name[:2]}/{name[2:4]}/{name}"
-              request = Request(url, headers={"User-Agent": "critx-cert release (https://github.com/CritX-AI/critx-cert)"})
+              request = Request(url, headers={"User-Agent": "critx-cert release (https://github.com/CritX-AI/CritX-CERT)"})
               try:
                   with urlopen(request, timeout=15) as response:
                       data = response.read(4194305)

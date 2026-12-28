@@ -383,6 +383,124 @@ fn case_of(nodes: Vec<Value>, links: Vec<Value>) -> Value {
         "authority_boundary": {"domain_acceptance": false, "external_authority": false}})
 }
 
+fn shared_evidence() -> Value {
+    case_of(
+        vec![
+            supported_element("G0", "goal"),
+            supported_element("S1", "solution"),
+            supported_element("S2", "solution"),
+        ],
+        vec![
+            json!({"id":"L1","kind":"supported_by","from":"G0","to":"S1"}),
+            json!({"id":"L2","kind":"supported_by","from":"G0","to":"S2"}),
+        ],
+    )
+}
+
+#[test]
+fn standalone_and_policy_require_the_selected_case_revision() {
+    use assurance_case::{FORMAT, FORMAT_V1};
+    for (selected, other) in [(FORMAT_V1, FORMAT), (FORMAT, FORMAT_V1)] {
+        let mut doc = shared_evidence();
+        doc["format"] = json!(selected);
+        if selected == FORMAT {
+            for i in [1, 2] {
+                doc["nodes"][i]["evidence"]["class"] = json!("design_record");
+            }
+        }
+        let mut files = Files::from([
+            ("case.json".into(), serde_json::to_vec(&doc).unwrap()),
+            ("evidence.txt".into(), b"evidence\n".to_vec()),
+            ("policy.json".into(), POLICY.to_vec()),
+        ]);
+        let mut s = Selection {
+            inventory: Some(seal(&mut files)),
+            subjects: vec![binding("case.json", &files["case.json"], selected)],
+            ..Default::default()
+        };
+        assert!(evaluate(Purpose::Analyze, &s, &files).unwrap().complete());
+        s.subjects[0].format = other.into();
+        let refusal = evaluate(Purpose::Analyze, &s, &files).unwrap_err();
+        assert_eq!(refusal.code, critx_cert::Code::MalformedInput);
+        assert_eq!(refusal.pointer, "/format");
+        assert_eq!(refusal.key, Some(key("case.json")));
+
+        s.policy = Some(binding("policy.json", POLICY, "critx-cert-policy/1"));
+        let rejected = evaluate(Purpose::Assess, &s, &files).unwrap();
+        for id in [
+            "case-valid",
+            "structure",
+            "evidence-binding",
+            "completeness",
+        ] {
+            assert_eq!(criterion(&rejected, id), Outcome::Fail);
+        }
+        s.subjects[0].format = selected.into();
+        assert!(evaluate(Purpose::Assess, &s, &files).unwrap().complete());
+    }
+}
+
+#[test]
+fn shared_original_requires_a_matching_inventory_and_each_declared_digest() {
+    let mut doc = shared_evidence();
+    let mut files = Files::from([
+        ("case.json".into(), serde_json::to_vec(&doc).unwrap()),
+        ("evidence.txt".into(), b"evidence\n".to_vec()),
+    ]);
+    let select = |files: &mut Files| Selection {
+        inventory: Some(seal(files)),
+        subjects: vec![binding(
+            "case.json",
+            &files["case.json"],
+            assurance_case::FORMAT_V1,
+        )],
+        ..Default::default()
+    };
+    let s = select(&mut files);
+    let pass = evaluate(Purpose::Analyze, &s, &files).unwrap();
+    assert!(pass.complete());
+    let original = files.remove("evidence.txt").unwrap();
+    let missing = evaluate(Purpose::Analyze, &s, &files).unwrap();
+    assert_eq!(criterion(&missing, "evidence-binding"), Outcome::Fail);
+    files.insert("evidence.txt".into(), b"evidence!".to_vec());
+    let changed = evaluate(Purpose::Analyze, &s, &files).unwrap();
+    assert_eq!(criterion(&changed, "evidence-binding"), Outcome::Fail);
+    files.remove("evidence.txt");
+    let unlisted = select(&mut files);
+    files.insert("evidence.txt".into(), original);
+    let extra = evaluate(Purpose::Analyze, &unlisted, &files).unwrap();
+    assert_eq!(criterion(&extra, "evidence-binding"), Outcome::Fail);
+
+    doc["nodes"][2]["evidence"]["sha256"] = json!(critx_wire::sha256_digest(b"old").to_string());
+    files.insert("case.json".into(), serde_json::to_vec(&doc).unwrap());
+    let stale = evaluate(Purpose::Analyze, &select(&mut files), &files).unwrap();
+    assert_eq!(criterion(&stale, "evidence-binding"), Outcome::Fail);
+    assert_eq!(criterion(&stale, "completeness"), Outcome::Fail);
+    assert_eq!(criterion(&stale, "unsupported-goal"), Outcome::Unknown);
+}
+
+#[test]
+fn overlapping_originals_with_the_same_start_have_distinct_digests() {
+    let mut doc = shared_evidence();
+    doc["nodes"][2]["evidence"]["path"] = json!("prefix.txt");
+    let raw = serde_json::to_vec(&doc).unwrap();
+    let bytes = b"evidence\n";
+    let prefix = &bytes[..4];
+    let result = assurance_case::examine("case.json", &raw, &|key| match key {
+        "evidence.txt" => Some(bytes),
+        "prefix.txt" => Some(prefix),
+        _ => None,
+    });
+    let rows = &result.bindings;
+    assert_eq!(rows[0].status, "matched");
+    assert_eq!(rows[1].status, "digest_mismatch");
+    assert_eq!(
+        rows[1].observed_sha256,
+        Some(critx_wire::sha256_digest(prefix).to_string())
+    );
+    assert!(!result.complete());
+}
+
 fn examine(case: &Value) -> assurance_case::Examination {
     let raw = serde_json::to_vec(case).unwrap();
     let evidence: &[u8] = b"evidence\n";

@@ -1256,12 +1256,7 @@ fn examine_selected(
                         &mut out,
                     )?;
                 } else {
-                    let case = assurance_case::examine(r.key.as_str(), body, &|k| {
-                        let key = Key::parse(k).ok()?;
-                        let (b, _) = members.get(&key)?;
-                        set.bind_bytes(b).ok()
-                    });
-                    case.record(r, &mut out, true);
+                    assurance_set::standalone(r, body, &members)?.record(r, &mut out, true);
                 }
             }
             #[cfg(feature = "review-graph")]

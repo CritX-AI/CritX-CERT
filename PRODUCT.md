@@ -25,4 +25,4 @@ CERT examines supplied originals without running their producers. An audit can m
 
 The manual works as a local directory and at `https://critx.ai/cert/`. CERT owns its pages, navigation, Ares⁻¹ artwork and examples. Workflow provides the shared shell and glossary. Readers must be able to follow a case, inspect its sources and read diagram details without a pointer.
 
-Use the assessor’s perspective in the [project stories](docs/content/en/pages/examples.md). Identify host observations and target evidence separately. A digest identifies bytes; neither a match nor an examination authenticates a producer, certifies a system, grants Domain Acceptance or authorizes release.
+Use the assessor’s perspective in the [project stories](docs/content/en/pages/examples.md). Identify host observations and target evidence separately. A digest identifies bytes; neither a match nor an examination authenticates a producer, certifies a system, grants domain acceptance or authorizes release.

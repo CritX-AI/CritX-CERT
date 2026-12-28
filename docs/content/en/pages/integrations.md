@@ -35,7 +35,7 @@ Select an integration in the diagram below and choose **Open** (or press **Shift
   "views": [
     {
       "id": "overview",
-      "title": "What does each integration check leave open?",
+      "title": "Open obligations across four integrations",
       "description": "Compare proof boundaries, stubbed services, early test returns, and supplier wire packets.",
       "size": "fit",
       "layout": {"kind": "architecture", "direction": "down"},

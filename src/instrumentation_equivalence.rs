@@ -62,13 +62,15 @@ fn timing(
     baseline: &[Row],
     instrumented: &[Row],
 ) -> (PeaksUs, Outcome, String) {
-    // Preserve the first failure while evaluating each limit over the entire corpus.
+    // FND-09-04: any observed breach outranks a missing time, even on the
+    // same stimulus. Retain the first breach and evaluate all peaks.
     let mut peaks = PeaksUs {
         uninstrumented: Some(0),
         instrumented: Some(0),
         overhead: Some(0),
     };
     let mut failure = None;
+    let mut missing = None;
     for (before, after) in baseline.iter().zip(instrumented) {
         let id = &before.stimulus_id;
         peaks.uninstrumented = peaks
@@ -79,23 +81,29 @@ fn timing(
             .instrumented
             .zip(after.elapsed_us)
             .map(|(x, y)| x.max(y));
-        let (Some(u), Some(i)) = (before.elapsed_us, after.elapsed_us) else {
-            peaks.overhead = None;
-            failure.get_or_insert_with(|| format!("missing_elapsed_us:{id}"));
-            continue;
-        };
-        let overhead = i.saturating_sub(u);
-        peaks.overhead = peaks.overhead.map(|us| us.max(overhead));
-        if u > budget.deadline_us.get() {
+        let overhead = after
+            .elapsed_us
+            .zip(before.elapsed_us)
+            .map(|(i, u)| i.saturating_sub(u));
+        peaks.overhead = peaks.overhead.zip(overhead).map(|(x, y)| x.max(y));
+        let deadline = budget.deadline_us.get();
+        if before.elapsed_us.is_some_and(|us| us > deadline) {
             failure.get_or_insert_with(|| format!("uninstrumented_deadline_exceeded:{id}"));
-        } else if budget.require_instrumented_within_deadline && i > budget.deadline_us.get() {
+        } else if budget.require_instrumented_within_deadline
+            && after.elapsed_us.is_some_and(|us| us > deadline)
+        {
             failure.get_or_insert_with(|| format!("probe_induced_deadline_miss:{id}"));
-        } else if overhead > budget.max_overhead_us {
+        } else if overhead.is_some_and(|us| us > budget.max_overhead_us) {
             failure.get_or_insert_with(|| format!("probe_overhead_exceeded:{id}"));
+        } else if overhead.is_none() {
+            missing.get_or_insert(id);
         }
     }
     if let Some(reason) = failure {
         return (peaks, Outcome::Fail, reason);
+    }
+    if let Some(id) = missing {
+        return (peaks, Outcome::Unknown, format!("missing_elapsed_us:{id}"));
     }
     let reason = format!(
         "max_uninstrumented_us:{},max_instrumented_us:{},max_overhead_us:{}",

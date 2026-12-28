@@ -958,7 +958,12 @@ fn case_examinations<'a>(
         examinations.entry(artifact_id.as_str()).or_insert_with(|| {
             let artifact = input.artifacts.get(artifact_id.as_str())?;
             let file = file_by_path.get(artifact.path)?;
-            if !file.digest_match || !file.length_match || !native_results.contains_key(artifact_id)
+            // Do not reinterpret a rejected subject under the version it claims.
+            if !file.digest_match
+                || !file.length_match
+                || !native_results
+                    .get(artifact_id)
+                    .is_some_and(NativeOutcome::is_valid)
             {
                 return None;
             }
