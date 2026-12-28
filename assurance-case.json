@@ -6,8 +6,8 @@
     "subject": "CritX CERT 0.3.0 inventory, handoff, packet, review, report, verification recipe, target measurement, instrumentation equivalence, run, archive, workload and assurance case examiners, the MCP transport and the CLI repeat command",
     "root_goal": "G1",
     "revision": {
-      "number": 12,
-      "predecessor_sha256": "sha256:8bdc81bcf1757d79670a72350b46d9481fd05df086df8e17f3f1e386bc8ffd09"
+      "number": 13,
+      "predecessor_sha256": "sha256:efab544f8fb470fc090b999e4450245c8e1173e6e15cee105eb594eca762bfb8"
     },
     "modules": []
   },
@@ -878,7 +878,7 @@
       "kind": "solution",
       "evidence": {
         "path": "docs/artifact-catalog.json",
-        "sha256": "sha256:8b1cfab03f8adcb29b47a1cffedb12b71753426539274c7d9895bffed03d3a7e",
+        "sha256": "sha256:3170cd54dc38461757eec06abcce7aef3056f66d9c30c76e46c3ef28dfdfb295",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
@@ -984,7 +984,7 @@
         },
         {
           "path": "docs/content/en/pages/examples.md",
-          "sha256": "sha256:32c1348f712e2eb90a1c9bde6e2fb466a0068e35e22fa97c34dcabe2e56b80be"
+          "sha256": "sha256:822cd1dd554d1e294b7276f771ddf6f203fb61628fd48e96a56a4923e6a56b41"
         },
         {
           "path": "docs/content/en/pages/examples/amr.md",
@@ -1046,7 +1046,7 @@
         },
         {
           "path": "docs/content/en/pages/index.md",
-          "sha256": "sha256:78ab4d794c2607140089c07948250ded35578ee94a24d6d918ac36de027e2659"
+          "sha256": "sha256:a4330512afe1c06857b4f38333f03abeb41e889bc08155d9050dabf181a11e65"
         },
         {
           "path": "docs/content/en/pages/inputs.md",
@@ -1069,16 +1069,12 @@
           "sha256": "sha256:42b43ab90454d9feefabef3c4034ba2bf9acb11f9188060eb1a490159739d583"
         },
         {
-          "path": "docs/content/en/pages/map.md",
-          "sha256": "sha256:67829ac191cbdb68fa4a2588ad64b873417240358c212367652d0fc81a85aeec"
-        },
-        {
           "path": "docs/content/en/pages/product-case.md",
-          "sha256": "sha256:e530c4d7aa80d30d29b0432904db24909f6038f96ff5b22faa34439b7e85ed9d"
+          "sha256": "sha256:41a2008ce066ef8f5f910962be318407564dbbc6eba15ad0d9d377b8f71c96a3"
         },
         {
           "path": "docs/content/en/pages/reference.md",
-          "sha256": "sha256:193ea2f1f22b73f9cefc6edb2c4b8c1ab2e201d8f7020f07b168462ba93f9867"
+          "sha256": "sha256:74286180df1294b4f0dd47e2217577a40e638200273e46d1e634c6651f862482"
         },
         {
           "path": "docs/content/en/pages/repeat-verification.md",

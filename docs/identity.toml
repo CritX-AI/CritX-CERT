@@ -72,12 +72,6 @@ route = ""
 group = "understand"
 
 [[nav]]
-id = "map"
-label = "Choose a task on the map"
-route = "map"
-group = "understand"
-
-[[nav]]
 id = "getting-started"
 label = "Set up an assessment"
 route = "getting-started"

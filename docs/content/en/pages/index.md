@@ -28,7 +28,6 @@ For dependable tools, check that the implementation handles both valid and rejec
 :::actions primary
 - [Set up an offline assessment](/cert/getting-started/)
 - [Run the GSN case gate in CI](/cert/assurance-cases/#case-check)
-- [Choose a task on the map](/cert/map/)
 :::
 
 ## Match your question to an examination purpose

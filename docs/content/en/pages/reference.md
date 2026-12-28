@@ -10,7 +10,34 @@ crumb = "CLI, purposes, and exits"
 assurance = ["critx-cert:G1", "critx-cert:G9", "critx-cert:G13", "critx-cert:G19", "critx-cert:G20", "assurance:AddCert", "assurance:CrossView", "assurance:Recipes"]
 +++
 
-Run `critx-cert capabilities` (or `critx_cert_capabilities` over MCP) to list every compiled reader per purpose alongside active parser and transport limits. The caller always selects the purpose and reader; for task-oriented workflows, start at [Choose an examination purpose](/cert/workflows/).
+Choose an [examination purpose](/cert/workflows/) for the claim you need to check. Run `critx-cert capabilities` to see which readers this build provides for that purpose.
+
+:::heading level=2 id=commands
+Commands
+:::
+
+| Task | Command or MCP tool | Result |
+| --- | --- | --- |
+| Capabilities and discovery | `capabilities` | Readers by purpose, policy presets, and [parser and transport limits](/cert/integrate/#limits) |
+| [MCP access through `critx-cert-mcp`](/cert/integrate/#case-check-mcp) | `critx_cert_capabilities`, `critx_cert_evaluate` | The same capability record or an offline examination, including the strict gate |
+| [Offline examination purposes](#doc-heading-2) | `audit`, `report`, `assess`, `analyze`, `validate`, `verify`, `test` | A `critx.examination/1` record with an outcome and reason for each obligation |
+| [Strict assurance-case gate](#doc-heading-1) | `assurance-case-check` | Completeness and evidence bindings for one `critx.assurance-case/2` argument |
+| [Opt-in command repetition](#doc-heading-4) | `repeat` | A comparison of recorded and fresh results for the selected verification steps |
+
+Only `critx-cert repeat` runs local tools. It requires `--allow-exec` and one `--tool DRIVER=ABS_PATH` per selected driver.
+
+:::heading level=3 id=shared-options
+Shared options
+:::
+
+| Option | Meaning |
+| --- | --- |
+| `--input INVENTORY` | Filesystem path to the [delivery inventory](#doc-heading-5). `audit` takes this path as a positional argument. |
+| `--reader FORMAT` | Selects a reader for the chosen purpose, including readers for [recorded measurements](#doc-heading-3). `audit`, `assurance-case-check`, and `repeat` use fixed formats. |
+| `--policy KEY` | Inventory key of the [policy](/cert/assessment/) that `assess` applies to the supplied originals. |
+| `--format` | Renders the examination as `text`, `json` (default), or `junit`. Refusals use JSON. |
+
+An examination [exits with `0`](#output-and-exits) when all required obligations pass and `1` when any required obligation fails, remains unknown, or goes unchecked. A refusal, usage error, or output failure returns `2`.
 
 ## Strict single-case gate (`assurance-case-check`)
 

@@ -11,10 +11,10 @@ assurance = ["critx-cert:G3", "critx-cert:G12", "critx-cert:G20", "assurance:Doc
 +++
 
 :::lead
-Open any of the four engineering incidents below to exercise its interactive scene explorer, replay or fault instrument, requirement-to-model conversion trace, and offline `critx-cert` assessment steps.
+Each project links a revised safety requirement to recorded host tests and identifies the evidence still needed from the target system.
 :::
 
-Each project pairs a safety-critical requirement change with recorded host observations from a C, Rust, or Python harness. Your task on the receiving side is to separate what the host run demonstrated from the target measurements, omitted suites, or changed site conditions that still block deployment.
+**Story** walks through the incident and the results of the C, Rust, or Python tests. The CERT ledger shows which obligations the offline checks satisfy and which remain open. **Full text** presents the complete assessment with commands and links to the originals.
 
 ## Open an interactive system workbench
 
