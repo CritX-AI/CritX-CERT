@@ -6,8 +6,8 @@
     "subject": "CritX CERT 0.3.0 inventory, handoff, packet, review, report, verification recipe, target measurement, instrumentation equivalence, run, archive, workload and assurance case examiners, the MCP transport and the CLI repeat command",
     "root_goal": "G1",
     "revision": {
-      "number": 13,
-      "predecessor_sha256": "sha256:efab544f8fb470fc090b999e4450245c8e1173e6e15cee105eb594eca762bfb8"
+      "number": 14,
+      "predecessor_sha256": "sha256:1fc37b0e9d4ad226fc866bbd4bb72c8ec7d3cba7c2b28d453e2fbdcf5182b38d"
     },
     "modules": []
   },
@@ -502,7 +502,7 @@
       "kind": "solution",
       "evidence": {
         "path": "src/verification_recipe.rs",
-        "sha256": "sha256:89de4d083855f0eb89a342811c83664d154a55e430d908f407a187d8ab7eac85",
+        "sha256": "sha256:fdfe1fa2428aa00bc9a86f0b830901662259e8f6c396acc7410ddfcf608769a3",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"

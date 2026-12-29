@@ -176,7 +176,9 @@ pub(super) fn examine(
                 result.outcome() == Outcome::Pass,
                 &mut detail,
             );
-            detail["outputs"] = json!(result.outputs);
+            if let Some(object) = detail.as_object_mut() {
+                object.insert("outputs".into(), json!(result.outputs));
+            }
             if step.pillar == Pillar::Test && !result.coverage.population_checked {
                 out.options
                     .insert("population_checked".into(), json!(false));
