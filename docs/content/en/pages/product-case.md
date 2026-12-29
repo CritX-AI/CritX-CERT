@@ -1,6 +1,6 @@
 +++
 title = "CERT assurance case"
-description = "Inspect revision 13 of CERT’s assurance case and the evidence for offline examination, independent repetition, target measurements and probe effects."
+description = "Inspect revision 14 of CERT’s assurance case and the evidence for offline examination, independent repetition, target measurements and probe effects."
 template = "page.html"
 slug = "product-case"
 nav = "product-case"
@@ -18,9 +18,9 @@ python3 -B ci/cert_gate.py case --repo . --cert target/debug/critx-cert
 
 The gate checks the case and cited files against size and digest limits, stages the originals and evaluates the full argument. The release workflow runs this gate before registry publication.
 
-## What revision 13 covers
+## What revision 14 covers
 
-Revision 13 contains 6 counter-goals and 41 solutions. The case binds 37 distinct evidence files and 49 context citations. Begin at `G24` to distinguish repeated host checks from target measurements — for example, a missing duration leaves timing unknown without cancelling an observed budget breach — and follow `G25` for the interface and binding checks shared by both observation readers.
+Revision 14 contains 6 counter-goals and 41 solutions. The case binds 37 distinct evidence files and 49 context citations. Begin at `G24` to distinguish repeated host checks from target measurements — for example, a missing duration leaves timing unknown without cancelling an observed budget breach — and follow `G25` for the interface and binding checks shared by both observation readers.
 
 To trace whether a report omitted an expected test, start at `G16`, where counter-goal `CG6` challenges whether a passing summary can conceal missing work; `Sn7` binds the reconciliation logic in `src/report_policy.rs`, and `Sn22` binds the counterexample in `tests/verification.rs`. In a recipe result, `population_checked: true` confirms that reconciliation ran, while `missing_result` rows and step obligations show whether coverage holds; a test absent from both discovery and reporting still requires a separate check against the plan.
 
