@@ -139,7 +139,7 @@ def check_case(args: argparse.Namespace) -> None:
     if args.input is not None:
         inv_key = validate_rel_key(args.input)
         subprocess.run(
-            [cert, "assurance-case-check", case_key, "--input", inv_key, "--format", "text"],
+            [cert, "assurance-case-check", case_key, "--input", inv_key, "--format", args.format],
             cwd=repo,
             check=True,
         )
@@ -159,7 +159,7 @@ def check_case(args: argparse.Namespace) -> None:
             encoding="utf-8",
         )
         subprocess.run(
-            [cert, "assurance-case-check", case_key, "--input", "inventory.json", "--format", "text"],
+            [cert, "assurance-case-check", case_key, "--input", "inventory.json", "--format", args.format],
             cwd=stage,
             check=True,
         )
@@ -207,6 +207,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_case.add_argument("--repo", type=Path, default=Path("."), help="repository root")
     p_case.add_argument("--case", default="assurance-case.json", help="relative case path")
     p_case.add_argument("--input", help="existing relative critx.inventory/1 path")
+    p_case.add_argument("--format", choices=("text", "json", "junit"), default="text", help="CERT examination output format")
     p_case.add_argument("--bindings-only", action="store_true", help="check bound file digests without critx-cert")
     p_case.set_defaults(func=check_case)
 
