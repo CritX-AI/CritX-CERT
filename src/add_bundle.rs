@@ -19,6 +19,7 @@ use std::{collections::BTreeMap, fmt::Write};
 
 mod capture;
 
+/// Message captures and observation sources have separate per-manifest bounds.
 pub(crate) fn limits() -> Value {
     json!({
         "max_bundle_bytes": critx_protocol::add::MAX_ADD_BUNDLE_BYTES,
@@ -28,6 +29,9 @@ pub(crate) fn limits() -> Value {
         "max_range_work": critx_protocol::span::MAX_RANGE_WORK,
         "max_manifest_bytes": capture::MAX_MANIFEST_BYTES,
         "max_messages": capture::MAX_MESSAGES,
+        "max_capture_bytes": capture::MAX_CAPTURE_BYTES,
+        "max_capture_chunks": capture::MAX_CAPTURE_CHUNKS,
+        "max_observation_bytes": capture::MAX_OBSERVATION_BYTES,
         "max_chunk_bytes": crate::kernels::MAX_CHUNK_BYTES,
         "max_raw_bytes": capture::MAX_RAW_BYTES
     })

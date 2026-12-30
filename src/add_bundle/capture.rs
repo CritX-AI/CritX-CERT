@@ -11,8 +11,15 @@ use serde::Deserialize;
 use std::collections::{BTreeMap, BTreeSet};
 
 pub(super) const MAX_MANIFEST_BYTES: usize = 128 * 1024;
+pub(super) const MAX_CAPTURE_BYTES: usize = 8 * 1024 * 1024;
+pub(super) const MAX_CAPTURE_CHUNKS: usize = MAX_CAPTURE_BYTES.div_ceil(MAX_CHUNK_BYTES);
+pub(super) const MAX_OBSERVATION_BYTES: usize = 64 * 1024 * 1024;
 pub(super) const MAX_RAW_BYTES: usize = 64 * 1024 * 1024;
 pub(super) const MAX_MESSAGES: u64 = 10_000;
+
+const CAPTURE: &str = "critx.context.capture/1";
+const OBSERVATION: &str = "critx.context.observation-source/1";
+const PI_JSONL: &str = "critx.context.pi-jsonl/1";
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -76,6 +83,12 @@ impl Manifest {
                 r.key = Some(pin.key.clone());
                 r
             })?;
+        // A later version may change the record shape, including required fields.
+        match value.get("format").and_then(serde_json::Value::as_str) {
+            Some(CAPTURE | OBSERVATION | PI_JSONL) => {}
+            Some(_) => return Err(error(Code::UnsupportedFormat, "/format")),
+            None => return Err(error(Code::MalformedInput, "/format")),
+        }
         // Serde also accepts positional structs. Only named records are portable.
         if !value
             .get("origin")
@@ -92,9 +105,6 @@ impl Manifest {
         }
         let manifest: Self = serde_json::from_value(value)
             .map_err(|_shape| error(Code::MalformedInput, "/manifest"))?;
-        if manifest.format != "critx.context.capture/1" {
-            return Err(error(Code::UnsupportedFormat, "/format"));
-        }
         let origin = &manifest.origin;
         if !matches!(origin.subject.kind.as_str(), "session" | "mission")
             || validate_identifier(&origin.installation, "installation").is_err()
@@ -102,14 +112,32 @@ impl Manifest {
         {
             return Err(error(Code::MalformedInput, "/origin"));
         }
-        if manifest.messages > MAX_MESSAGES {
-            return Err(limit("add/max_messages", "/messages"));
-        }
-        if manifest.bytes > MAX_RAW_BYTES {
-            return Err(limit("add/max_raw_bytes", "/bytes"));
-        }
-        if manifest.messages == 0 || manifest.chunks.is_empty() {
+        if manifest.bytes == 0 || manifest.chunks.is_empty() {
             return Err(error(Code::MalformedInput, "/manifest"));
+        }
+        if manifest.format == CAPTURE {
+            if manifest.messages == 0 {
+                return Err(error(Code::MalformedInput, "/messages"));
+            }
+            if manifest.messages > MAX_MESSAGES {
+                return Err(limit("add/max_messages", "/messages"));
+            }
+            if manifest.bytes > MAX_CAPTURE_BYTES {
+                return Err(limit("add/max_capture_bytes", "/bytes"));
+            }
+            if manifest.chunks.len() > MAX_CAPTURE_CHUNKS {
+                return Err(limit("add/max_capture_chunks", "/chunks"));
+            }
+        } else {
+            if manifest.messages != 0 {
+                return Err(error(Code::MalformedInput, "/messages"));
+            }
+            if manifest.bytes > MAX_OBSERVATION_BYTES {
+                return Err(limit("add/max_observation_bytes", "/bytes"));
+            }
+            if manifest.chunks.len() != manifest.bytes.div_ceil(MAX_CHUNK_BYTES) {
+                return Err(error(Code::InvalidRelationship, "/chunks"));
+            }
         }
         Ok(manifest)
     }

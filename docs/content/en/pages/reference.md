@@ -123,7 +123,14 @@ With a rooted MCP server, pass `{"operation":"verify","entry":"add-bundle.json",
 
 **Cited bytes.** Each `SessionSpanRef` names an inventory key, a zero-based byte offset, a positive length and the SHA-256 of that exact slice. The end is exclusive and may equal the file length. CERT checks the full original before the slice and records each key, interval and outcome in `options.graph_citations`. For a chunked capture, include the full `captures/<manifest-sha256>/raw` pin in the inventory and gate. Under the same prefix supply `manifest` and one `chunks/<chunk-sha256>` body per distinct digest. CERT checks the manifest identity and origin, copies each chunk occurrence in order and verifies the total length and full raw SHA-256 before reading any span.
 
-**Inclusive limits.** See `limits.examination.add` in capabilities. Graphs admit 16 MiB and overlays 4 MiB. The bundle, graph and overlay each consume one parsed tree from the shared node budget. Each distinct interval admits 1–16,384 bytes, with 64 MiB total range work. A capture manifest admits 128 KiB and 1–10,000 messages. Each chunk admits 256 KiB and a reconstructed stream admits 64 MiB within the artifact budget. Transport limits still apply.
+**Inclusive limits.** See `limits.examination.add` in capabilities. Graphs admit 16 MiB and overlays 4 MiB. The bundle, graph and overlay each consume one parsed tree from the shared node budget. Each distinct interval admits 1–16,384 bytes, with 64 MiB total range work. Each manifest admits 128 KiB and each chunk contains 1 byte to 256 KiB.
+
+| Manifest format | Messages | Raw stream size | Chunk occurrences |
+| --- | ---: | --- | --- |
+| `critx.context.capture/1` | 1–10,000 | 1 byte to 8 MiB | 1–32 |
+| `critx.context.observation-source/1` or `critx.context.pi-jsonl/1` | 0 | 1 byte to 64 MiB | Raw byte count divided by 262,144, rounded up |
+
+Transport limits still apply.
 
 **Gates.** `CX-ADD-CLAIM-FIRST` needs a developed, supported root with a reachable context and assumption. `CX-ADD-CHALLENGE` needs zero unresolved challenges and at least one GSN challenge, approving critic verdict or review with one or more judgments, all clean. Accepting or deferring a blocking remark leaves it open. Supply the origin inventories and originals needed to check closure. Blocking remarks affect the gate separately from the challenge count. The other gates are `CX-ADD-GRAPH-IMPACT`, `CX-ADD-TRANSFORM`, `CX-ADD-SEPARATION` and `CX-ADD-BUNDLE-GATE`.
 

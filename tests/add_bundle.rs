@@ -4,8 +4,8 @@ mod frontends;
 mod support;
 
 use critx_cert::{
-    BindingViews, Code, Examination, Limits, Obligation, Outcome, Purpose, Selection, ViewId,
-    add_bundle::FORMAT, capabilities, examine, raw,
+    BindingViews, Bytes, Code, Examination, Limits, Obligation, Outcome, Purpose, Selection,
+    ViewId, add_bundle::FORMAT, capabilities, examine, raw,
 };
 use serde_json::{Value, json};
 use std::path::Path;
@@ -146,6 +146,17 @@ fn seven_required_checks_and_explicit_native_reader() -> Test {
         caps.pointer("/limits/examination/add/max_bundle_bytes"),
         Some(&json!(critx_protocol::add::MAX_ADD_BUNDLE_BYTES))
     );
+    for (name, value) in [
+        ("max_capture_bytes", 8 * MIB),
+        ("max_capture_chunks", 32),
+        ("max_observation_bytes", 64 * MIB),
+        ("max_raw_bytes", 64 * MIB),
+    ] {
+        assert_eq!(
+            caps.pointer(&format!("/limits/examination/add/{name}")),
+            Some(&json!(value))
+        );
+    }
     let selected = selection(&mut files)?;
     for (name, purpose) in [
         ("verify", Purpose::Verify),
@@ -1426,6 +1437,10 @@ fn citations(files: &mut Files, spans: Value) -> Test {
 }
 
 const CHUNK: usize = 256 * 1024;
+const MIB: usize = 1024 * 1024;
+const CAPTURE: &str = "critx.context.capture/1";
+const OBSERVATION: &str = "critx.context.observation-source/1";
+const PI_JSONL: &str = "critx.context.pi-jsonl/1";
 
 /// Keep the raw pin in the inventory even when the carrier omits its body.
 fn capture(edit: impl FnOnce(&mut Value)) -> Test<(Files, String)> {
@@ -1443,7 +1458,7 @@ fn capture_bytes(encode: impl FnOnce(&mut Value) -> Test<Vec<u8>>) -> Test<(File
     let a = critx_wire::sha256_hex(&left);
     let b = critx_wire::sha256_hex(&right);
     let mut manifest = json!({
-        "format":"critx.context.capture/1",
+        "format":CAPTURE,
         "origin":{"installation":"synthetic","subject":{"kind":"session","id":"example"}},
         "bytes":raw_bytes.len(), "raw_sha256":critx_wire::sha256_hex(&raw_bytes), "messages":1,
         "chunks":[{"id":a,"bytes":CHUNK},{"id":b,"bytes":CHUNK},{"id":a,"bytes":CHUNK}]
@@ -1462,7 +1477,12 @@ fn capture_bytes(encode: impl FnOnce(&mut Value) -> Test<Vec<u8>>) -> Test<(File
             {"source_key":source,"byte_offset":3*CHUNK-1,"byte_len":1,"sha256":critx_wire::sha256_hex(b"a")}
         ]),
     )?;
-    let mut bundle = doc(&files, BUNDLE)?;
+    bind_captures(&mut files, &[])?;
+    Ok((files, source))
+}
+
+fn bind_captures(files: &mut Files, omitted: &[Bytes]) -> Test {
+    let mut bundle = doc(files, BUNDLE)?;
     let evidence = bundle
         .pointer_mut("/gates/3/evidence")
         .and_then(Value::as_array_mut)
@@ -1473,13 +1493,71 @@ fn capture_bytes(encode: impl FnOnce(&mut Value) -> Test<Vec<u8>>) -> Test<(File
             .filter(|(k, _)| k.starts_with("captures/"))
             .map(|(key, body)| json!(raw(&binding(key, body, "bytes")))),
     );
+    evidence.extend(omitted.iter().map(|pin| json!(pin)));
     evidence.sort_by(|l, r| {
         l.get("key")
             .and_then(Value::as_str)
             .cmp(&r.get("key").and_then(Value::as_str))
     });
     files.insert(BUNDLE.into(), critx_wire::canonical_value_bytes(&bundle)?);
-    Ok((files, source))
+    Ok(())
+}
+
+/// One stored chunk per stream. Only the raw pin survives in the handoff and inventory.
+fn repeated_captures(streams: &[(&str, usize)]) -> Test<(Files, Selection)> {
+    let mut files = fixture();
+    let mut pins = Vec::new();
+    for &(format, size) in streams {
+        let chunk = vec![b'a'; size.min(CHUNK)];
+        assert_eq!(size % chunk.len(), 0);
+        let id = critx_wire::sha256_hex(&chunk);
+        let chunks = vec![json!({"id":id,"bytes":chunk.len()}); size / chunk.len()];
+        let digest = critx_wire::sha256_hex(&vec![b'a'; size]);
+        let body = critx_wire::canonical_value_bytes(&json!({
+            "format":format,
+            "origin":{"installation":"synthetic","subject":{"kind":"session","id":"example"}},
+            "bytes":size, "raw_sha256":digest, "messages":usize::from(format == CAPTURE),
+            "chunks":chunks
+        }))?;
+        let prefix = format!("captures/{}", critx_wire::sha256_hex(&body));
+        files.insert(format!("{prefix}/manifest"), body);
+        files.insert(format!("{prefix}/chunks/{id}"), chunk);
+        pins.push(Bytes {
+            key: support::key(&format!("{prefix}/raw")),
+            byte_len: size as u64,
+            sha256: digest,
+        });
+    }
+    pins.sort_by(|a, b| a.key.cmp(&b.key));
+    let spans = pins
+        .iter()
+        .map(|pin| {
+            json!({
+                "source_key":pin.key, "byte_offset":pin.byte_len-1,
+                "byte_len":1, "sha256":critx_wire::sha256_hex(b"a")
+            })
+        })
+        .collect();
+    citations(&mut files, Value::Array(spans))?;
+    bind_captures(&mut files, &pins)?;
+    files.remove("inventory.json");
+    pins.extend(
+        files
+            .iter()
+            .map(|(key, body)| Bytes::of(support::key(key), body)),
+    );
+    let inventory = critx_wire::inventory_bytes(&pins, &Limits::default())?;
+    let selected = Selection {
+        subjects: vec![binding(BUNDLE, bytes(&files, BUNDLE)?, FORMAT)],
+        inventory: Some(binding(
+            "inventory.json",
+            &inventory,
+            critx_wire::INVENTORY_FORMAT,
+        )),
+        ..Selection::default()
+    };
+    files.insert("inventory.json".into(), inventory);
+    Ok((files, selected))
 }
 
 fn transported(files: &mut Files, source: &str) -> Test<Selection> {
@@ -1583,6 +1661,23 @@ fn resealed_capture_pins_cannot_replace_the_original() -> Test {
 /// Verifies: AC-13-2
 #[test]
 fn capture_manifest_limits_and_shape_refuse_before_allocation() -> Test {
+    for (manifest, code) in [
+        (json!({}), Code::MalformedInput),
+        (json!({"format":1}), Code::MalformedInput),
+        (
+            json!({"format":"critx.context.capture/2","extra_v2_field":true}),
+            Code::UnsupportedFormat,
+        ),
+    ] {
+        let (mut files, source) = capture(|m| *m = manifest)?;
+        let selected = transported(&mut files, &source)?;
+        let error = evaluate(Purpose::Verify, &selected, &files)
+            .err()
+            .ok_or("format")?;
+        assert_eq!(error.code, code);
+        assert_eq!(error.pointer, "/format");
+        assert!(error.key.is_some_and(|k| k.as_str().ends_with("/manifest")));
+    }
     for (path, value, code) in [
         ("/format", json!("other"), Code::UnsupportedFormat),
         ("/origin", json!([]), Code::MalformedInput),
@@ -1605,6 +1700,7 @@ fn capture_manifest_limits_and_shape_refuse_before_allocation() -> Test {
         ("/chunks/0/id", json!("not-a-digest"), Code::MalformedInput),
         ("/chunks/0/bytes", json!(0), Code::InvalidRelationship),
         ("/chunks/0/bytes", json!(CHUNK + 1), Code::Limit),
+        ("/bytes", json!(0), Code::MalformedInput),
         ("/bytes", json!(3 * CHUNK - 1), Code::InvalidRelationship),
         ("/bytes", json!(3 * CHUNK + 1), Code::InvalidRelationship),
         ("/bytes", json!(64 * 1024 * 1024 + 1), Code::Limit),
@@ -1628,6 +1724,57 @@ fn capture_manifest_limits_and_shape_refuse_before_allocation() -> Test {
     })?;
     let selected = transported(&mut files, &source)?;
     assert!(evaluate(Purpose::Verify, &selected, &files)?.complete());
+    Ok(())
+}
+
+/// Verifies: AC-13-2
+#[test]
+fn capture_formats_bound_messages_bytes_and_chunk_counts() -> Test {
+    for (format, ceiling, parameter) in [
+        (CAPTURE, 8 * MIB, "max_capture_bytes"),
+        (OBSERVATION, 64 * MIB, "max_observation_bytes"),
+        (PI_JSONL, 64 * MIB, "max_observation_bytes"),
+    ] {
+        let (files, selected) = repeated_captures(&[(format, ceiling)])?;
+        assert!(evaluate(Purpose::Verify, &selected, &files)?.complete());
+        let messages = usize::from(format == CAPTURE);
+        for (count, size, chunks, code, pointer) in [
+            (
+                messages,
+                ceiling + 1,
+                3,
+                Code::Limit,
+                format!("/limits/add/{parameter}"),
+            ),
+            (1 - messages, 3, 3, Code::MalformedInput, "/messages".into()),
+            if format == CAPTURE {
+                (
+                    messages,
+                    33,
+                    33,
+                    Code::Limit,
+                    "/limits/add/max_capture_chunks".into(),
+                )
+            } else {
+                // Three one-byte chunks sum to three, but an observation needs exactly one.
+                (messages, 3, 3, Code::InvalidRelationship, "/chunks".into())
+            },
+        ] {
+            let (mut files, source) = capture(|m| {
+                let chunk = json!({"id":critx_wire::sha256_hex(b"a"),"bytes":1});
+                *m = json!({
+                    "format":format, "origin":m.get("origin"), "messages":count,
+                    "bytes":size, "raw_sha256":m.get("raw_sha256"), "chunks":vec![chunk; chunks]
+                });
+            })?;
+            let selected = transported(&mut files, &source)?;
+            let error = evaluate(Purpose::Verify, &selected, &files)
+                .err()
+                .ok_or("admitted manifest")?;
+            assert_eq!(error.code, code, "{format}");
+            assert_eq!(error.pointer, pointer, "{format}");
+        }
+    }
     Ok(())
 }
 
