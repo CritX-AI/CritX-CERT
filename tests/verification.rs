@@ -702,14 +702,20 @@ fn assert_recipe_mismatch(error: &Refusal, entry: &str) {
     assert_eq!(error.next, critx_wire::Action::SupplyArtifact);
 }
 
+fn artifact(id: &str) -> Value {
+    json!({"id":id,"format":"raw","bytes":id.len(),"digest":critx_wire::sha256_digest(id.as_bytes())})
+}
+
 fn proof_package(assumptions: &[&str]) -> (Files, Value, Value) {
     let (mut f, mut recipe) = package("critx-proof-receipt/1", "");
-    let artifact = |id: &str| json!({"id":id,"format":"raw","bytes":id.len(),"digest":critx_wire::sha256_digest(id.as_bytes())});
     let inputs: Vec<_> = assumptions
         .iter()
         .copied()
         .chain([
             "config",
+            "config-alt",
+            "limit-1",
+            "limit-16",
             "model",
             "observation",
             "source",
@@ -739,6 +745,7 @@ fn proof_package(assumptions: &[&str]) -> (Files, Value, Value) {
     f.insert("result".into(), primary.clone());
     let step = &mut recipe["steps"][0];
     step["inputs"] = json!(inputs);
+    step["outputs"][0]["role"] = json!("proof");
     step["outputs"][0]["recorded"] = json!(Bytes::of(key("result"), &primary));
     step["requirements"] = json!(["property:theorem"]);
     recipe["inventory"] = json!(seal(&mut f));
@@ -856,6 +863,84 @@ fn v5_requires_separate_proved_agreement_on_matching_inputs() {
             .unwrap()
             .complete()
     );
+}
+
+fn transfer_package(change: &str) -> (Files, Value) {
+    let (mut files, mut recipe, mut proof) = proof_package(&[]);
+    let step = &mut recipe["steps"][0];
+    step["pillar"] = json!("prover");
+    step["strength"] = json!("V5");
+    step["tool"]["driver"] = json!("lean");
+    step["formal"] = json!({"require_unwinding_assertions":false,"require_reachability_cover":false,
+        "forbid_sorry_axioms":true,"require_mechanical_tie":true});
+    proof["execution"]["bounds"] = json!([artifact("limit-1")]);
+    if change == "config" {
+        proof["inputs"] = json!([
+            artifact("config"),
+            artifact("config-alt"),
+            artifact("source")
+        ]);
+    }
+    if change == "observation" {
+        proof["inputs"][1] = artifact("observation");
+    }
+    let mut agreement = proof.clone();
+    agreement["id"] = json!("tie");
+    agreement["theorems"] = json!(["exhaustive-agreement"]);
+    match change {
+        "theorem" => proof["theorems"] = json!(["something-else"]),
+        "role" => step["outputs"][0]["role"] = json!("auxiliary"),
+        "config" => agreement["effective_configuration"] = artifact("config-alt")["digest"].clone(),
+        "bounds" => agreement["execution"]["bounds"] = json!([artifact("limit-16")]),
+        _ => (),
+    }
+    let primary = serde_json::to_vec(&proof).unwrap();
+    step["outputs"][0]["recorded"] = json!(Bytes::of(key("result"), &primary));
+    files.insert("result".into(), primary);
+    add_output(
+        &mut files,
+        &mut recipe,
+        "agreement",
+        "critx-proof-receipt/1",
+        serde_json::to_vec(&agreement).unwrap(),
+    );
+    // This secondary output proves a property with the requested theorem ID.
+    add_output(
+        &mut files,
+        &mut recipe,
+        "checks",
+        "cbmc-json",
+        br#"{"properties":[{"property":"theorem","status":"SUCCESS"}],"cProverStatus":"SUCCESS"}"#
+            .to_vec(),
+    );
+    (files, recipe)
+}
+
+/// Verifies: AC-14-3
+#[test]
+fn v5_requires_the_primary_theorem_and_the_same_implementation_domain() {
+    for change in ["none", "theorem", "role", "config", "bounds", "observation"] {
+        let (files, recipe) = transfer_package(change);
+        let out = examine_recipe(&files, &recipe, Purpose::Verify).unwrap();
+        assert_eq!(out.complete(), change == "none", "{change}: {out:?}");
+        let detail = &out.options["steps"][0];
+        assert_eq!(
+            detail["substantiated_strength"],
+            if change == "none" {
+                "V5"
+            } else {
+                "unsubstantiated"
+            }
+        );
+        assert_eq!(detail["outputs"][2]["reason"], "obligations_met");
+        if change == "theorem" {
+            assert!(
+                out.obligations
+                    .iter()
+                    .any(|o| o.reason == "missing_property")
+            );
+        }
+    }
 }
 
 #[cfg(all(unix, feature = "cli"))]

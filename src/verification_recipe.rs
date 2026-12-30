@@ -292,14 +292,15 @@ impl Scan {
 struct Coverage {
     members: BTreeSet<String>,
     properties: BTreeSet<String>,
+    proved_theorems: BTreeSet<String>,
     population_checked: bool,
     discovery_checks: usize,
     remaining_scope_bytes: usize,
     witnesses: BTreeMap<String, Witnesses>,
     harnesses: BTreeMap<String, String>,
     scan: Scan,
-    proofs: BTreeSet<Sha256Hex>,
-    agreements: BTreeSet<Sha256Hex>,
+    proof_subject: Option<Sha256Hex>,
+    agreement_subject: Option<Sha256Hex>,
 }
 
 impl Coverage {
@@ -341,6 +342,14 @@ impl Coverage {
         }
     }
 
+    fn established(&self, step: &VerificationStep) -> &BTreeSet<String> {
+        if step.strength == Strength::V5 {
+            &self.proved_theorems
+        } else {
+            &self.properties
+        }
+    }
+
     fn claims<'a>(&'a self, step: &'a VerificationStep) -> BTreeSet<&'a str> {
         let mut claims: BTreeSet<_> = step
             .requirements
@@ -348,7 +357,7 @@ impl Coverage {
             .filter_map(|r| r.strip_prefix("property:"))
             .collect();
         if claims.is_empty() {
-            claims.extend(self.properties.iter().map(String::as_str));
+            claims.extend(self.established(step).iter().map(String::as_str));
         }
         claims
     }
@@ -356,7 +365,7 @@ impl Coverage {
     fn check(&self, step: &VerificationStep) -> Option<&'static str> {
         for requirement in &step.requirements {
             if let Some(id) = requirement.strip_prefix("property:")
-                && !self.properties.contains(id)
+                && !self.established(step).contains(id)
             {
                 return Some("missing_property");
             }
@@ -378,7 +387,7 @@ impl Coverage {
         {
             return Some("v4_requires_reachability_and_unwind_checks");
         }
-        if self.properties.is_empty() {
+        if self.established(step).is_empty() {
             return Some("no_verified_property");
         }
         if f.require_unwinding_assertions || f.require_reachability_cover {
@@ -409,8 +418,8 @@ impl Coverage {
         }
         if (step.strength == Strength::V5 || f.require_mechanical_tie)
             && (!f.require_mechanical_tie
-                || self.proofs.is_empty()
-                || self.proofs != self.agreements)
+                || self.proof_subject.is_none()
+                || self.proof_subject != self.agreement_subject)
         {
             return Some("missing_exhaustive_mechanical_agreement");
         }
@@ -775,31 +784,25 @@ impl Inspection<'_> {
                 .as_ref()
                 .is_some_and(|f| f.require_mechanical_tie)
         {
-            let model = p.model.as_ref().ok_or_else(|| invalid("/proof/model"))?;
-            if p.inputs
-                .iter()
-                .all(|i| i.digest == model.digest || i.digest == p.effective_configuration)
-            {
-                return Err(invalid("/proof/implementation"));
+            let subject = transfer_subject(step, &p)?;
+            let agreement = p.theorems.iter().any(|name| name == "exhaustive-agreement");
+            if !p.assumptions.is_empty() {
+                return Err(invalid("/proof/theorem_or_axioms"));
             }
-            let subject = sha256_hex(&critx_wire::canonical_json_bytes(&(model, &p.inputs))?);
-            if spec.role == "agreement" {
-                if !p.theorems.iter().any(|name| name == "exhaustive-agreement")
-                    || !p.assumptions.is_empty()
-                {
-                    return Err(invalid("/proof/agreement"));
+            // Foundation requires unique output roles. A secondary checker can
+            // witness a claim, but only the proof receipt establishes it.
+            match spec.role.as_str() {
+                "agreement" if agreement => coverage.agreement_subject = Some(subject),
+                "proof" if !agreement => {
+                    coverage.proof_subject = Some(subject);
+                    coverage.proved_theorems.extend(p.theorems.iter().cloned());
                 }
-                coverage.agreements.insert(subject);
-            } else {
-                if p.theorems.iter().any(|name| name == "exhaustive-agreement")
-                    || !p.assumptions.is_empty()
-                {
-                    return Err(invalid("/proof/theorem_or_axioms"));
-                }
-                coverage.proofs.insert(subject);
+                _ => return Err(invalid("/proof/role")),
             }
         }
-        coverage.properties.extend(p.theorems.iter().cloned());
+        if step.strength != Strength::V5 && spec.role != "agreement" {
+            coverage.properties.extend(p.theorems.iter().cloned());
+        }
         Ok(sha256_hex(&critx_wire::canonical_json_bytes(&(
             &p.statement,
             &p.model,
@@ -810,6 +813,54 @@ impl Inspection<'_> {
             &p.effective_configuration,
         ))?))
     }
+}
+
+fn transfer_subject(step: &VerificationStep, p: &ProofReceipt) -> ExamResult<Sha256Hex> {
+    let model = p.model.as_ref().ok_or_else(|| invalid("/proof/model"))?;
+    // Receipt inputs have no role tag. Require an identified step original
+    // distinct from every auxiliary binding, even under a different ID.
+    let auxiliary: BTreeSet<_> = [
+        model,
+        &p.statement,
+        &p.tool.executable,
+        &p.execution.environment,
+    ]
+    .into_iter()
+    .chain(&p.execution.observation)
+    .chain(&p.execution.receipt)
+    .chain(&p.execution.bounds)
+    .chain(&p.outputs)
+    .chain(&p.logs)
+    .map(|a| a.digest.as_str())
+    .chain([p.effective_configuration.as_str()])
+    .collect();
+    let originals: BTreeSet<_> = step
+        .inputs
+        .iter()
+        .map(|b| (b.key.as_str(), b.byte_len, b.sha256.as_str()))
+        .collect();
+    let implementation: Vec<_> = p
+        .inputs
+        .iter()
+        .filter(|input| {
+            !auxiliary.contains(input.digest.as_str())
+                && originals.contains(&(
+                    input.id.as_str(),
+                    input.bytes,
+                    input.digest.as_str().trim_start_matches("sha256:"),
+                ))
+        })
+        .collect();
+    if implementation.is_empty() {
+        return Err(invalid("/proof/implementation"));
+    }
+    Ok(sha256_hex(&critx_wire::canonical_json_bytes(&(
+        model,
+        implementation,
+        &p.inputs,
+        &p.effective_configuration,
+        &p.execution.bounds,
+    ))?))
 }
 
 // A single CLI selection can supply missing scope for unqualified IDs.
