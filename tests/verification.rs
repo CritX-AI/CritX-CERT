@@ -463,6 +463,50 @@ fn kani_harness_owns_helper_checks_and_witnesses() {
 
 /// Verifies: AC-14-3
 #[test]
+fn explicit_owners_and_assertion_classes_cannot_supply_v4_witnesses() {
+    let property = json!({"property":"sensor","status":"SUCCESS","harness":"sensor"});
+    let cover = json!({"property":"sensor.cover","status":"SUCCESS","harness":"other"});
+    let unwind = json!({"property":"sensor.unwind","status":"SUCCESS","harness":"other"});
+    for (driver, body) in [
+        (
+            "kani",
+            json!([property, cover, unwind, {"verification":"SUCCESSFUL"}]),
+        ),
+        (
+            "kani",
+            json!({"verification":"SUCCESSFUL","checks":[property,cover,unwind]}),
+        ),
+        (
+            "cbmc",
+            json!({"cProverStatus":"SUCCESS","properties":[property,
+                {"property":"sensor.cover","status":"SUCCESS","class":"assertion","description":"cover sensor"},
+                {"property":"sensor.unwind","status":"SUCCESS","class":"assertion","description":"unwinding assertion sensor"}
+            ]}),
+        ),
+    ] {
+        let (files, mut recipe) = v4_package(driver, &body, json!(["property:sensor"]));
+        recipe["steps"][0]["tool"]["args"] = json!(["--harness", "sensor"]);
+        let out = examine_recipe(&files, &recipe, Purpose::Verify).unwrap();
+        assert!(!out.complete(), "{out:?}");
+        let detail = &out.options["steps"][0];
+        assert_eq!(detail["outputs"][0]["reason"], "obligations_met");
+        assert_eq!(
+            detail["property_witnesses"]["sensor"],
+            json!({"harness":"sensor","cover_count":0,"unwinding_assertion_count":0})
+        );
+        if driver == "kani" {
+            assert_eq!(
+                detail["witnesses_by_harness"]["other"],
+                json!({"cover_ids":["sensor.cover"],"unwinding_assertion_ids":["sensor.unwind"]})
+            );
+        } else {
+            assert_eq!(detail["witnesses_by_harness"], json!({}));
+        }
+    }
+}
+
+/// Verifies: AC-14-3
+#[test]
 fn sarif_artifact_lists_do_not_prove_subject_completion() {
     for uri in ["source.c", "other.cc"] {
         let report = json!({"version":"2.1.0","runs":[{"tool":{"driver":{"name":"lint"}},

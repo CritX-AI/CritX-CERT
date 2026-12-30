@@ -905,9 +905,22 @@ fn properties(
                 coverage.properties.insert(id.clone());
             }
             "cover" | "unwinding-assertion" => {
-                let scope = owner
-                    .or_else(|| witness_scope(id, shared))
-                    .ok_or_else(|| invalid("/report/witness_scope"))?;
+                // Only an unowned witness may infer scope from its ID or the CLI.
+                // A contradictory class cannot promote an ordinary assertion.
+                if row
+                    .source
+                    .pointer("/fields/class/value")
+                    .and_then(Value::as_str)
+                    .is_some_and(|class| class.eq_ignore_ascii_case("assertion"))
+                {
+                    return Err(invalid("/report/obligation"));
+                }
+                let scope = match owner {
+                    Some(harness) => harness,
+                    None => {
+                        witness_scope(id, shared).ok_or_else(|| invalid("/report/witness_scope"))?
+                    }
+                };
                 let group = coverage.witnesses.entry(scope.to_owned()).or_default();
                 if kind == "cover" {
                     group.cover_ids.insert(id.clone());
@@ -950,6 +963,7 @@ fn semantics(obs: &tool_report::Observations) -> ExamResult<Sha256Hex> {
                 sites,
                 row.source.get("kind"),
                 row.source.pointer("/fields/obligation/value"),
+                row.source.pointer("/fields/harness/value"),
             );
             rows.push(sha256_hex(&critx_wire::canonical_json_bytes(&identity)?));
         }
