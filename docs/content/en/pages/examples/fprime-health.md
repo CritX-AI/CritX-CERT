@@ -55,10 +55,10 @@ Automated XML reconciliation and requirement-link checks prevent disabled tests 
       "size": "fit",
       "layout": {"kind": "architecture", "direction": "down"},
       "nodes": [
-        {"id": "reqs", "label": "Requirements", "technical": "requirement-set", "data": {"kind": "component", "role": "input"}, "description": "Binds HTH-001..007 to sdd.md and mapping.json."},
-        {"id": "xml", "label": "GoogleTest XML", "technical": "health.xml", "data": {"kind": "component", "role": "input"}, "description": "Eleven executed cases paired with discovery.json; CERT rejects status=notrun or disabled attributes."},
-        {"id": "review", "label": "Saved review", "technical": "critx.review", "data": {"kind": "component", "role": "input"}, "description": "Human review of HealthTester.cpp records a blocking finding on WarningTlm's early return at line 181."},
-        {"id": "cert", "label": "CERT readers", "technical": "test / analyze", "focal": true, "description": "Enforces recorded trace origin, JUnit execution status, and open review blockers without running GoogleTest."},
+        {"id": "reqs", "label": "Requirements", "technical": "requirement-set", "data": {"kind": "component", "role": "input"}, "description": "Prepared regen.requirement-set/1 record binding HTH-001..007 to sdd.md and mapping.json."},
+        {"id": "xml", "label": "GoogleTest XML", "technical": "health.xml", "data": {"kind": "component", "role": "input"}, "description": "Eleven executed cases paired with a prepared discovery.json manifest; CERT rejects status=notrun or disabled attributes."},
+        {"id": "review", "label": "Saved review", "technical": "critx.review", "data": {"kind": "component", "role": "input"}, "description": "Prepared critx.review/1 record on HealthTester.cpp with a blocking finding on WarningTlm's early return at line 181."},
+        {"id": "cert", "label": "CERT readers", "technical": "test / verify / analyze", "focal": true, "description": "Enforces recorded trace origin in a prepared critx.trace-plan/1 record, JUnit execution status, and open review blockers without running GoogleTest."},
         {"id": "linked", "label": "Link: Pass", "technical": "recorded", "data": {"kind": "component", "role": "store"}, "description": "Confirmed human mapping HTH-002 -> ISF-HTH-002 -> WarningTlm; inferred links earn zero credit."},
         {"id": "blocker", "label": "Review: Fail", "technical": "WarningTlm:181", "data": {"kind": "component", "role": "store"}, "description": "Open blocking finding prevents warning-telemetry verification credit until the early return is removed and retested."}
       ],
@@ -76,7 +76,7 @@ Automated XML reconciliation and requirement-link checks prevent disabled tests 
 
 ## How the CritX ecosystem connects on this handoff
 
-**Guidelines** prohibits claiming more than a check actually establishes (`CX-DOC-CLAIMS`). **Foundation** seals `sdd.md`, `requirements.json`, `mapping.json`, `health.xml`, `discovery.json`, `trace.json`, and `review.json` in `critx.inventory/1`.
+**Guidelines** prohibits claiming more than a check actually establishes (`CX-DOC-CLAIMS`). **Foundation** seals `sdd.md`, `mapping.json`, `health.xml`, and the prepared native CritX/ReGen records (`requirements.json`, `discovery.json`, `trace.json`, and `review.json`) in `critx.inventory/1`.
 
 **ReGen** validates the `regen.requirement-set/1` declaration and measures the Sphinx-Needs and ReqIF conversions. **Workflow** runs the C++ test harness under `critx-runners` and records the reviewer's line-bound finding on `HealthTester.cpp:181` in Review Studio (`critx.review/1`).
 
@@ -84,7 +84,7 @@ Automated XML reconciliation and requirement-link checks prevent disabled tests 
 
 ## Examine GoogleTest populations, trace links, and reviews with CERT
 
-Run these checks from an F Prime Health delivery directory containing `inventory.json`, `requirements.json`, `discovery.json`, `health.xml`, `trace.json`, `review.json`, and `review-reqs.json`.
+Run these checks from an F Prime Health delivery directory containing `inventory.json`, `health.xml`, and the prepared native CritX/ReGen records (`requirements.json`, `discovery.json`, `trace.json`, `review.json`, and `review-reqs.json`) rather than raw corpus extracts.
 
 1. Verify the requirement set and its bound design and mapping originals. Expect exit `0` when all seven `HTH-*` IDs are unique and `sdd.md` and `mapping.json` match their SHA-256 bindings; on exit `1`, restore any missing mapping original required by `mapped_claims`.
 

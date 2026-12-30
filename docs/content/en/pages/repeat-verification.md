@@ -96,6 +96,7 @@ Use `verify`, `analyze` or `validate` to check a single declaration against the 
 ```regen-diagram
 {
   "format": "regen.diagram/1",
+  "interactive": false,
   "id": "cert-target-evidence",
   "title": "Target and probe observations",
   "description": "A channel pass, a changed control result and a missing hardware observation answer different questions.",

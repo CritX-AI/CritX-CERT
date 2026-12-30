@@ -5,9 +5,9 @@
 
 # CritX CERT
 
-CritX CERT 0.3.0 examines supplied delivery evidence offline against caller-selected expectations and records every open obligation in a canonical examination report. A passing build can skip a required test suite or leave a model-checking property unresolved. CERT audits frozen `critx.inventory/1` transfers, reconciles test and compliance reports against independent discovery lists, and verifies ReGen 2.2 transformation, workload, and rollout receipts.
+CritX CERT 0.3.0 examines supplied delivery evidence offline against caller-selected expectations and records required and advisory obligation outcomes in a canonical examination report. A passing build can skip a required test suite or leave a model-checking property unresolved. CERT audits frozen `critx.inventory/1` transfers, reconciles JUnit and CTest reports against independent discovery lists, evaluates static-analysis, event, and SBOM records under explicit policies, and verifies ReGen 2.2 transformation, workload, and rollout receipts.
 
-For C, C++, and Rust builds, CERT checks `critx.verification-recipe/1` bundles alongside target measurements, instrumentation-equivalence traces, Foundation 0.4 `critx.add-bundle/2` handoffs, Dialectical GSN `/2` cases, and linked `critx.assurance-set/1` arguments. Only the CLI's opt-in `repeat --allow-exec` command runs a caller-selected local tool on a verified copy; CERT never invokes ambient producers and never confers certification, domain acceptance, or release authority.
+For C, C++, and Rust builds, CERT checks `critx.verification-recipe/1` bundles alongside target measurements, instrumentation-equivalence traces, Foundation 0.4 `critx.add-bundle/2` handoffs, Dialectical GSN `/2` cases, and linked `critx.assurance-set/1` arguments. Only the CLI's opt-in `repeat --allow-exec` command runs caller-selected recipe steps with host privileges on a verified copy; CERT never invokes ambient producers and never confers certification, domain acceptance, or release authority.
 
 Read the manual at [critx.ai/cert](https://critx.ai/cert/) or [build from source](#get-the-source-libraries).
 
@@ -19,15 +19,15 @@ Read the manual at [critx.ai/cert](https://critx.ai/cert/) or [build from source
 
 ## Examination purposes
 
-The `critx-cert` CLI, the `critx-cert-mcp` stdio server, and the `critx_cert` Rust library share one read-only examiner kernel (`#![forbid(unsafe_code)]`) that treats every supplied artifact as bounded, inert data. Only the CLI's opt-in `repeat` command starts a caller-selected local executable on a verified copy.
+The `critx-cert` CLI, the `critx-cert-mcp` stdio server, and the `critx_cert` Rust library share one read-only examiner kernel (`#![forbid(unsafe_code)]`) that treats every supplied artifact as bounded, inert data.
 
 | Purpose / command | What it examines offline | Key readers and records |
 | --- | --- | --- |
 | `audit` | Verifies every entry in a frozen transfer inventory against its recorded byte length and SHA-256 digest without following unselected links. | `critx.inventory/1` |
-| `test`, `assess` | Reconciles saved test reports against independent discovery manifests and applies bound policies or built-in presets (`required-tests-passed`, `no-error-findings`, `lint-ratchet`) to static-analysis and mapped tool reports. | `ctest-xml`, `junit`, `nextest-junit`, `otr@1`, `critx.test-discovery/1`, `sarif@2.1.0`, `clang-tidy`, `cppcheck-xml`, `critx-cert-policy/1` |
-| `verify` | Checks ReGen 2.2 conversion, workload, and rollout receipts; C, C++, and Rust verification recipes; target measurements and probe-equivalence traces; Foundation 0.4 ADD handoffs (observed graph, optional overlay, and chunked captures); linked GSN sets; SBOMs; source coverage; requirement traces; durable handoffs; and optional archives or native receipts. | `regen.roundtrip/2`, `regen.requirement-set/1`, `critx.public-workload/1`, `critx.workload-review/2`, `critx.stack-verdict/1`, `critx.rollout-review/1`, `critx.verification-recipe/1`, `critx.target-measurement/1`, `critx.instrumentation-equivalence/1`, `critx.add-bundle/2`, `critx.assurance-set/1`, `cyclonedx@1.5` / `1.6`, `critx.coverage-report/1`, `critx.trace-plan/1`, `critx.durable-handoff/1`, optional `archive` and `critx-cert-transformation-input/1` |
+| `test`, `assess` | `test` reconciles JUnit, `cargo-nextest` JUnit, and CTest XML reports against `critx.test-discovery/1` manifests or evaluates `otr@1` event reports; `assess` applies bound policies or built-in presets (`required-tests-passed`, `no-error-findings`, `lint-ratchet`) to test, static-analysis, and mapped tool reports. | `ctest-xml`, `junit`, `nextest-junit`, `otr@1`, `critx.test-discovery/1`, `sarif@2.1.0`, `clang-tidy`, `cppcheck-xml`, `critx-cert-policy/1` |
+| `verify` | Checks ReGen 2.2 conversion, workload, and rollout receipts; C, C++, and Rust verification recipes; target measurements and probe-equivalence traces; Foundation 0.4 ADD handoffs (observed graph, optional overlay, and chunked captures); linked GSN sets; CycloneDX 1.5 and 1.6 SBOMs; source coverage; requirement traces; durable handoffs; and optional archives or native receipts. | `regen.roundtrip/2`, `regen.requirement-set/1`, `critx.public-workload/1`, `critx.workload-review/2`, `critx.stack-verdict/1`, `critx.rollout-review/1`, `critx.verification-recipe/1`, `critx.target-measurement/1`, `critx.instrumentation-equivalence/1`, `critx.add-bundle/2`, `critx.assurance-set/1`, `cyclonedx@1.6`, `critx.coverage-report/1`, `critx.trace-plan/1`, `critx.durable-handoff/1`, optional `archive` and `critx-cert-transformation-input/1` |
 | `assurance-case-check`, `analyze` | Enforces whole-case completeness and evidence bindings on a GSN `/2` argument, traces individual goals or challenges (`--gsn`), checks saved or delegated reviews, and inspects wire packets or optional review graphs. | `critx.assurance-case/2`, `critx.assurance-set/1`, `critx.review/1`, `critx-wire.packet/1`, optional `critx-cert.review-inspect/1` |
-| `report`, `validate` | Validates standalone native schemas and ReGen `/2` metrics or traces (`report`), and checks lifecycle relationships across isolated `baseline`, `attempt`, and `delivery` views (`validate`). | `regen.transformation-metrics/2`, `regen.element-trace/2`, `critx.plan/1`, `critx.run/1`, `critx.decision/1`, optional `db-snapshots` |
+| `report`, `validate` | Validates standalone native schemas and ReGen `/2` metrics or traces (`report`), and checks lifecycle relationships across isolated `baseline`, `attempt`, and `delivery` views (`validate`). | `regen.transformation-metrics/2`, `regen.element-trace/2`, `critx.plan/1`, `critx.run/1`, `critx.decision/1`, optional `critx-cert-db-stream-input/1` (feature `db-snapshots`) |
 | `repeat` (CLI only) | Replays selected verification-recipe steps on verified copies with explicit `--allow-exec` consent and `--tool DRIVER=/abs/path` bindings, rechecks input and tool digests, and compares fresh output with recorded results under the same readers. | `critx.verification-recipe/1` (`ctest`, `cbmc`, `kani`, `cargo-nextest`, `lean`, and caller-selected drivers) |
 
 ### Check and repeat a verification recipe
@@ -135,7 +135,7 @@ Use `--format json` to retain the canonical `critx.examination/1` record in CI.
 | --- | --- |
 | `0` | All required obligations passed. |
 | `1` | At least one required obligation failed, stayed unknown, or went unchecked. Inspect the cited evidence. |
-| `2` | CERT refused the input, found a usage error, or could not deliver the output. Check the diagnostic and its `next` action. |
+| `2` | CERT refused the input, found a usage error, or could not write the output. If stderr reports an output delivery failure, discard partial output and check the destination; otherwise follow the refusal record's next action. |
 
 ## Get the source libraries
 
@@ -232,20 +232,20 @@ CERT exits with code `1`. The report records a failure and a passing retry for `
 
 ## Role in the CritX suite
 
-CERT occupies the receiving-side boundary of the CritX toolchain. It depends only on [CritX Foundation](https://critx.ai/foundation/) 0.4.0 (`critx-wire`, `critx-protocol`) and [ReGen](https://regen.critx.ai/) 2.2.0 (`regen-core`, `regen-formats`, and optional `regen-db` / `regen-build`), never on workflow orchestration or runner binaries.
+CERT occupies the receiving-side boundary of the CritX toolchain. It has only two first-party dependencies: [CritX Foundation](https://critx.ai/foundation/) 0.4.0 (`critx-wire`, `critx-protocol`) and [ReGen](https://regen.critx.ai/) 2.2.0 (`regen-core`, `regen-formats`, and optional `regen-db` / `regen-build`), never workflow orchestration or runner binaries.
 
 [CritX Guidelines](https://critx.ai/guidelines/) 1.3.0 defines the `V1`–`V5` verification strengths, work profiles, and assumptions of use (`AoU-1`–`AoU-6`). [CritX Workflow](https://critx.ai/workflow/) stages frozen plans, verification recipes, reviews, and `critx.add-bundle/2` handoffs with observed `critx.repo-graph/2` snapshots, optional `critx.repo-graph-overlay/1` notes, and chunked captures. CERT evaluates those originals offline across isolated `baseline`, `attempt`, and `delivery` views; keep historical sealed deliveries paired with their matching reader version rather than translating them to pass a newer contract.
 
-Teams can adopt CERT incrementally: start by auditing frozen inventories and reconciling JUnit, CTest, SARIF, or CycloneDX outputs; add policy-backed CI gates and ReGen transformation or workload checks; then examine complete `critx.add-bundle/2` handoffs and linked `critx.assurance-set/1` arguments. The [manual's system-change reconstructions](https://critx.ai/cert/examples/) and [open-source integration handoffs](https://critx.ai/cert/integrations/) demonstrate how those checks separate host observations from open target or system obligations.
+Teams can adopt CERT incrementally: start by auditing frozen inventories, reconciling JUnit or CTest suites against discovery lists, and checking SARIF or CycloneDX reports; add policy-backed CI gates and ReGen transformation or workload checks; then examine complete `critx.add-bundle/2` handoffs and linked `critx.assurance-set/1` arguments. The [manual's system-change reconstructions](https://critx.ai/cert/examples/) and [open-source integration handoffs](https://critx.ai/cert/integrations/) demonstrate how those checks separate host observations from open target or system obligations.
 
 ## Requirements and assurance
 
-Compare [docs/requirements.md](docs/requirements.md) with revision 27 of CERT’s [assurance case](assurance-case.json). Each verification strength below applies strictly within its stated test or proof domain.
+Compare [docs/requirements.md](docs/requirements.md) with revision 28 of CERT’s [assurance case](assurance-case.json). Each verification strength below applies strictly within its stated test or proof domain.
 
 | Strength | Verified in this repository | Reference |
 | --- | --- | --- |
 | <img src="docs/ranks/v2.svg" alt="" width="24" height="14"> `V2` | Acceptance, parity, compliance, recipe, ADD v2, target-measurement, and instrumentation-equivalence tests exercise CLI, MCP, and library paths over synthetic originals; [parity tests](tests/parity.rs) compare canonical CLI and MCP output byte for byte. | [docs/requirements.md](docs/requirements.md), [tests/](tests/), [verify_examples.py](examples/verify_examples.py) |
-| <img src="docs/ranks/v3.svg" alt="" width="24" height="14"> `V3` | Systematic boundary checks and libFuzzer harnesses ([`fuzz/run.py`](fuzz/run.py)) mutate sealed ADD, graph, packet, and report inputs (`AC-13-2`); [CI](.github/workflows/ci.yml) exercises six Cargo feature configurations across Linux, macOS, and Windows alongside the [Clippy lint ratchet](ci/lint-sites.py). | [docs/requirements.md](docs/requirements.md), [fuzz/run.py](fuzz/run.py), [ci.yml](.github/workflows/ci.yml), [lint-sites.py](ci/lint-sites.py) |
+| <img src="docs/ranks/v3.svg" alt="" width="24" height="14"> `V3` | Systematic boundary suites test malformed packets, inventories, and reports across limits, and libFuzzer harnesses ([`fuzz/run.py`](fuzz/run.py)) mutate ADD citation intervals and capture or graph inputs (`AC-13-2`); [CI](.github/workflows/ci.yml) exercises six Cargo feature configurations across Linux, macOS, and Windows alongside the [Clippy lint ratchet](ci/lint-sites.py). | [docs/requirements.md](docs/requirements.md), [fuzz/run.py](fuzz/run.py), [ci.yml](.github/workflows/ci.yml), [lint-sites.py](ci/lint-sites.py) |
 | <img src="docs/ranks/v4.svg" alt="" width="24" height="14"> `V4` | Kani 0.68.0 verified 29 bounded harnesses and found reachability witnesses for all 45 `kani::cover!` properties across [`src/attest.rs`](src/attest.rs) (14), [`src/kernels.rs`](src/kernels.rs) (8, including ADD v2 outcome precedence, chunk ranges, and crossing-span byte preservation), and [`src/promotion.rs`](src/promotion.rs) (7); [`tests/proof_digests.rs`](tests/proof_digests.rs) checks recorded source digests and cover counts against this checkout. | [proofs/results.md](proofs/results.md), [tests/proof_digests.rs](tests/proof_digests.rs) |
 
 **Verification strengths:** <img src="docs/ranks/v2.svg" alt="" width="24" height="14"> `V2` — Example-tested; <img src="docs/ranks/v3.svg" alt="" width="24" height="14"> `V3` — Systematically tested; <img src="docs/ranks/v4.svg" alt="" width="24" height="14"> `V4` — Bounded proof ([CritX guidelines](https://critx.ai/guidelines/assurance/#verification-strength)).
@@ -262,6 +262,7 @@ cargo --config ci/cargo-siblings.toml test --locked --no-default-features
 cargo --config ci/cargo-siblings.toml test --locked --all-features
 python3 -B ci/test_check_trace.py && python3 ci/check_trace.py
 python3 -B ci/test_first_use.py && python3 ci/first-use.py
+cargo --config ci/cargo-siblings.toml build --locked --all-features --bin critx-cert
 python3 -B ci/cert_gate.py case --repo . --cert target/debug/critx-cert
 python3 examples/verify_examples.py --cert target/debug/critx-cert
 ```

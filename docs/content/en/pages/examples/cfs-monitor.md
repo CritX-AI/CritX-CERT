@@ -55,9 +55,9 @@ Note also what the packaged [Workflow frozen run](../records/cfs-monitor/workflo
       "size": "fit",
       "layout": {"kind": "architecture", "direction": "down"},
       "nodes": [
-        {"id": "cov", "label": "gcov report", "technical": "coverage-report", "data": {"kind": "component", "role": "input"}, "description": "Binds exact byte lengths and SHA-256 digests of monitor.c and decision.c alongside line and branch counts."},
+        {"id": "cov", "label": "Coverage record", "technical": "coverage-report", "data": {"kind": "component", "role": "input"}, "description": "Prepared critx.coverage-report/1 record binding exact byte lengths and SHA-256 digests of monitor.c and decision.c alongside gcov line and branch counts."},
         {"id": "sarif", "label": "cppcheck SARIF", "technical": "sarif", "data": {"kind": "component", "role": "input"}, "description": "Contains six static-analysis locations; native SARIF alone does not prove whole-subject scan completion."},
-        {"id": "trace", "label": "Trace plan", "technical": "critx.trace-plan", "data": {"kind": "component", "role": "input"}, "description": "Maps 10 local monitor requirements to 15 GCC/Clang tests; 17 cFE service assumptions have zero test links."},
+        {"id": "trace", "label": "Trace plan", "technical": "critx.trace-plan", "data": {"kind": "component", "role": "input"}, "description": "Prepared critx.trace-plan/1 record mapping 10 local monitor requirements to 15 GCC/Clang tests; 17 cFE service assumptions have zero test links."},
         {"id": "cert", "label": "CERT readers", "technical": "verify / assess", "focal": true, "description": "Checks source digests, basis-point thresholds, SARIF findings, and recorded requirement links without running GCC or cppcheck."},
         {"id": "local_ok", "label": "App: Pass", "technical": "REQ-MON-1..10", "data": {"kind": "component", "role": "store"}, "description": "15 host tests and 80/80 application branches match the bound C sources."},
         {"id": "scan_gap", "label": "Scan: Open", "technical": "6 findings", "data": {"kind": "component", "role": "store"}, "description": "Unreviewed or error findings and unbound scan scope prevent a clean no-error-findings pass."},
@@ -78,7 +78,7 @@ Note also what the packaged [Workflow frozen run](../records/cfs-monitor/workflo
 
 ## How the CritX ecosystem connects on this handoff
 
-**Guidelines** forbids downgrading static-analysis findings or stubbed external dependencies to passes (`CX-DOC-CLAIMS`, `CX-DOC-DIAG-WARNING`). **Foundation** binds `monitor.c`, `decision.c`, JUnit reports, `coverage.json`, and `cppcheck.sarif` in `critx.inventory/1`.
+**Guidelines** forbids downgrading static-analysis findings or stubbed external dependencies to passes (`CX-DOC-CLAIMS`, `CX-DOC-DIAG-WARNING`). **Foundation** binds `monitor.c`, `decision.c`, JUnit reports, `cppcheck.sarif`, and prepared native records (`critx.coverage-report/1` as `coverage.json` and `critx.trace-plan/1`) in `critx.inventory/1`.
 
 **ReGen** transforms the 596-row cFE CSV table through JSON Lines, JSON, Sphinx-Needs, and ReqIF with full read-back verification. **Workflow** provisions the GCC, Clang sanitizer, and CBMC runner environments (`critx-workflow infra`), freezes the [plan](../records/cfs-monitor/workflow/frozen-plan.json.txt), and records the [hold decision](../records/cfs-monitor/workflow/decision.json.txt).
 
@@ -86,7 +86,7 @@ Note also what the packaged [Workflow frozen run](../records/cfs-monitor/workflo
 
 ## Examine coverage and static analysis offline with CERT
 
-Run these commands from a cFS monitor delivery directory containing `inventory.json`, `monitor.c`, `decision.c`, `coverage.json`, and `cppcheck.sarif`.
+Run these commands from a cFS monitor delivery directory containing `inventory.json`, `monitor.c`, `decision.c`, `cppcheck.sarif`, and a prepared `critx.coverage-report/1` native record (`coverage.json`) rather than raw `gcov` JSON output.
 
 1. Audit the delivery inventory first to confirm that the C sources match the exact revision measured by `gcov` and `cppcheck`. Expect exit `0`; on `binding_mismatch` (exit `1`), reject coverage and scan claims until matching source and report pairs arrive.
 
@@ -94,7 +94,7 @@ Run these commands from a cFS monitor delivery directory containing `inventory.j
 critx-cert audit inventory.json --format text
 ```
 
-2. Verify the coverage record against the bound C files. Expect exit `0` when `monitor.c` and `decision.c` match their recorded byte lengths and SHA-256 digests and satisfy any `minimum_line_percent` or `minimum_branch_percent` basis-point floor; on exit `1`, inspect whether a source edit occurred after `gcov` ran.
+2. Verify the prepared `critx.coverage-report/1` coverage record against the bound C files. Expect exit `0` when `monitor.c` and `decision.c` match their recorded byte lengths and SHA-256 digests and satisfy any `minimum_line_percent` or `minimum_branch_percent` basis-point floor; on exit `1`, inspect whether a source edit occurred after `gcov` ran.
 
 ```sh
 critx-cert verify coverage.json --input inventory.json --reader critx.coverage-report/1 --format text

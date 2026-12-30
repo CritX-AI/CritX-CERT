@@ -44,7 +44,7 @@ All three caller surfaces feed the same examiner core, which delegates byte bind
         {"id": "mcp", "group": "entry", "label": "MCP host", "technical": "critx_cert_evaluate", "description": "Accepts inline artifacts over stdio or reads beneath a single absolute root."},
         {"id": "rust", "group": "entry", "label": "Rust caller", "technical": "BindingViews", "description": "Supplies sealed artifacts in memory across distinct delivery, baseline, and attempt views."},
         {"id": "examine", "group": "library", "label": "Examine", "technical": "examine", "focal": true, "description": "Applies caller-chosen Purpose, Selection, and Limits to the supplied views."},
-        {"id": "readers", "group": "library", "label": "Readers", "technical": "capabilities::record", "description": "Dispatches only readers permitted for the selected examination purpose."},
+        {"id": "readers", "group": "library", "label": "Readers", "technical": "examine_selected", "description": "Dispatches only readers permitted for the selected examination purpose."},
         {"id": "result", "group": "library", "label": "Obligations", "technical": "critx.examination/1", "description": "Emits canonical criterion, target, required, outcome, reason, and evidence rows, or a refusal."},
         {"id": "wire", "group": "contracts", "label": "critx-wire", "technical": "Bytes & limits", "description": "Verifies keys, byte lengths, SHA-256 digests, input budgets, and canonical JSON."},
         {"id": "protocol", "group": "contracts", "label": "critx-protocol", "technical": "Lifecycle & ADD", "description": "Checks multi-view lifecycle records, saved reviews, recipes, and ADD v2 handoffs."},
@@ -67,7 +67,7 @@ All three caller surfaces feed the same examiner core, which delegates byte bind
 
 ## Division of responsibilities across the CritX ecosystem
 
-- **ReGen 2.2** performs deterministic two-way format conversions and multi-hop chains across documents, requirements, and ten deployment/IaC/CM formats, models startup waves statically, and renders four-depth trace and architecture diagrams.
+- **ReGen 2.2** performs deterministic two-way format conversions and multi-hop chains across documents, requirements, and deployment, IaC, or configuration-management formats, models startup waves statically, and renders four-depth trace and architecture diagrams.
 - **CritX Workflow 0.2** orchestrates runner and verification-infrastructure setup (`critx-workflow infra`, consuming ReGen's deployment transformations), executes frozen plans via `critx-runners`, dispatches isolated cross-family critics (`critx-workflow delegate`), records line-bound Review Studio judgments and lossless conversation context, and packages `critx-workflow handoff` directories.
 - **CritX CERT 0.3** depends only on `critx-wire`, `critx-protocol`, and ReGen's format/verification crates, never on Workflow or runner binaries. It evaluates inventories, packets, GSN `/2` cases and `/1` sets, test/coverage/SARIF/SBOM reports, durable handoff journals, and ReGen conversion or deployment receipts completely offline.
 

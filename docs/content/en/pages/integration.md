@@ -40,7 +40,7 @@ Read `code`, `pointer`, `key`, `inventory_key`, and `next` together in every ref
 Trace a non-pass to its source
 :::
 
-In the [Isolette workbench](/cert/examples/isolette/), `assess` exits `1` even though every software proof, test report, and Clippy log matches its SHA-256 digest. Matching `Sn2` to `evidence/nextest.xml` satisfies `evidence-binding`, while undeveloped system goals `G5` and `G6` leave `completeness` and `G1` open.
+In the [Isolette workbench](/cert/examples/isolette/), `assess` exits `1` even though every software proof, test report, and Clippy log matches its SHA-256 digest. `evidence-binding` passes because the argument structure is sound and all four cited solution and context files match their inventory digests (including `Sn2` -> `evidence/nextest.xml`), while undeveloped system goals `G5` and `G6` leave `completeness` and `G1` open.
 
 ```regen-diagram
 {
@@ -48,21 +48,21 @@ In the [Isolette workbench](/cert/examples/isolette/), `assess` exits `1` even t
   "interactive": false,
   "id": "alarm-obligations",
   "title": "One report, two policy questions",
-  "description": "Matching Sn2 to evidence/nextest.xml satisfies evidence-binding while undeveloped system goals keep completeness and G1 open.",
+  "description": "Sound structure and four matching solution and context digests (including Sn2 -> evidence/nextest.xml) satisfy evidence-binding while undeveloped system goals G5 and G6 keep completeness and G1 open.",
   "root": "obligations",
   "views": [
     {
       "id": "obligations",
       "title": "Why assess exits 1 even when every cited file matches",
       "size": "fit",
-      "description": "The policy evaluates evidence-binding and completeness separately on case.json; matching Sn2 to nextest.xml cannot close undeveloped goals G5 and G6.",
+      "description": "The policy evaluates evidence-binding and completeness separately on case.json; sound structure and all four matching solution and context digests (including Sn2 -> evidence/nextest.xml) satisfy evidence-binding, yet cannot close undeveloped goals G5 and G6.",
       "layout": {"kind": "architecture", "direction": "down"},
       "nodes": [
         {"id": "case", "label": "Alarm case", "technical": "case.json", "data": {"kind": "component", "role": "input"}, "description": "Sn2 cites evidence/nextest.xml for G3 (REQ_MA_3); G1 asks whether the incubator protects against overheating and cooling."},
         {"id": "policy", "label": "Policy", "technical": "policy.json", "data": {"kind": "component", "role": "input"}, "description": "Requires case-valid, structure, evidence-binding, and completeness on case.json."},
         {"id": "original", "label": "JUnit report", "technical": "nextest.xml", "data": {"kind": "component", "role": "input"}, "description": "Records tests::req_ma_3 for G3; its SHA-256 matches Sn2, findings.json, and the bytes row in assess.json."},
         {"id": "assess", "label": "Assessment", "technical": "assess.json", "focal": true, "description": "Evaluates every required criterion on case.json and exits 1 while any required obligation stays unknown."},
-        {"id": "binding", "label": "Evidence binding", "technical": "pass", "data": {"kind": "component", "role": "store"}, "description": "Every cited solution matches its inventory digest, including evidence/nextest.xml."},
+        {"id": "binding", "label": "Evidence binding", "technical": "pass", "data": {"kind": "component", "role": "store"}, "description": "Argument structure is sound and all four cited solution and context files match their inventory digests, including Sn2 -> evidence/nextest.xml."},
         {"id": "incomplete", "label": "Completeness", "technical": "unknown", "data": {"kind": "component", "role": "store"}, "description": "Remains unknown because the argument still contains undeveloped goals."},
         {"id": "reason", "label": "G1 unsupported", "technical": "analyze.json", "data": {"kind": "component", "role": "store"}, "description": "Separate analysis reports support_beneath_incomplete at G1 and undeveloped at G5 and G6."}
       ],
