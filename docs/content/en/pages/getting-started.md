@@ -26,7 +26,7 @@ Solo engineers and engineering organizations can adopt CERT progressively as ver
 
 1. **Step 1 — Day-one report and byte auditing:** Seal existing JUnit XML, SARIF 2.1.0, Open Test Reporting XML (`otr@1`), or CycloneDX 1.6 SBOMs into a `critx.inventory/1` manifest and pair JUnit reports with a `critx.test-discovery/1` list so skipped or exit-77 suites fail explicitly offline.
 2. **Step 2 — Generated policy and deployment gates in CI:** Use `critx-workflow add policy` (powered by ReGen conversions across ReqIF, Sphinx-Needs, SysML v2, and ten deployment formats) to generate deterministic `critx-cert-policy/1` and `critx.inventory/1` bundles, pin the policy SHA-256 in CI, and verify `critx.workload-review/2` projections alongside `critx-cert assess`.
-3. **Step 3 — Full Assurance-Driven Design handoffs and GSN `/2` sets:** Examine complete `critx.add-bundle/1` deliveries, single-case `critx.assurance-case/2` arguments (`assurance-case-check`), and multi-module `critx.assurance-set/1` packages across independent review and release gates.
+3. **Step 3 — Full Assurance-Driven Design handoffs and GSN `/2` sets:** Examine complete `critx.add-bundle/2` deliveries, single-case `critx.assurance-case/2` arguments (`assurance-case-check`), and multi-module `critx.assurance-set/1` packages across independent review and release gates.
 
 :::heading level=2 id=new-project
 Prepare a new project handoff
@@ -71,7 +71,7 @@ You can examine saved reviews, wire packets, SBOMs, ReGen transformation receipt
 Supported systems
 :::
 
-CERT 0.3.0 builds offline against pinned Foundation 0.3.0 (`critx-wire`, `critx-protocol`) and ReGen 2.2.0 libraries using `rustup` and Rust 1.100.1. Qualification claims in CERT's CI matrix cover the three native configurations below; compiling on another target triple does not qualify that platform automatically.
+CERT 0.3.0 builds offline against pinned Foundation 0.4.0 (`critx-wire`, `critx-protocol`) and ReGen 2.2.0 libraries using `rustup` and Rust 1.100.1. Qualification claims in CERT's CI matrix cover the three native configurations below; compiling on another target triple does not qualify that platform automatically.
 
 | System | Shell and native toolchain | Rust target |
 | --- | --- | --- |
@@ -84,7 +84,7 @@ CERT 0.3.0 builds offline against pinned Foundation 0.3.0 (`critx-wire`, `critx-
 1. From the root of the CERT checkout, clone the pinned sibling tags for Foundation and ReGen. Expect two sibling directories (`../critx-foundation` and `../ReGen`); if either directory already exists, verify its checked-out tag matches the pin rather than overwriting local work:
 
 ```sh
-git clone --branch v0.3.0 --depth 1 https://github.com/CritX-AI/CritX-Foundation ../critx-foundation
+git clone --branch v0.4.0 --depth 1 https://github.com/CritX-AI/CritX-Foundation ../critx-foundation
 git clone --branch v2.2.0 --depth 1 https://github.com/CritX-AI/ReGen ../ReGen
 ```
 
@@ -126,7 +126,7 @@ critx-cert audit examples/assurance-case/inventory.json --format text
 ```
 
 ```text
-Audit — critx.examination/1 (sha256:4f16f4e0188b4424953509820263d136ccc4236bd6327aec9d8ed1209a7fe471)
+Audit — critx.examination/1 (sha256:40ac491d174c708066bd607925c920f7116b9bc4a1f6ff7a62e19805248aead8)
 bytes [case.json] Pass: matched
 bytes [evidence/index-run.txt] Pass: matched
 bytes [evidence/schema-check.txt] Pass: matched

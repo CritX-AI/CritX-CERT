@@ -28,6 +28,7 @@ defaults:
     shell: bash
 
 env:
+  CRITX_FOUNDATION_SHA: 1a674f73f234fba2af7e07bf792c46e5b5d8a68c
   PRODUCT: ${{ github.event.repository.name }}
   # Preserve the profile checksum and exact fixture bytes in every checkout.
   GIT_CONFIG_COUNT: '1'
@@ -52,7 +53,7 @@ jobs:
         id: pins
         env:
           REGEN_SHA: ${{ vars.CRITX_REGEN_SHA }}
-          FOUNDATION_SHA: ${{ vars.CRITX_FOUNDATION_SHA }}
+          FOUNDATION_SHA: ${{ env.CRITX_FOUNDATION_SHA }}
           WORKFLOW_SHA: ${{ vars.CRITX_WORKFLOW_SHA }}
         run: |
           for key in REGEN_SHA FOUNDATION_SHA WORKFLOW_SHA; do
@@ -122,10 +123,16 @@ jobs:
           path: critx-workflow
           token: ${{ secrets.CRITX_SIBLING_READ_TOKEN || github.token }}
           persist-credentials: false
+      - name: Read the locked Guidelines revision
+        id: guidelines
+        working-directory: ${{ env.PRODUCT }}
+        run: |
+          sha=$(jq -er '.commit | select(test("^[0-9a-f]{40}$"))' critx-guidelines.lock)
+          echo "commit=$sha" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           repository: ${{ github.repository_owner }}/critx-guidelines
-          ref: 72fd009ce72ac369ba5b82734effbcb8de3b29d8 # critx-guidelines.lock
+          ref: ${{ steps.guidelines.outputs.commit }}
           path: critx-guidelines
           token: ${{ secrets.CRITX_SIBLING_READ_TOKEN || github.token }}
           persist-credentials: false

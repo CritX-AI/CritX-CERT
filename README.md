@@ -9,7 +9,9 @@ CritX CERT checks a delivery offline against the results you require. A CI job c
 
 For a supplier handoff, check the original files against the inventory, then follow requirements to tests, coverage and assurance arguments. The CLI, MCP server and Rust examiner check recorded evidence offline without running its producers.
 
-[CritX Foundation](https://critx.ai/foundation/) supplies the byte bindings in `critx.inventory/1`, the Assurance-Driven Design handoff in `critx.add-bundle/1` and the step declarations in `critx.verification-recipe/1`. Its [Wire and Protocol readers](https://github.com/CritX-AI/CritX-Foundation) enforce the record formats and input limits.
+[CritX Foundation](https://critx.ai/foundation/) supplies the byte bindings in `critx.inventory/1`, the Assurance-Driven Design handoff in `critx.add-bundle/2` and the step declarations in `critx.verification-recipe/1`. Its [Wire and Protocol readers](https://github.com/CritX-AI/CritX-Foundation) enforce the record formats and input limits.
+
+CERT 0.3.0 uses Foundation 0.4.0 to resolve the observed repository graph and optional architectural overlay. For an [ADD handoff](https://critx.ai/cert/reference/#add-bundle), CERT checks the cited sources and byte ranges against the supplied inventory, including captures transported as ordered chunks. Keep earlier sealed handoffs with their original reader.
 
 Read the documentation at [critx.ai/cert](https://critx.ai/cert/) or [build from source](#get-the-source-libraries).
 
@@ -125,7 +127,7 @@ Use `--format json` to retain the `critx.examination/1` record in CI.
 To build from source, install `rustup` and your platform’s native linker. From the CERT checkout, clone the pinned releases of [CritX Foundation](https://critx.ai/foundation/) and [ReGen](https://regen.critx.ai/) into sibling directories.
 
 ```sh
-git clone --branch v0.3.0 --depth 1 https://github.com/CritX-AI/CritX-Foundation ../critx-foundation
+git clone --branch v0.4.0 --depth 1 https://github.com/CritX-AI/CritX-Foundation ../critx-foundation
 git clone --branch v2.2.0 --depth 1 https://github.com/CritX-AI/ReGen ../ReGen
 ```
 
@@ -161,7 +163,7 @@ critx-cert audit examples/assurance-case/inventory.json --format text
 ```
 
 ```text
-Audit — critx.examination/1 (sha256:4f16f4e0188b4424953509820263d136ccc4236bd6327aec9d8ed1209a7fe471)
+Audit — critx.examination/1 (sha256:40ac491d174c708066bd607925c920f7116b9bc4a1f6ff7a62e19805248aead8)
 bytes [case.json] Pass: matched
 bytes [evidence/index-run.txt] Pass: matched
 bytes [evidence/schema-check.txt] Pass: matched
@@ -205,7 +207,7 @@ critx-cert test suite.xml --input report-inputs/reports/inventory.json --reader 
 ```
 
 ```text
-Test — critx.examination/1 (sha256:44a571afdc58a72ada79d4f25c49f35ee97307901240be844e9f8bfb112ec601)
+Test — critx.examination/1 (sha256:389140709690cef2207f172fd1f937c7df16c4085591929d7cadff9b418b4074)
 test-member [["A","tests::parse"]] Fail: divergent
 test-coverage [["B","tests::parse"]] Fail: missing_result
 test-member [["B","tests::parse"]] Unknown: missing_member

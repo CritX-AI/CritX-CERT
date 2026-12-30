@@ -4,7 +4,9 @@ CritX CERT checks a delivery offline against the results you require. A CI job c
 
 For a supplier handoff, check the original files against the inventory, then follow requirements to tests, coverage and assurance arguments. The CLI, MCP server and Rust examiner check recorded evidence offline without running its producers.
 
-[CritX Foundation](https://critx.ai/foundation/) supplies the byte bindings in `critx.inventory/1`, the Assurance-Driven Design handoff in `critx.add-bundle/1` and the step declarations in `critx.verification-recipe/1`. Its [Wire and Protocol readers](https://github.com/CritX-AI/CritX-Foundation) enforce the record formats and input limits.
+[CritX Foundation](https://critx.ai/foundation/) supplies the byte bindings in `critx.inventory/1`, the Assurance-Driven Design handoff in `critx.add-bundle/2` and the step declarations in `critx.verification-recipe/1`. Its [Wire and Protocol readers](https://github.com/CritX-AI/CritX-Foundation) enforce the record formats and input limits.
+
+CERT 0.3.0 uses Foundation 0.4.0 to resolve the observed repository graph and optional architectural overlay. For an [ADD handoff](https://critx.ai/cert/reference/#add-bundle), CERT checks the cited sources and byte ranges against the supplied inventory, including captures transported as ordered chunks. Keep earlier sealed handoffs with their original reader.
 
 ## Check C, C++ and Rust verification results
 

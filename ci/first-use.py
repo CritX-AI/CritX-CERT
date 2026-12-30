@@ -43,6 +43,8 @@ def check_siblings():
         if sorted(name for _, _, name in clones) != ["ReGen", "critx-foundation"]:
             raise ValueError(f"{page}: expected one revision each for Foundation and ReGen")
         pins = {name: (revision, url) for revision, url, name in clones}
+        if pins["critx-foundation"][0] != "v0.4.0":
+            raise ValueError(f"{page}: expected Foundation v0.4.0 for ADD v2")
         if expected is not None and pins != expected:
             raise ValueError(f"{page}: sibling clone revisions differ from README.md")
         expected = pins
@@ -53,8 +55,10 @@ def check_siblings():
         re.fullmatch(r"[0-9a-f]{40}", pin or "") for pin in frozen.values()
     ):
         raise ValueError("expected full CI commit SHAs for both siblings")
+    # An external Cargo overlay can select a separate directory of frozen providers.
+    siblings = Path(os.environ.get("CERT_SIBLINGS_DIR", ROOT.parent))
     for name, (revision, url) in expected.items():
-        directory = ROOT.parent / name
+        directory = siblings / name
         remedy = f"get the named source with: git clone --branch {revision} --depth 1 {url} ../{name}"
         if not (directory / "Cargo.toml").is_file():
             raise ValueError(f"../{name}: missing source tree; {remedy}")

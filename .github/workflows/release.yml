@@ -41,7 +41,7 @@ jobs:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           repository: ${{ github.repository_owner }}/critx-foundation
-          ref: v0.3.0
+          ref: v0.4.0
           path: critx-foundation
           token: ${{ secrets.CRITX_SIBLING_READ_TOKEN || github.token }}
           persist-credentials: false
@@ -147,7 +147,7 @@ jobs:
               raise SystemExit(f"Timed out waiting for crates.io to index {pending}")
 
           if sys.argv[1] == "dependencies":
-              wait({"critx-wire": "0.3.0", "critx-protocol": "0.3.0",
+              wait({"critx-wire": "0.4.0", "critx-protocol": "0.4.0",
                     "regen-core": "2.2.0", "regen-formats": "2.2.0",
                     "regen-db": "2.2.0", "regen-build": "2.2.0"})
           else:
