@@ -100,6 +100,7 @@ A missing baseline leaves the original revision unknown. CERT refuses the compar
 ```regen-diagram
 {
   "format": "regen.diagram/1",
+  "interactive": false,
   "id": "cert-view-isolation",
   "title": "Lifecycle originals",
   "description": "The same key can name different bytes before a change, during a run and at delivery.",

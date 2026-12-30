@@ -42,6 +42,7 @@ Note also what the packaged [Workflow frozen run](../records/cfs-monitor/workflo
 ```regen-diagram
 {
   "format": "regen.diagram/1",
+  "interactive": false,
   "id": "cfs-cert-assessment",
   "title": "cFS monitor handoff examined by CERT",
   "description": "CERT verifies source-bound coverage and flags SARIF findings, while stubbed cFE services remain outside host test credit.",

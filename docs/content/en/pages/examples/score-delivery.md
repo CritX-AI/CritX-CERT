@@ -36,6 +36,7 @@ On arrival, the receiver examines [`packet.json`](/cert/artifacts/score-packet.j
 ```regen-diagram
 {
   "format": "regen.diagram/1",
+  "interactive": false,
   "id": "score-cert-assessment",
   "title": "Receiver examination of the S-CORE wire packet",
   "description": "CERT verifies 94 of 96 packet obligations against receiver pins while keeping missing signature and plan-content checks visible.",

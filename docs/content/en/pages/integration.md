@@ -40,51 +40,39 @@ Read `code`, `pointer`, `key`, `inventory_key`, and `next` together in every ref
 Trace a non-pass to its source
 :::
 
-In the [Isolette workbench](/cert/examples/isolette/), `assess` exits `1` even though every software proof, test report, and Clippy log matches its SHA-256 digest. Select **Report binding** and choose **Open** below to trace how `Sn2` connects `G3` (`REQ_MA_3`) to `evidence/nextest.xml` while `G1` remains unresolved.
+In the [Isolette workbench](/cert/examples/isolette/), `assess` exits `1` even though every software proof, test report, and Clippy log matches its SHA-256 digest. Matching `Sn2` to `evidence/nextest.xml` satisfies `evidence-binding`, while undeveloped system goals `G5` and `G6` leave `completeness` and `G1` open.
 
 ```regen-diagram
 {
-  "format":"regen.diagram/1", "id":"alarm-obligations", "title":"One report, two policy questions",
-  "description":"Selected required rows from the Isolette assessment and the separate analysis. Open Report binding for the regression record.",
-  "root":"obligations",
-  "views":[
+  "format": "regen.diagram/1",
+  "interactive": false,
+  "id": "alarm-obligations",
+  "title": "One report, two policy questions",
+  "description": "Matching Sn2 to evidence/nextest.xml satisfies evidence-binding while undeveloped system goals keep completeness and G1 open.",
+  "root": "obligations",
+  "views": [
     {
-      "id":"obligations", "title":"Why did assess exit 1?", "size":"fit",
-      "description":"The policy applies both checks to case.json. A match for every cited file still leaves the root claim open.",
-      "layout":{"kind":"architecture","direction":"down"},
-      "nodes":[
-        {"id":"case","label":"Alarm case","technical":"case.json","data":{"kind":"component","role":"input"},"description":"G3 cites a regression run. G1 asks whether the incubator protects the infant against overheating and cooling without warning."},
-        {"id":"policy","label":"Policy","technical":"policy.json","data":{"kind":"component","role":"input"},"description":"The receiver requires both evidence-binding and completeness, alongside case-valid and structure."},
-        {"id":"assess","label":"Assessment","technical":"assess.json","focal":true,"description":"Compare the target, required flag and evidence entries on the two obligations. Both are required for case.json."},
-        {"id":"binding","label":"Report binding","technical":"pass","child":"regression","data":{"kind":"component","role":"store"},"description":"evidence-binding passes for all cited solutions. Open this example to check the report cited by Sn2."},
-        {"id":"incomplete","label":"Completeness","technical":"unknown","data":{"kind":"component","role":"store"},"description":"The required completeness row leaves the case unresolved. Its general reason does not name a particular goal."},
-        {"id":"reason","label":"G1 unsupported","technical":"analyze.json","data":{"kind":"component","role":"store"},"description":"The separate unsupported-goal row for G1 gives support_beneath_incomplete. G5 and G6 each have reason undeveloped."}
+      "id": "obligations",
+      "title": "Why assess exits 1 even when every cited file matches",
+      "size": "fit",
+      "description": "The policy evaluates evidence-binding and completeness separately on case.json; matching Sn2 to nextest.xml cannot close undeveloped goals G5 and G6.",
+      "layout": {"kind": "architecture", "direction": "down"},
+      "nodes": [
+        {"id": "case", "label": "Alarm case", "technical": "case.json", "data": {"kind": "component", "role": "input"}, "description": "Sn2 cites evidence/nextest.xml for G3 (REQ_MA_3); G1 asks whether the incubator protects against overheating and cooling."},
+        {"id": "policy", "label": "Policy", "technical": "policy.json", "data": {"kind": "component", "role": "input"}, "description": "Requires case-valid, structure, evidence-binding, and completeness on case.json."},
+        {"id": "original", "label": "JUnit report", "technical": "nextest.xml", "data": {"kind": "component", "role": "input"}, "description": "Records tests::req_ma_3 for G3; its SHA-256 matches Sn2, findings.json, and the bytes row in assess.json."},
+        {"id": "assess", "label": "Assessment", "technical": "assess.json", "focal": true, "description": "Evaluates every required criterion on case.json and exits 1 while any required obligation stays unknown."},
+        {"id": "binding", "label": "Evidence binding", "technical": "pass", "data": {"kind": "component", "role": "store"}, "description": "Every cited solution matches its inventory digest, including evidence/nextest.xml."},
+        {"id": "incomplete", "label": "Completeness", "technical": "unknown", "data": {"kind": "component", "role": "store"}, "description": "Remains unknown because the argument still contains undeveloped goals."},
+        {"id": "reason", "label": "G1 unsupported", "technical": "analyze.json", "data": {"kind": "component", "role": "store"}, "description": "Separate analysis reports support_beneath_incomplete at G1 and undeveloped at G5 and G6."}
       ],
-      "edges":[
-        {"id":"subject","from":"case","to":"assess","label":"Target"},
-        {"id":"criteria","from":"policy","to":"assess","label":"Criteria"},
-        {"id":"match","from":"assess","to":"binding","label":"Files"},
-        {"id":"support","from":"assess","to":"incomplete","label":"Support"},
-        {"id":"locate","from":"incomplete","to":"reason","label":"Analyze"}
-      ]
-    },
-    {
-      "id":"regression", "title":"What backs G3?", "size":"fit",
-      "description":"Compare the report digest in Sn2 and the mapped test event with the bytes obligation for evidence/nextest.xml.",
-      "layout":{"kind":"architecture","direction":"down"},
-      "nodes":[
-        {"id":"goal","label":"G3 regression","technical":"REQ_MA_3","data":{"kind":"component","role":"input"},"description":"G3 includes a regression at the upper limit. The case marks G3 supported; that status is the case author’s claim."},
-        {"id":"solution","label":"Sn2 citation","technical":"case.json","description":"Read the evidence path and SHA-256 on the solution. Sn2 cites the whole JUnit report, not a separate file for the endpoint."},
-        {"id":"event","label":"Test passed","technical":"findings.json","description":"The corrected event for tests::req_ma_3 names nextest.xml and gives the report digest. It describes the same run."},
-        {"id":"original","label":"JUnit report","technical":"nextest.xml","focal":true,"data":{"kind":"component","role":"store"},"description":"Find tests::req_ma_3 in the isolette-decisions suite. The report names the test; it does not list the temperatures the test exercised."},
-        {"id":"bytes","label":"Bytes matched","technical":"assess.json","data":{"kind":"component","role":"store"},"description":"The bytes obligation for evidence/nextest.xml passes with reason matched. Compare its evidence digest with both references."}
-      ],
-      "edges":[
-        {"id":"cites","from":"goal","to":"solution","label":"Cites"},
-        {"id":"lookup","from":"goal","to":"event","label":"Find test"},
-        {"id":"path","from":"solution","to":"original","label":"File digest"},
-        {"id":"report","from":"event","to":"original","label":"Report digest"},
-        {"id":"row","from":"original","to":"bytes","label":"Check key"}
+      "edges": [
+        {"id": "subject", "from": "case", "to": "assess", "label": "Target & Sn2"},
+        {"id": "criteria", "from": "policy", "to": "assess", "label": "Criteria"},
+        {"id": "digest", "from": "original", "to": "binding", "label": "File digest"},
+        {"id": "match", "from": "assess", "to": "binding", "label": "Files"},
+        {"id": "support", "from": "assess", "to": "incomplete", "label": "Support"},
+        {"id": "locate", "from": "incomplete", "to": "reason", "label": "Analyze"}
       ]
     }
   ]

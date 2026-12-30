@@ -42,6 +42,7 @@ Automated XML reconciliation and requirement-link checks prevent disabled tests 
 ```regen-diagram
 {
   "format": "regen.diagram/1",
+  "interactive": false,
   "id": "fprime-cert-assessment",
   "title": "F Prime Health verification and review boundary",
   "description": "CERT checks JUnit execution attributes, recorded trace links, and saved review findings on HealthTester.cpp.",
