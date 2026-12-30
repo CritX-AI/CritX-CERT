@@ -30,7 +30,7 @@ defaults:
     shell: bash
 
 env:
-  CRITX_FOUNDATION_SHA: ce55fa40aaa9752bb3fa89386ed3a6ac37dbb3c9
+  CRITX_FOUNDATION_SHA: 34e3f324efeb7e9c12090e24d949507b999e83fd
   PRODUCT: ${{ github.event.repository.name }}
   # Preserve the profile checksum and exact fixture bytes in every checkout.
   GIT_CONFIG_COUNT: '1'
