@@ -766,10 +766,14 @@ impl<'a> Impact<'a> {
         }
         out.options
             .insert("graph_citations".into(), Value::Array(citations));
+        let declared = &bundle.trace_summary;
         let Some(graph) = graph else {
             let unavailable = |result| Check {
-                outcome: outcome(result),
-                reason: "repository graph unavailable or inconsistent with its binding".into(),
+                outcome: outcome(reconcile(result, None, declared.stale_overlay_notes, false)),
+                reason: format!(
+                    "repository graph unavailable or inconsistent with its binding, {} declared stale overlay notes",
+                    declared.stale_overlay_notes
+                ),
             };
             return Ok((unavailable(pins), unavailable(records)));
         };
@@ -783,7 +787,6 @@ impl<'a> Impact<'a> {
         for source in graph.nodes.iter().filter_map(|node| node.source.as_ref()) {
             pins = combine(pins, self.original(source, members));
         }
-        let declared = &bundle.trace_summary;
         let stale = (overlay.is_some() || bundle.repo_graph_overlay.is_none())
             .then_some(trace.stale_overlay_notes as u64);
         let incomplete = !graph.complete || !graph.omitted_sources.is_empty();
@@ -797,18 +800,22 @@ impl<'a> Impact<'a> {
             || verified != declared.verified_count;
         let closure = reconcile(records, stale, declared.stale_overlay_notes, contradicted);
         let notes = stale.map_or_else(|| "unknown".into(), |n| n.to_string());
+        let staleness = format!(
+            "{notes} stale overlay notes, declared {}",
+            declared.stale_overlay_notes
+        );
         Ok((
             Check {
                 outcome: outcome(fresh),
                 reason: format!(
-                    "graph and citation bindings {pins:?}, complete {}, {notes} stale overlay notes, declared {}",
-                    !incomplete, declared.stale_overlay_notes
+                    "graph and citation bindings {pins:?}, complete {}, {staleness}",
+                    !incomplete
                 ),
             },
             Check {
                 outcome: outcome(closure),
                 reason: format!(
-                    "requirements {total}, implemented {implemented}, verified {verified}, graph impact {}",
+                    "requirements {total}, implemented {implemented}, verified {verified}, graph impact {}, {staleness}",
                     trace.passes
                 ),
             },

@@ -1748,6 +1748,41 @@ fn missing_graph_or_overlay_is_unknown_but_cannot_mask_a_contradiction() -> Test
     Ok(())
 }
 
+/// Verifies: AC-13-1
+#[test]
+fn declared_staleness_fails_even_without_the_bound_overlay() -> Test {
+    for status in ["unmet", "deferred"] {
+        let mut files = fixture();
+        let mut bundle = doc(&files, BUNDLE)?;
+        let gate = bundle.pointer_mut("/gates/3").ok_or("impact")?;
+        *gate.get_mut("status").ok_or("status")? = json!(status);
+        if status == "deferred" {
+            gate.as_object_mut()
+                .ok_or("gate")?
+                .insert("note".into(), json!("J-DEFERRED: overlay refresh pending"));
+        }
+        *bundle
+            .pointer_mut("/trace_summary/stale_overlay_notes")
+            .ok_or("stale")? = json!(1);
+        files.insert(BUNDLE.into(), critx_wire::canonical_value_bytes(&bundle)?);
+        let selected = selection(&mut files)?;
+        for key in [OVERLAY, GRAPH] {
+            files.remove(key);
+            let report = evaluate(Purpose::Verify, &selected, &files)?;
+            assert_eq!(
+                row(&report, "add-bundle-bindings")?.outcome,
+                Outcome::Unknown
+            );
+            for name in ["add-repo-graph-freshness", "add-trace-closure"] {
+                let check = row(&report, name)?;
+                assert_eq!(check.outcome, Outcome::Fail);
+                assert!(check.reason.contains("stale overlay notes"));
+            }
+        }
+    }
+    Ok(())
+}
+
 /// Verifies: AC-13-2
 #[test]
 fn citation_work_is_shared_across_annotations_and_exactly_bounded() -> Test {

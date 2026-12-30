@@ -95,31 +95,46 @@ def join : Finding → Finding → Finding
   | .unknown, _ | _, .unknown => .unknown
   | .pass, .pass => .pass
 
-def impact (pins citations : Finding) (stale declared : Nat) (closed : Bool) : Finding :=
-  if stale = 0 ∧ stale = declared ∧ closed then join pins citations else .fail
+/-- A missing overlay leaves the observed count unknown. A positive declaration still fails. -/
+def impact (pins citations : Finding) (stale : Option Nat) (declared : Nat)
+    (closed : Bool) : Finding :=
+  if declared = 0 ∧ closed then
+    match stale with
+    | none => join (join pins citations) .unknown
+    | some 0 => join pins citations
+    | some (_ + 1) => .fail
+  else .fail
 
-theorem impact_pass_iff (p c : Finding) (s d : Nat) (closed : Bool) :
+theorem impact_pass_iff (p c : Finding) (s : Option Nat) (d : Nat) (closed : Bool) :
     impact p c s d closed = .pass ↔
-      p = .pass ∧ c = .pass ∧ s = 0 ∧ s = d ∧ closed = true := by
+      p = .pass ∧ c = .pass ∧ s = some 0 ∧ d = 0 ∧ closed = true := by
   unfold impact
-  cases p <;> cases c <;> simp [join] <;> split <;> simp_all
+  split
+  · split <;> cases p <;> cases c <;> simp_all [join]
+  · simp_all
 
-theorem impact_fail_dominates (p c : Finding) (s d : Nat) (closed : Bool)
+theorem impact_fail_dominates (p c : Finding) (s : Option Nat) (d : Nat) (closed : Bool)
     (h : p = .fail ∨ c = .fail) : impact p c s d closed = .fail := by
-  cases p <;> cases c <;> simp_all [impact, join]
+  unfold impact
+  split
+  · split <;> cases p <;> cases c <;> simp_all [join]
+  · rfl
 
-theorem impact_missing_cannot_pass (p c : Finding) (s d : Nat) (closed : Bool)
+theorem impact_missing_cannot_pass (p c : Finding) (s : Option Nat) (d : Nat) (closed : Bool)
     (h : p = .unknown ∨ c = .unknown) : impact p c s d closed ≠ .pass := by
   intro ok
   obtain ⟨rfl, rfl, _⟩ := (impact_pass_iff p c s d closed).mp ok
   simp at h
 
-theorem impact_stale_fails (p c : Finding) (s d : Nat) (closed : Bool) (h : 0 < s) :
+theorem impact_stale_fails (p c : Finding) (s : Option Nat) (d : Nat) (closed : Bool)
+    (h : 0 < d ∨ ∃ n, s = some n ∧ 0 < n) :
     impact p c s d closed = .fail := by
-  simp [impact, Nat.ne_of_gt h]
+  rcases h with hd | ⟨n, rfl, hn⟩
+  · simp [impact, Nat.ne_of_gt hd]
+  · cases n <;> simp_all [impact]
 
 theorem impact_missing_citation :
-    impact .pass .unknown 0 0 true = .unknown := by rfl
+    impact .pass .unknown (some 0) 0 true = .unknown := by rfl
 
 #print axioms impact_pass_iff
 #print axioms impact_fail_dominates

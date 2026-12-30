@@ -15,14 +15,14 @@ pub(crate) const fn combine(left: BodyStatus, right: BodyStatus) -> BodyStatus {
     }
 }
 
-/// A missing declaration count is unknown until its overlay can be read.
+/// A positive declared count establishes staleness even without the overlay.
 pub(crate) fn reconcile(
     originals: BodyStatus,
     stale: Option<u64>,
     declared: u64,
     contradicted: bool,
 ) -> BodyStatus {
-    if contradicted || stale.is_some_and(|n| n != 0 || n != declared) {
+    if contradicted || declared != 0 || stale.is_some_and(|n| n != 0) {
         BodyStatus::BindingMismatch
     } else if stale.is_none() {
         combine(originals, BodyStatus::MissingBody)
@@ -166,7 +166,8 @@ mod kani_harnesses {
         let fails = changed
             || incomplete
             || counts_differ
-            || (!overlay_missing && (stale > 0 || stale != declared));
+            || declared > 0
+            || (!overlay_missing && stale > 0);
         assert_eq!(result == BindingMismatch, fails);
         assert_eq!(
             result == MissingBody,
