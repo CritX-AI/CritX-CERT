@@ -215,7 +215,7 @@ impl CertMcp {
     }
     #[tool(
         name = "critx_cert_capabilities",
-        description = "List the read-only purposes and available readers."
+        description = "List read-only purposes, readers and limits, including ADD graph and citation limits."
     )]
     #[expect(
         clippy::expect_used,

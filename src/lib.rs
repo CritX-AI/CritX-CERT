@@ -28,6 +28,7 @@ mod durable;
 mod guidelines;
 mod instrumentation_equivalence;
 mod junit;
+mod kernels;
 mod lints;
 mod measurement;
 mod otr;

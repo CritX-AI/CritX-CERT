@@ -179,7 +179,11 @@ fn build_command() -> Command {
             "packet-base",
             "packet-openings",
         ] {
-            sub = sub.arg(Arg::new(k).long(k));
+            let mut arg = Arg::new(k).long(k);
+            if k == "reader" && matches!(p, "verify" | "validate" | "analyze") {
+                arg = arg.help("Select a reader from capabilities. Use critx.add-bundle/2 with --input INVENTORY for ADD");
+            }
+            sub = sub.arg(arg);
         }
         sub = sub.arg(
             Arg::new("as-of")

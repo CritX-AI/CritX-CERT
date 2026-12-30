@@ -2,6 +2,47 @@
 //! operands. The separate admission predicate compiles only for tests and Kani;
 //! no CERT purpose calls it. Neither boundary models decoding or validation.
 
+use critx_wire::BodyStatus;
+use std::ops::Range;
+
+/// Implements: AC-13-1. Retain contradictions even when other originals are missing.
+pub(crate) const fn combine(left: BodyStatus, right: BodyStatus) -> BodyStatus {
+    use BodyStatus::{BindingMismatch, Match, MissingBody};
+    match (left, right) {
+        (BindingMismatch, _) | (_, BindingMismatch) => BindingMismatch,
+        (MissingBody, _) | (_, MissingBody) => MissingBody,
+        (Match, Match) => Match,
+    }
+}
+
+/// A missing declaration count is unknown until its overlay can be read.
+pub(crate) fn reconcile(
+    originals: BodyStatus,
+    stale: Option<u64>,
+    declared: u64,
+    contradicted: bool,
+) -> BodyStatus {
+    if contradicted || stale.is_some_and(|n| n != 0 || n != declared) {
+        BodyStatus::BindingMismatch
+    } else if stale.is_none() {
+        combine(originals, BodyStatus::MissingBody)
+    } else {
+        originals
+    }
+}
+
+pub(crate) const MAX_CHUNK_BYTES: usize = 256 * 1024;
+
+/// Implements: AC-13-2. One manifest occurrence occupies this interval in the raw stream.
+pub(crate) fn chunk_range(offset: usize, len: usize, total: usize) -> Option<Range<usize>> {
+    let end = offset.checked_add(len)?;
+    (len != 0 && len <= MAX_CHUNK_BYTES && end <= total).then_some(offset..end)
+}
+
+pub(crate) const fn chunk_matches(declared: usize, actual: usize, digest_matches: bool) -> bool {
+    declared == actual && digest_matches
+}
+
 /// The operation requested by the caller.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 #[cfg(any(test, kani))]

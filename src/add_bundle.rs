@@ -4,16 +4,42 @@ use crate::{
     ArtifactSet, Bytes, Code, ExamResult, Examination, GsnSelection, Key, Limits, Outcome, Purpose,
     RecordRef, Refusal, Selection, assurance_case, assurance_set,
     examine::{invalid, reason},
+    kernels::{combine, reconcile},
     raw,
 };
 use critx_protocol::{
     Record, Verdict,
-    add::{AddBundle, AddGateStatus, MAX_ADD_BUNDLE_BYTES},
+    add::{AddBundle, AddGateStatus},
+    repo_graph::{self, GraphOverlay, RepoGraph},
     review,
 };
 use critx_wire::{BodyStatus, Sha256Hex, parse_bounded_json_with_budget};
 use serde_json::{Value, json};
 use std::{collections::BTreeMap, fmt::Write};
+
+mod capture;
+
+pub(crate) fn limits() -> Value {
+    json!({
+        "max_bundle_bytes": critx_protocol::add::MAX_ADD_BUNDLE_BYTES,
+        "max_graph_bytes": repo_graph::MAX_REPO_GRAPH_BYTES,
+        "max_overlay_bytes": repo_graph::MAX_GRAPH_OVERLAY_BYTES,
+        "max_range_bytes": critx_protocol::span::MAX_RANGE_BYTES,
+        "max_range_work": critx_protocol::span::MAX_RANGE_WORK,
+        "max_manifest_bytes": capture::MAX_MANIFEST_BYTES,
+        "max_messages": capture::MAX_MESSAGES,
+        "max_chunk_bytes": crate::kernels::MAX_CHUNK_BYTES,
+        "max_raw_bytes": capture::MAX_RAW_BYTES
+    })
+}
+
+pub(crate) fn selected(purpose: Purpose, reader: &str) -> bool {
+    reader == FORMAT
+        && matches!(
+            purpose,
+            Purpose::Analyze | Purpose::Verify | Purpose::Validate
+        )
+}
 
 /// Explicit reader for the shared handoff contract.
 pub const FORMAT: &str = critx_protocol::add::ADD_BUNDLE_FORMAT;
@@ -38,8 +64,8 @@ fn passes(bundle: &AddBundle, rule: &str) -> bool {
         .any(|g| g.rule_id == rule && g.status == AddGateStatus::Pass)
 }
 
-// The protocol decoders do not expose their remaining node allowance. The
-// Wire pass measures the same unique-key tree, so debit both parses.
+// Legacy review and infrastructure readers parse again after budget measurement.
+// ADD, graph and overlay readers expose their remaining allowance directly.
 fn protocol_json(body: &[u8], limits: &Limits, nodes: &mut usize) -> ExamResult<Value> {
     let before = *nodes;
     let value = parse_bounded_json_with_budget(body, limits.json, nodes)?;
@@ -50,25 +76,16 @@ fn protocol_json(body: &[u8], limits: &Limits, nodes: &mut usize) -> ExamResult<
 }
 
 pub(crate) fn decode(body: &[u8], limits: &Limits, nodes: &mut usize) -> ExamResult<AddBundle> {
-    if body.len() > MAX_ADD_BUNDLE_BYTES {
-        return Err(Refusal::new(
-            Code::Limit,
-            None,
-            "/limits/add/max_bundle_bytes",
-        ));
-    }
-    let mut bounded = *limits;
-    bounded.json.max_nodes = bounded.json.max_nodes.min(*nodes);
-    if bounded.json.max_nodes == 0 {
-        return Err(Refusal::limit("json/max_nodes", None, "/handoff"));
-    }
-    // Canonicalize the supplied value, retaining explicitly present empty arrays.
-    let value = protocol_json(body, &bounded, nodes)?;
-    if critx_wire::canonical_value_bytes(&value)? != body {
+    let bundle = AddBundle::decode_with_budget(body, limits, nodes)?;
+    canonical(body, &bundle)?;
+    Ok(bundle)
+}
+
+fn canonical(body: &[u8], record: &impl serde::Serialize) -> ExamResult<()> {
+    if critx_wire::canonical_json_bytes(record)? != body {
         return Err(invalid("/canonical"));
     }
-    drop(value);
-    AddBundle::decode(body, &bounded)
+    Ok(())
 }
 
 struct Check {
@@ -100,13 +117,24 @@ impl Check {
     }
 }
 
-fn binding_status(members: &Members<'_>, expected: &Bytes) -> Outcome {
+fn status(members: &Members<'_>, expected: &Bytes) -> BodyStatus {
     match members.get(&expected.key) {
-        Some((actual, _)) if **actual != *expected => Outcome::Fail,
-        Some((_, BodyStatus::Match)) => Outcome::Pass,
-        Some((_, BodyStatus::BindingMismatch)) => Outcome::Fail,
-        Some((_, BodyStatus::MissingBody)) | None => Outcome::Unknown,
+        Some((actual, _)) if **actual != *expected => BodyStatus::BindingMismatch,
+        Some((_, found)) => *found,
+        None => BodyStatus::MissingBody,
     }
+}
+
+fn outcome(status: BodyStatus) -> Outcome {
+    match status {
+        BodyStatus::Match => Outcome::Pass,
+        BodyStatus::MissingBody => Outcome::Unknown,
+        BodyStatus::BindingMismatch => Outcome::Fail,
+    }
+}
+
+fn binding_status(members: &Members<'_>, expected: &Bytes) -> Outcome {
+    outcome(status(members, expected))
 }
 
 struct Originals<'a> {
@@ -138,6 +166,26 @@ impl<'a> Originals<'a> {
         let cost = pin.byte_len.checked_mul(passes).ok_or_else(overflow)?;
         *left = left.checked_sub(cost).ok_or_else(overflow)?;
         Ok(())
+    }
+
+    fn record<T: serde::Serialize>(
+        &mut self,
+        reference: &RecordRef,
+        read: fn(&[u8], &Limits, &mut usize) -> ExamResult<T>,
+    ) -> ExamResult<Option<T>> {
+        let pin = raw(reference);
+        if status(self.members, &pin) != BodyStatus::Match {
+            return Ok(None);
+        }
+        let body = self.body(&pin)?;
+        self.charge(&pin, 1)?;
+        let at = |mut e: Refusal| {
+            e.key = Some(pin.key.clone());
+            e
+        };
+        let record = read(body, &self.limits, self.nodes).map_err(at)?;
+        canonical(body, &record).map_err(at)?;
+        Ok(Some(record))
     }
 
     fn protocol_body(&mut self, pin: &Bytes) -> ExamResult<&'a [u8]> {
@@ -531,8 +579,49 @@ pub(crate) fn examine(
         nodes,
     };
     let pin = raw(subject);
-    originals.charge(&pin, 2)?;
-    let bundle = decode(body, limits, originals.nodes)?;
+    originals.charge(&pin, 1)?;
+    let bundle = decode(body, limits, originals.nodes).map_err(|mut error| {
+        error.key = Some(subject.key.clone());
+        error
+    })?;
+    let graph = originals.record(&bundle.repo_graph, RepoGraph::decode_with_budget)?;
+    let overlay = match &bundle.repo_graph_overlay {
+        Some(reference) => originals.record(reference, GraphOverlay::decode_with_budget)?,
+        None => None,
+    };
+    let mut impact = Impact::new(&bundle);
+    let mut delivery = members.clone();
+    let captures = capture::prepare(&mut originals, overlay.as_ref(), &mut impact, &mut delivery)?;
+    let augmented;
+    let set = if captures.is_empty() {
+        set
+    } else {
+        augmented = capture::delivery(set, &delivery, &captures, limits)?;
+        &augmented
+    };
+    let members = &delivery;
+    let originals = Originals {
+        set,
+        members,
+        limits: originals.limits,
+        nodes: originals.nodes,
+    };
+    let (freshness, trace) =
+        impact.check(&originals, &bundle, graph.as_ref(), overlay.as_ref(), out)?;
+    finish(subject, &bundle, originals, limits, freshness, trace, out)
+}
+
+fn finish(
+    subject: &RecordRef,
+    bundle: &AddBundle,
+    mut originals: Originals<'_>,
+    limits: &Limits,
+    freshness: Check,
+    trace: Check,
+    out: &mut Examination,
+) -> ExamResult<()> {
+    let members = originals.members;
+    let pin = raw(subject);
     let expected = bundle.all_bindings()?;
     out.reader("critx-cert");
     out.reader("critx-protocol");
@@ -562,15 +651,14 @@ pub(crate) fn examine(
     );
     row(
         "add-policy-lock",
-        Check::result(originals.policy(&bundle), limits)?,
+        Check::result(originals.policy(bundle), limits)?,
         std::slice::from_ref(&bundle.guidelines_lock),
     );
-    let (freshness, trace) = graph::examine(&mut originals, &bundle)?;
-    let reviews = originals.reviews(&bundle, limits)?;
+    let reviews = originals.reviews(bundle, limits)?;
     let mut report = Examination::new(Purpose::Analyze);
-    let facts = originals.argument(&bundle, &mut report);
+    let facts = originals.argument(bundle, &mut report);
     let observed = facts.as_ref().ok().copied().flatten();
-    let gates = reviews.gates(&bundle, observed);
+    let gates = reviews.gates(bundle, observed);
     let basis = if reviews.approved > 0 {
         "review_backed"
     } else if observed.is_some_and(|f| f.challenges > 0) {
@@ -578,14 +666,14 @@ pub(crate) fn examine(
     } else {
         "none"
     };
-    let argument = Check::result(facts.map(|f| reviews.argument(&bundle, f, &report)), limits)?;
+    let argument = Check::result(facts.map(|f| reviews.argument(bundle, f, &report)), limits)?;
     row(
         "add-assurance-argument",
         argument,
         &[raw(&bundle.assurance_case)],
     );
     let graphs: Vec<_> = std::iter::once(&bundle.repo_graph)
-        .chain(&bundle.repo_graph_forge)
+        .chain(&bundle.repo_graph_overlay)
         .map(raw)
         .collect();
     row("add-repo-graph-freshness", freshness, &graphs);
@@ -601,402 +689,129 @@ pub(crate) fn examine(
     Ok(())
 }
 
-mod graph {
-    //! Reconcile the graph with selected source bytes and count covered requirement
-    //! IDs. A second link to the same requirement never covers a different one.
-    use super::{AddBundle, BodyStatus, Check, IMPACT, Members, Originals, passes};
-    use crate::{ExamResult, Key, Outcome, examine::invalid, raw};
-    use critx_wire::Sha256Hex;
-    use serde_json::Value;
-    use std::{
-        collections::{BTreeMap, BTreeSet},
-        fmt::Write,
-    };
+/// Gate evidence is a separate assertion. The graph and overlay determine which
+/// keys must be present even if all the direct references happen to match.
+struct Impact<'a> {
+    evidence: BTreeMap<&'a Key, &'a Bytes>,
+    transport: BodyStatus,
+}
 
-    fn text<'a>(item: &'a Value, field: &str) -> ExamResult<&'a str> {
-        item.get(field)
-            .and_then(Value::as_str)
-            .ok_or_else(|| invalid(&format!("/{field}")))
-    }
-
-    fn id<'a>(item: &'a Value, field: &str) -> ExamResult<&'a str> {
-        let value = text(item, field)?;
-        if value.trim().is_empty() {
-            return Err(invalid(&format!("/{field}")));
-        }
-        Ok(value)
-    }
-
-    fn optional<'a>(item: &'a Value, field: &str) -> ExamResult<Option<&'a str>> {
-        item.get(field)
-            .filter(|v| !v.is_null())
-            .map(|_| text(item, field))
-            .transpose()
-    }
-
-    fn digest<'a>(item: &'a Value, field: &str) -> ExamResult<Option<&'a str>> {
-        optional(item, field)?
-            .map(|value| {
-                let hash = value.strip_prefix("sha256:").unwrap_or(value);
-                Sha256Hex::parse(hash)?;
-                Ok(hash)
-            })
-            .transpose()
-    }
-
-    fn list<'a>(doc: &'a Value, field: &str) -> ExamResult<&'a [Value]> {
-        doc.get(field)
-            .and_then(Value::as_array)
-            .map(Vec::as_slice)
-            .ok_or_else(|| invalid(&format!("/{field}")))
-    }
-
-    // Workflow omits empty graph annotations and subsystems. Forge defaults
-    // all three lists to empty. A present field must still be an array.
-    fn entries<'a>(doc: &'a Value, field: &str) -> ExamResult<&'a [Value]> {
-        if doc.get(field).is_none() {
-            return Ok(&[]);
-        }
-        list(doc, field)
-    }
-
-    fn strings<'a>(item: &'a Value, field: &str) -> ExamResult<Vec<&'a str>> {
-        entries(item, field)?
-            .iter()
-            .map(|v| v.as_str().ok_or_else(|| invalid(&format!("/{field}"))))
-            .collect()
-    }
-
-    fn author(item: &Value) -> ExamResult<&str> {
-        match text(item, "author")? {
-            kind @ ("human" | "agent") => Ok(kind),
-            _ => Err(invalid("/author")),
+impl<'a> Impact<'a> {
+    fn new(bundle: &'a AddBundle) -> Self {
+        Self {
+            evidence: bundle
+                .gates
+                .iter()
+                .find(|g| g.rule_id == IMPACT)
+                .into_iter()
+                .flat_map(|g| &g.evidence)
+                .map(|pin| (&pin.key, pin))
+                .collect(),
+            transport: BodyStatus::Match,
         }
     }
 
-    fn subsystems(doc: &Value) -> ExamResult<()> {
-        for subsystem in entries(doc, "subsystems")? {
-            id(subsystem, "id")?;
-            text(subsystem, "title")?;
-            text(subsystem, "summary")?;
-            strings(subsystem, "invariants")?;
-            strings(subsystem, "members")?;
-        }
-        Ok(())
+    fn required(&self, key: &Key, members: &Members<'_>) -> BodyStatus {
+        self.evidence
+            .get(key)
+            .map_or(BodyStatus::BindingMismatch, |pin| status(members, pin))
     }
 
-    struct Node<'a> {
-        kind: &'a str,
-        hash: Option<&'a str>,
-        source: Outcome,
+    fn original(&self, pin: &Bytes, members: &Members<'_>) -> BodyStatus {
+        if self.evidence.get(&pin.key).copied() != Some(pin) {
+            return BodyStatus::BindingMismatch;
+        }
+        status(members, pin)
     }
 
-    impl<'a> Node<'a> {
-        fn read(node: &'a Value, members: &Members<'_>) -> ExamResult<Self> {
-            let kind = text(node, "kind")?;
-            if !matches!(
-                kind,
-                "package"
-                    | "module"
-                    | "test"
-                    | "contract"
-                    | "requirement"
-                    | "gsn_goal"
-                    | "gsn_solution"
-                    | "subsystem"
-            ) {
-                return Err(invalid("/nodes/kind"));
-            }
-            text(node, "label")?;
-            for name in ["language", "package", "summary"] {
-                optional(node, name)?;
-            }
-            if node
-                .get("line")
-                .is_some_and(|v| !v.is_null() && !v.is_u64())
-            {
-                return Err(invalid("/nodes/line"));
-            }
-            for symbol in entries(node, "symbols")? {
-                text(symbol, "name")?;
-                text(symbol, "kind")?;
-                if !symbol.get("line").is_some_and(Value::is_u64) {
-                    return Err(invalid("/nodes/symbols/line"));
-                }
-            }
-            let path = optional(node, "path")?.map(Key::parse).transpose()?;
-            let hash = digest(node, "sha256")?;
-            let len = node
-                .get("byte_len")
-                .filter(|v| !v.is_null())
-                .map(|v| v.as_u64().ok_or_else(|| invalid("/nodes/byte_len")))
-                .transpose()?;
-            let source = match (path, hash) {
-                (Some(key), Some(hash)) => match members.get(&key) {
-                    None | Some((_, BodyStatus::MissingBody)) => Outcome::Unknown,
-                    Some((pin, BodyStatus::Match))
-                        if pin.sha256.as_str() == hash && len.is_none_or(|n| n == pin.byte_len) =>
-                    {
-                        Outcome::Pass
-                    }
-                    Some(_) => Outcome::Fail,
-                },
-                (None, Some(_)) => Outcome::Fail,
-                // A promoted test, requirement or GSN goal can have a source
-                // location without declaring a digest for the containing file.
-                (_, None)
-                    if len.is_some()
-                        || matches!(kind, "module" | "package" | "contract" | "gsn_solution") =>
-                {
-                    Outcome::Unknown
-                }
-                (_, None) => Outcome::Pass,
-            };
-            Ok(Self { kind, hash, source })
-        }
-    }
-
-    // The fields copied by Workflow from a forged to an evaluated annotation.
-    // Compare the entire multiset so duplicate entries cannot reuse one match.
-    #[derive(Eq, Ord, PartialEq, PartialOrd)]
-    struct Note<'a> {
-        target: &'a str,
-        author: &'a str,
-        role: Option<&'a str>,
-        summary: &'a str,
-        invariants: Vec<&'a str>,
-        bound: Option<&'a str>,
-    }
-
-    impl<'a> Note<'a> {
-        fn read(note: &'a Value) -> ExamResult<Self> {
-            Ok(Self {
-                target: id(note, "target_id")?,
-                author: author(note)?,
-                role: optional(note, "role")?,
-                summary: text(note, "summary")?,
-                invariants: strings(note, "invariants")?,
-                bound: digest(note, "bound_sha256")?,
-            })
-        }
-
-        fn stale_target(&self, nodes: &BTreeMap<&str, Node<'_>>) -> bool {
-            // The node check already compared the normalized digest and
-            // length to the original. Missing bytes stay unknown.
-            nodes.get(self.target).is_none_or(|node| {
-                self.bound
-                    .is_some_and(|bound| node.hash != Some(bound) || node.source == Outcome::Fail)
-            })
-        }
-
-        fn stale(&self, evaluated: &Value, nodes: &BTreeMap<&str, Node<'_>>) -> ExamResult<bool> {
-            let current = digest(evaluated, "current_sha256")?;
-            let status = text(evaluated, "status")?;
-            Ok(self.stale_target(nodes)
-                || current
-                    .is_some_and(|sha| nodes.get(self.target).and_then(|n| n.hash) != Some(sha))
-                || !matches!((status, self.bound), ("fresh", Some(_)) | ("unbound", None)))
-        }
-    }
-
-    fn check_forge<'a>(
-        doc: &'a Value,
-        format: &str,
-        nodes: &BTreeMap<&str, Node<'_>>,
-        mut evaluated: BTreeMap<Note<'a>, usize>,
-        stale: &mut u64,
-    ) -> ExamResult<bool> {
-        if text(doc, "format")? != format || doc.get("notes").is_some() {
-            return Err(invalid("/repo_graph_forge"));
-        }
-        subsystems(doc)?;
-        for link in entries(doc, "links")? {
-            id(link, "from")?;
-            id(link, "to")?;
-            text(link, "kind")?;
-            text(link, "rationale")?;
-            author(link)?;
-        }
-        let mut matched = true;
-        for entry in entries(doc, "annotations")? {
-            let note = Note::read(entry)?;
-            if let Some(count) = evaluated.get_mut(&note)
-                && *count > 0
-            {
-                *count -= 1;
-            } else {
-                // Matched notes were counted at their evaluated entries.
-                *stale += u64::from(note.stale_target(nodes));
-                matched = false;
-            }
-        }
-        Ok(matched && evaluated.values().all(|n| *n == 0))
-    }
-
-    struct Graph<'a> {
-        doc: &'a Value,
-        nodes: BTreeMap<&'a str, Node<'a>>,
-        edges: &'a [Value],
-    }
-
-    impl<'a> Graph<'a> {
-        fn read(doc: &'a Value, format: &str, members: &Members<'_>) -> ExamResult<Self> {
-            if text(doc, "format")? != format || doc.get("files").is_some() {
-                return Err(invalid("/repo_graph"));
-            }
-            // Older complete graphs omit both fields. An explicitly partial
-            // scan cannot establish freshness or close the requirement count.
-            if doc
-                .get("complete")
-                .is_some_and(|v| v.as_bool() != Some(true))
-            {
-                return Err(invalid("/repo_graph/complete"));
-            }
-            if !entries(doc, "omitted_sources")?.is_empty() {
-                return Err(invalid("/repo_graph/omitted_sources"));
-            }
-            text(doc, "workspace_name")?;
-            subsystems(doc)?;
-            let mut nodes = BTreeMap::new();
-            for node in list(doc, "nodes")? {
-                if nodes
-                    .insert(id(node, "id")?, Node::read(node, members)?)
-                    .is_some()
-                {
-                    return Err(invalid("/nodes/id"));
-                }
-            }
-            Ok(Self {
-                doc,
-                nodes,
-                edges: list(doc, "edges")?,
-            })
-        }
-
-        fn trace(&self, bundle: &AddBundle) -> ExamResult<Check> {
-            let mut implementations = BTreeSet::new();
-            let mut verifications = BTreeSet::new();
-            let mut ids = BTreeSet::new();
-            for edge in self.edges {
-                if !ids.insert(id(edge, "id")?) {
-                    return Err(invalid("/edges/id"));
-                }
-                optional(edge, "detail")?;
-                let from = id(edge, "from")?;
-                let to = id(edge, "to")?;
-                let source = self.nodes.get(from).ok_or_else(|| invalid("/edges/from"))?;
-                let target = self.nodes.get(to).ok_or_else(|| invalid("/edges/to"))?;
-                // scan.rs emits module-level Verifies tags and falls back to
-                // the module when a test is not promoted to its own node.
-                let covered = match text(edge, "kind")? {
-                    "implements_requirement" if source.kind == "module" => &mut implementations,
-                    "verifies_requirement" if matches!(source.kind, "module" | "test") => {
-                        &mut verifications
-                    }
-                    "depends_on" | "contains" | "imports" | "evidences_goal" | "forged_link" => {
-                        continue;
-                    }
-                    _ => return Err(invalid("/edges/kind")),
-                };
-                if from == to || target.kind != "requirement" {
-                    return Err(invalid("/edges/to"));
-                }
-                covered.insert(to);
-            }
-            let total = self
-                .nodes
-                .values()
-                .filter(|n| n.kind == "requirement")
-                .count() as u64;
-            let implemented = implementations.len() as u64;
-            let verified = verifications.len() as u64;
-            let declared = &bundle.trace_summary;
-            Ok(Check::test(
-                total == declared.requirements_total
-                    && implemented == declared.implemented_count
-                    && verified == declared.verified_count
-                    && (!passes(bundle, IMPACT) || (implemented == total && verified == total)),
-                format!("requirements {total}, implemented {implemented}, verified {verified}"),
-            ))
-        }
-
-        fn freshness(
-            &self,
-            originals: &mut Originals<'_>,
-            bundle: &AddBundle,
-        ) -> ExamResult<Check> {
-            let count = |outcome| self.nodes.values().filter(|n| n.source == outcome).count();
-            let changed = count(Outcome::Fail);
-            let mut missing = count(Outcome::Unknown);
-            let mut stale = 0;
-            let mut evaluated = BTreeMap::new();
-            for entry in entries(self.doc, "annotations")? {
-                let note = Note::read(entry)?;
-                stale += u64::from(note.stale(entry, &self.nodes)?);
-                *evaluated.entry(note).or_default() += 1;
-            }
-            let declared = bundle.trace_summary.stale_forged_notes;
-            let stats = self
-                .doc
-                .get("stats")
-                .map(|s| {
-                    s.get("stale_annotations")
-                        .and_then(Value::as_u64)
-                        .ok_or_else(|| invalid("/stats/stale_annotations"))
-                })
-                .transpose()?;
-            let mut mismatch = false;
-            if let Some(forge) = &bundle.repo_graph_forge {
-                match originals.json(&raw(forge)) {
-                    Ok(doc) => {
-                        mismatch =
-                            !check_forge(&doc, &forge.format, &self.nodes, evaluated, &mut stale)?;
-                    }
-                    Err(error) if error.code == crate::Code::MissingArtifact => missing += 1,
-                    Err(error) => return Err(error),
-                }
-            }
-            let outcome = if changed != 0
-                || stale != 0
-                || stale != declared
-                || stats.is_some_and(|n| n != stale)
-                || mismatch
-            {
-                Outcome::Fail
-            } else if missing > 0 {
-                Outcome::Unknown
-            } else {
-                Outcome::Pass
-            };
-            let mut reason = format!(
-                "{changed} changed sources, {missing} missing bindings, {stale} stale forged notes, declared {declared}"
-            );
-            if let Some(count) = stats {
-                let _ = write!(reason, ", graph reports {count}");
-            }
-            if mismatch {
-                reason.push_str(", forge annotations differ from graph");
-            }
-            Ok(Check { outcome, reason })
-        }
-    }
-
-    pub(super) fn examine(
-        originals: &mut Originals<'_>,
+    fn check(
+        self,
+        originals: &Originals<'_>,
         bundle: &AddBundle,
+        graph: Option<&RepoGraph>,
+        overlay: Option<&GraphOverlay>,
+        out: &mut Examination,
     ) -> ExamResult<(Check, Check)> {
-        let doc = originals.json(&raw(&bundle.repo_graph));
-        let graph = doc
-            .as_ref()
-            .map_err(Clone::clone)
-            .and_then(|v| Graph::read(v, &bundle.repo_graph.format, originals.members));
-        let (freshness, trace) = match graph {
-            Ok(graph) => (graph.freshness(originals, bundle), graph.trace(bundle)),
-            Err(error) => (Err(error.clone()), Err(error)),
+        let members = originals.members;
+        let mut records = self.original(&raw(&bundle.repo_graph), members);
+        if let Some(reference) = &bundle.repo_graph_overlay {
+            records = combine(records, self.original(&raw(reference), members));
+        }
+        let mut pins = combine(records, self.transport);
+        for pin in self.evidence.values() {
+            pins = combine(pins, status(members, pin));
+        }
+        // GraphOverlay::decode_with_budget already enforces a single CitationBudget
+        // over all notes. Report only the cited interval and its outcome.
+        let mut citations = Vec::new();
+        for span in overlay
+            .into_iter()
+            .flat_map(|o| &o.annotations)
+            .flat_map(|n| &n.citations)
+        {
+            let key = &span.source_key;
+            let mut observed = self.required(key, members);
+            if observed == BodyStatus::Match
+                && let Err(mut e) = span.verify_bytes(originals.set.get(key)?)
+            {
+                if e.code != Code::BindingMismatch {
+                    e.key = Some(key.clone());
+                    return Err(e);
+                }
+                observed = BodyStatus::BindingMismatch;
+            }
+            pins = combine(pins, observed);
+            citations.push(json!({"source_key":key,"byte_offset":span.byte_offset,
+                "byte_len":span.byte_len,"outcome":outcome(observed)}));
+        }
+        out.options
+            .insert("graph_citations".into(), Value::Array(citations));
+        let Some(graph) = graph else {
+            let unavailable = |result| Check {
+                outcome: outcome(result),
+                reason: "repository graph unavailable or inconsistent with its binding".into(),
+            };
+            return Ok((unavailable(pins), unavailable(records)));
         };
+        // resolve expands every exact and tree input against graph sources. Check
+        // all of those originals, including ones no note or declaration mentions.
+        let resolved = repo_graph::resolve(graph, overlay).map_err(|mut error| {
+            error.key = bundle.repo_graph_overlay.as_ref().map(|r| r.key.clone());
+            error
+        })?;
+        let trace = repo_graph::trace(&resolved);
+        for source in graph.nodes.iter().filter_map(|node| node.source.as_ref()) {
+            pins = combine(pins, self.original(source, members));
+        }
+        let declared = &bundle.trace_summary;
+        let stale = (overlay.is_some() || bundle.repo_graph_overlay.is_none())
+            .then_some(trace.stale_overlay_notes as u64);
+        let incomplete = !graph.complete || !graph.omitted_sources.is_empty();
+        let fresh = reconcile(pins, stale, declared.stale_overlay_notes, incomplete);
+        let total = trace.requirements.len() as u64;
+        let implemented = trace.implemented.len() as u64;
+        let verified = trace.verified.len() as u64;
+        let contradicted = !trace.passes
+            || total != declared.requirements_total
+            || implemented != declared.implemented_count
+            || verified != declared.verified_count;
+        let closure = reconcile(records, stale, declared.stale_overlay_notes, contradicted);
+        let notes = stale.map_or_else(|| "unknown".into(), |n| n.to_string());
         Ok((
-            Check::result(freshness, &originals.limits)?,
-            Check::result(trace, &originals.limits)?,
+            Check {
+                outcome: outcome(fresh),
+                reason: format!(
+                    "graph and citation bindings {pins:?}, complete {}, {notes} stale overlay notes, declared {}",
+                    !incomplete, declared.stale_overlay_notes
+                ),
+            },
+            Check {
+                outcome: outcome(closure),
+                reason: format!(
+                    "requirements {total}, implemented {implemented}, verified {verified}, graph impact {}",
+                    trace.passes
+                ),
+            },
         ))
     }
 }

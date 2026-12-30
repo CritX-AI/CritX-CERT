@@ -192,7 +192,7 @@ def check_add_bundle(args: argparse.Namespace) -> None:
     bundle_key = validate_rel_key(args.bundle)
     inv_key = validate_rel_key(args.input)
     subprocess.run(
-        [cert, "verify", bundle_key, "--reader", "critx.add-bundle/1", "--input", inv_key, "--format", "text"],
+        [cert, "verify", bundle_key, "--reader", "critx.add-bundle/2", "--input", inv_key, "--format", "text"],
         cwd=bundle_dir,
         check=True,
     )
@@ -216,7 +216,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_junit.add_argument("--report", type=Path, required=True, help="JUnit XML report")
     p_junit.set_defaults(func=check_junit)
 
-    p_bundle = sub.add_parser("add-bundle", help="Check a sealed critx.add-bundle/1 handoff offline")
+    p_bundle = sub.add_parser("add-bundle", help="Check a sealed critx.add-bundle/2 handoff offline")
     p_bundle.add_argument("--cert", type=Path, help="critx-cert executable path")
     p_bundle.add_argument("--dir", type=Path, default=Path("."), help="bundle directory")
     p_bundle.add_argument("--bundle", default="add-bundle.json", help="relative bundle key")

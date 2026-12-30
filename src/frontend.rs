@@ -22,6 +22,7 @@ pub struct Options {
     pub packet_openings: Option<String>,
     pub packet_withheld: Vec<String>,
     pub input: Option<String>,
+    /// Use critx.add-bundle/2 with an input inventory for offline ADD verification.
     pub reader: Option<String>,
     /// With analyze and input, check one complete /2 case. Optional gsn adds a trace.
     pub assurance_case_check: bool,
@@ -425,6 +426,10 @@ pub fn evaluate(
         if options.plan.is_some() {
             return Err(selection.incompatible("/plan"));
         }
+    }
+    if reader.is_some_and(|id| crate::add_bundle::selected(purpose, id)) && options.input.is_none()
+    {
+        return Err(examine::invalid("/inventory"));
     }
     let limits = Limits::default();
     let mut left = limits.artifacts.max_total_bytes;

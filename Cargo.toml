@@ -42,8 +42,8 @@ db-snapshots = ["dep:regen-db"]
 transformation-receipts = ["dep:regen-build","dep:regen-db"]
 
 [dependencies]
-critx-wire = { version = "=0.3.0", default-features = false }
-critx-protocol = { version = "=0.3.0", default-features = false, features = ["review"] }
+critx-wire = { version = "=0.4.0", default-features = false }
+critx-protocol = { version = "=0.4.0", default-features = false, features = ["review"] }
 regen-formats = { version = "=2.2.0", default-features = false, features = ["json", "jsonl", "toml", "yaml", "xml", "report-map"] }
 quick-xml = { version = "=0.41.0", default-features = false }
 toml = { version = "=1.1.8", default-features = false, features = ["parse", "serde", "std"] }

@@ -522,12 +522,7 @@ fn examine_selected(
             .any(|r| r.format == protocol::verification::VERIFICATION_RECIPE_FORMAT);
     let multi = declaration
         || s.subjects.iter().any(|r| {
-            r.format == assurance_set::FORMAT
-                || (r.format == crate::add_bundle::FORMAT
-                    && matches!(
-                        purpose,
-                        Purpose::Analyze | Purpose::Verify | Purpose::Validate
-                    ))
+            r.format == assurance_set::FORMAT || crate::add_bundle::selected(purpose, &r.format)
         });
     if multi {
         if s.subjects.len() != 1 {
@@ -1057,9 +1052,7 @@ fn examine_selected(
                     ev(),
                 );
             }
-            Purpose::Analyze | Purpose::Verify | Purpose::Validate
-                if r.format == crate::add_bundle::FORMAT =>
-            {
+            _ if crate::add_bundle::selected(purpose, &r.format) => {
                 crate::add_bundle::examine(
                     r,
                     body,

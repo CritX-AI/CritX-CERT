@@ -108,12 +108,7 @@ fn examination_limits() -> serde_json::Value {
     use critx_protocol::verification;
     let mut common = limits(&critx_wire::Limits::default());
     if let Some(fields) = common.as_object_mut() {
-        fields.insert(
-            "add".into(),
-            serde_json::json!({
-                "max_bundle_bytes": critx_protocol::add::MAX_ADD_BUNDLE_BYTES
-            }),
-        );
+        fields.insert("add".into(), crate::add_bundle::limits());
         fields.insert("verification".into(), serde_json::json!({
             "max_recipe_bytes":verification::MAX_VERIFICATION_RECIPE_BYTES,
             "max_steps":verification::MAX_STEPS,"max_argv":verification::MAX_ARGV,

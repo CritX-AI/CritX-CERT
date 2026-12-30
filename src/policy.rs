@@ -1,13 +1,11 @@
 //! Evaluate every criterion in the caller-selected policy over verified originals.
-use crate::{ArtifactSet, Bytes, Examination, Key, Outcome, RecordRef, assurance_case};
+use crate::{ArtifactSet, Bytes, Examination, Key, Outcome, RecordRef, assurance_case, kernels};
 use serde_json::{Map, Value};
 use std::{
     collections::{BTreeMap, BTreeSet},
     path::Path,
 };
 use thiserror::Error;
-#[path = "kernels.rs"]
-mod kernels;
 #[path = "metrics.rs"]
 mod metrics;
 #[path = "runtime.rs"]
