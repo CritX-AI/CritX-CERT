@@ -6,8 +6,8 @@
     "subject": "CritX CERT 0.3.0 inventory, handoff, packet, review, report, verification recipe, target measurement, instrumentation equivalence, run, archive, workload and assurance case examiners, the MCP transport and the CLI repeat command",
     "root_goal": "G1",
     "revision": {
-      "number": 21,
-      "predecessor_sha256": "sha256:c62f6d2155e21762eaed1169e3b23cd45e25b28c0ed937d5298a6316b26da348"
+      "number": 22,
+      "predecessor_sha256": "sha256:dc79c193738cd3bbe0515b428c8d6ad5b080c069e3cdd2bb00b0c7825d147f04"
     },
     "modules": []
   },
@@ -893,7 +893,7 @@
       "kind": "solution",
       "evidence": {
         "path": "docs/artifact-catalog.json",
-        "sha256": "sha256:3426e19e2734d0ad99f69a1370a966070e95b13fcbeb76b9809301c87fb51aab",
+        "sha256": "sha256:cf6ef54126b65d37c45b6f73b19505ed49ca5043f0ced20e14bc043c8bd33deb",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
@@ -1085,7 +1085,7 @@
         },
         {
           "path": "docs/content/en/pages/product-case.md",
-          "sha256": "sha256:76b4a87503cbbc81ca5a675f53489eca869ae0ee0bc10e45dcea0b37f3f45357"
+          "sha256": "sha256:42bf00d004631500f88c655d35091fc34686827c7d3e9e08fbfa6599b28694b4"
         },
         {
           "path": "docs/content/en/pages/reference.md",
@@ -1145,7 +1145,7 @@
       "cites": [
         {
           "path": ".github/workflows/ci.yml",
-          "sha256": "sha256:3a356c001a3643e1485c78f422f23b3bd79054a6374198133e63c547f67c853d"
+          "sha256": "sha256:2f6197b5c73bd2629f4b8d5ec7628adb8e926e5120c74b902c6f80d0ea1971eb"
         },
         {
           "path": "Cargo.lock",
@@ -1161,7 +1161,7 @@
         },
         {
           "path": "critx-guidelines.lock",
-          "sha256": "sha256:2c90db081e353687df2c752f72364ec5371047b7baa62bdffad956f0edd2f82c"
+          "sha256": "sha256:64eff00b51d9963c30072548cbe7b047c21f94e1dc147e3dfc4a5a23be2edf70"
         },
         {
           "path": "examples/add-bundle/bundle.json",
