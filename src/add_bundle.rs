@@ -20,6 +20,7 @@ use std::{collections::BTreeMap, fmt::Write};
 mod capture;
 
 /// Message captures and observation sources have separate per-manifest bounds.
+/// `max_raw_bytes` covers all reconstructions in one examination, including Pi JSONL.
 pub(crate) fn limits() -> Value {
     json!({
         "max_bundle_bytes": critx_protocol::add::MAX_ADD_BUNDLE_BYTES,
@@ -33,7 +34,7 @@ pub(crate) fn limits() -> Value {
         "max_capture_chunks": capture::MAX_CAPTURE_CHUNKS,
         "max_observation_bytes": capture::MAX_OBSERVATION_BYTES,
         "max_chunk_bytes": crate::kernels::MAX_CHUNK_BYTES,
-        "max_raw_bytes": capture::MAX_RAW_BYTES
+        "max_raw_bytes": capture::MAX_RECONSTRUCTED_BYTES
     })
 }
 

@@ -14,7 +14,7 @@ pub(super) const MAX_MANIFEST_BYTES: usize = 128 * 1024;
 pub(super) const MAX_CAPTURE_BYTES: usize = 8 * 1024 * 1024;
 pub(super) const MAX_CAPTURE_CHUNKS: usize = MAX_CAPTURE_BYTES.div_ceil(MAX_CHUNK_BYTES);
 pub(super) const MAX_OBSERVATION_BYTES: usize = 64 * 1024 * 1024;
-pub(super) const MAX_RAW_BYTES: usize = 64 * 1024 * 1024;
+pub(super) const MAX_RECONSTRUCTED_BYTES: usize = 64 * 1024 * 1024;
 pub(super) const MAX_MESSAGES: u64 = 10_000;
 
 const CAPTURE: &str = "critx.context.capture/1";
@@ -143,10 +143,76 @@ impl Manifest {
     }
 }
 
+/// Count the supplied matches once, before the delivery gains reconstructed bodies.
+struct Reconstruction {
+    matched_bytes: u64,
+    reconstructed_total: usize,
+}
+
+impl Reconstruction {
+    fn new(members: &Members<'_>) -> ExamResult<Self> {
+        let matched_bytes = members
+            .values()
+            .filter(|(_, status)| *status == BodyStatus::Match)
+            .try_fold(0_u64, |sum, (pin, _)| {
+                sum.checked_add(pin.byte_len).ok_or_else(|| {
+                    Refusal::limit(
+                        "artifacts/max_total_bytes",
+                        Some(pin.key.clone()),
+                        "/byte_len",
+                    )
+                })
+            })?;
+        Ok(Self {
+            matched_bytes,
+            reconstructed_total: 0,
+        })
+    }
+
+    fn charge(
+        &mut self,
+        originals: &mut Originals<'_>,
+        raw: &Bytes,
+        manifest_pin: &Bytes,
+        bytes: usize,
+    ) -> ExamResult<()> {
+        self.reconstructed_total = self
+            .reconstructed_total
+            .checked_add(bytes)
+            .filter(|&n| n <= MAX_RECONSTRUCTED_BYTES)
+            .ok_or_else(|| {
+                Refusal::limit(
+                    "add/max_raw_bytes",
+                    Some(manifest_pin.key.clone()),
+                    "/bytes",
+                )
+            })?;
+        if raw.byte_len > originals.limits.artifacts.max_file_bytes {
+            return Err(Refusal::limit(
+                "artifacts/max_file_bytes",
+                Some(raw.key.clone()),
+                "/byte_len",
+            ));
+        }
+        // The raw pin length matches this manifest. After this debit the remaining
+        // allowance excludes the entire reconstructed total and all parsed records.
+        originals.charge(raw, 1)?;
+        if self.matched_bytes > originals.limits.artifacts.max_total_bytes {
+            return Err(Refusal::limit(
+                "artifacts/max_total_bytes",
+                Some(raw.key.clone()),
+                "/byte_len",
+            ));
+        }
+        Ok(())
+    }
+}
+
 /// A missing chunk cannot hide a later mismatch or an invalid byte sum. Validate
 /// the complete plan before reserving space, retaining repeated occurrences.
 fn assemble(
     originals: &mut Originals<'_>,
+    budget: &mut Reconstruction,
     impact: &Impact<'_>,
     raw: &Bytes,
     manifest_pin: &Bytes,
@@ -201,7 +267,7 @@ fn assemble(
         return Ok((observed, None));
     }
     let limits = originals.limits.artifacts;
-    originals.charge(raw, 1)?;
+    budget.charge(originals, raw, manifest_pin, manifest.bytes)?;
     let mut bytes = vec![0; manifest.bytes];
     for (range, chunk) in pieces {
         let destination = bytes.get_mut(range).ok_or_else(bad_sum)?;
@@ -225,6 +291,7 @@ pub(super) fn prepare(
     members: &mut Members<'_>,
 ) -> ExamResult<BTreeMap<Key, Vec<u8>>> {
     let mut bodies = BTreeMap::new();
+    let mut budget = Reconstruction::new(originals.members)?;
     let keys: BTreeSet<_> = overlay
         .into_iter()
         .flat_map(|o| &o.annotations)
@@ -257,7 +324,8 @@ pub(super) fn prepare(
             transport = BodyStatus::BindingMismatch;
         }
         if transport == BodyStatus::Match {
-            let (result, reconstructed) = assemble(originals, impact, raw, pin, prefix)?;
+            let (result, reconstructed) =
+                assemble(originals, &mut budget, impact, raw, pin, prefix)?;
             transport = result;
             if *found == BodyStatus::MissingBody
                 && let Some(bytes) = reconstructed

@@ -130,7 +130,7 @@ With a rooted MCP server, pass `{"operation":"verify","entry":"add-bundle.json",
 | `critx.context.capture/1` | 1–10,000 | 1 byte to 8 MiB | 1–32 |
 | `critx.context.observation-source/1` or `critx.context.pi-jsonl/1` | 0 | 1 byte to 64 MiB | Raw byte count divided by 262,144, rounded up |
 
-Transport limits still apply.
+All reconstructed streams share a 64 MiB allowance per examination (`max_raw_bytes`). Repeated chunks count at each occurrence. Before allocating a stream, CERT checks the per-file limit and reserves space for the matched originals and reconstructed streams within the remaining artifact byte budget. Transport limits still apply.
 
 **Gates.** `CX-ADD-CLAIM-FIRST` needs a developed, supported root with a reachable context and assumption. `CX-ADD-CHALLENGE` needs zero unresolved challenges and at least one GSN challenge, approving critic verdict or review with one or more judgments, all clean. Accepting or deferring a blocking remark leaves it open. Supply the origin inventories and originals needed to check closure. Blocking remarks affect the gate separately from the challenge count. The other gates are `CX-ADD-GRAPH-IMPACT`, `CX-ADD-TRANSFORM`, `CX-ADD-SEPARATION` and `CX-ADD-BUNDLE-GATE`.
 

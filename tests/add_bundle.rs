@@ -1780,6 +1780,81 @@ fn capture_formats_bound_messages_bytes_and_chunk_counts() -> Test {
 
 /// Verifies: AC-13-2
 #[test]
+fn reconstruction_budget_spans_all_cited_captures() -> Test {
+    let mut streams = vec![(OBSERVATION, 32 * MIB), (PI_JSONL, 32 * MIB)];
+    let (files, selected) = repeated_captures(&streams)?;
+    assert!(evaluate(Purpose::Verify, &selected, &files)?.complete());
+    streams.push((CAPTURE, 1));
+    let (files, selected) = repeated_captures(&streams)?;
+    let error = evaluate(Purpose::Verify, &selected, &files)
+        .err()
+        .ok_or("aggregate overflow")?;
+    assert_eq!(error.code, Code::Limit);
+    assert_eq!(error.pointer, "/limits/add/max_raw_bytes");
+    assert_eq!(error.node_pointer.as_deref(), Some("/bytes"));
+    let last = files
+        .keys()
+        .rfind(|k| k.ends_with("/manifest"))
+        .ok_or("manifest")?;
+    assert_eq!(
+        error.key.as_ref().map(critx_cert::Key::as_str),
+        Some(last.as_str())
+    );
+    Ok(())
+}
+
+/// Verifies: AC-13-2
+#[test]
+fn reconstruction_reserves_space_for_matched_originals() -> Test {
+    let (mut files, source) = capture(|_| {})?;
+    let raw_bytes = bytes(&files, &source)?.len() as u64;
+    let selected = transported(&mut files, &source)?;
+    let inspect = |limits: &Limits| {
+        let views = BindingViews {
+            sets: [(ViewId::Delivery, support::set(&files))].into(),
+            ..BindingViews::default()
+        };
+        examine(Purpose::Verify, &selected, views, limits)
+    };
+    // Wire can reject the raw inventory pin before CERT reads its manifest.
+    let mut limits = Limits::default();
+    limits.artifacts.max_file_bytes = raw_bytes - 1;
+    let error = inspect(&limits).err().ok_or("file limit")?;
+    assert_eq!(error.code, Code::Limit);
+    assert_eq!(error.pointer, "/limits/artifacts/max_file_bytes");
+    assert_eq!(
+        error.key.as_ref().map(critx_cert::Key::as_str),
+        Some(source.as_str())
+    );
+
+    // Admit the inventory, then leave exactly enough for the matched bodies and
+    // the raw buffer after decoding the bundle, graph, overlay and manifest.
+    let mut total = raw_bytes;
+    for (key, body) in &files {
+        if key != "inventory.json" {
+            total += body.len() as u64;
+        }
+        if matches!(key.as_str(), BUNDLE | GRAPH | OVERLAY) || key.ends_with("/manifest") {
+            total += body.len() as u64;
+        }
+    }
+    limits.artifacts.max_file_bytes = raw_bytes;
+    limits.artifacts.max_total_bytes = total;
+    assert!(inspect(&limits)?.complete());
+    limits.artifacts.max_total_bytes -= 1;
+    let error = inspect(&limits).err().ok_or("held delivery")?;
+    assert_eq!(error.code, Code::Limit);
+    assert_eq!(error.pointer, "/limits/artifacts/max_total_bytes");
+    assert_eq!(error.node_pointer.as_deref(), Some("/byte_len"));
+    assert_eq!(
+        error.key.as_ref().map(critx_cert::Key::as_str),
+        Some(source.as_str())
+    );
+    Ok(())
+}
+
+/// Verifies: AC-13-2
+#[test]
 fn direct_spans_require_a_full_pin_a_unique_interval_and_the_exact_slice() -> Test {
     let mut files = fixture();
     let original = bytes(&files, CHECK)?.to_vec();
