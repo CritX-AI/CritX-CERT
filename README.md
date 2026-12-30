@@ -5,21 +5,11 @@
 
 # CritX CERT
 
-CritX CERT checks a delivery offline against the results you require. A CI job can report success after it skips a test suite. CERT compares the saved report with an independent test list and identifies each missing, disabled, or failed case.
+CritX CERT 0.3.0 examines supplied delivery evidence offline against caller-selected expectations and records every open obligation in a canonical examination report. A passing build can skip a required test suite or leave a model-checking property unresolved. CERT audits frozen `critx.inventory/1` transfers, reconciles test and compliance reports against independent discovery lists, and verifies ReGen 2.2 transformation, workload, and rollout receipts.
 
-For a supplier handoff, check the original files against the inventory, then follow requirements to tests, coverage and assurance arguments. The CLI, MCP server and Rust examiner check recorded evidence offline without running its producers.
+For C, C++, and Rust builds, CERT checks `critx.verification-recipe/1` bundles alongside target measurements, instrumentation-equivalence traces, Foundation 0.4 `critx.add-bundle/2` handoffs, Dialectical GSN `/2` cases, and linked `critx.assurance-set/1` arguments. Only the CLI's opt-in `repeat --allow-exec` command runs a caller-selected local tool on a verified copy; CERT never invokes ambient producers and never confers certification, domain acceptance, or release authority.
 
-[CritX Foundation](https://critx.ai/foundation/) supplies the byte bindings in `critx.inventory/1`, the Assurance-Driven Design handoff in `critx.add-bundle/2` and the step declarations in `critx.verification-recipe/1`. Its [Wire and Protocol readers](https://github.com/CritX-AI/CritX-Foundation) enforce the record formats and input limits.
-
-For an [ADD handoff](https://critx.ai/cert/reference/#add-bundle), CERT 0.3.0 uses Foundation 0.4.0 to resolve the observed repository graph (`critx.repo-graph/2`) and optional architectural overlay (`critx.repo-graph-overlay/1`). CERT checks the cited sources and byte ranges against the supplied inventory, including captures transported as ordered chunks. Keep earlier sealed handoffs with their original reader.
-
-CERT checks environment floors separately from scaled channel budgets in [target measurements](https://critx.ai/cert/repeat-verification/#target-observations) (`critx.target-measurement/1`). For `critx.instrumentation-equivalence/1`, it compares behavior across paired uninstrumented and instrumented traces and checks probe overhead against any declared timing budget.
-
-For [ReGen 2.2 transformation records](https://critx.ai/cert/transformation-receipts/), `report` and `assess` check the structure of `regen.transformation-metrics/2` and `regen.element-trace/2`. The `verify` command checks `regen.roundtrip/2`, `critx.workload-review/2` and `critx.rollout-review/1` against the supplied originals bound by `critx.inventory/1`. With the `transformation-receipts` feature, `verify` also checks `critx-cert-transformation-input/1` against those originals.
-
-[Compliance readers](https://critx.ai/cert/reference/#evidence-records) cover JUnit and Open Test Reporting results, SARIF findings, CycloneDX 1.5 and 1.6 software bills of materials, and source coverage. The [optional `db-snapshots` reader](https://critx.ai/cert/features/) checks exported database snapshots offline.
-
-Read the documentation at [critx.ai/cert](https://critx.ai/cert/) or [build from source](#get-the-source-libraries).
+Read the manual at [critx.ai/cert](https://critx.ai/cert/) or [build from source](#get-the-source-libraries).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/examination-flow-dark.svg">
@@ -27,36 +17,49 @@ Read the documentation at [critx.ai/cert](https://critx.ai/cert/) or [build from
   <img alt="The read-only examiner checks inventory views for CLI, MCP and Rust callers. Only the CLI’s repeat command runs a trusted tool on a verified copy." src="docs/assets/examination-flow-light.svg">
 </picture>
 
-## Check C, C++ and Rust verification results
+## Examination purposes
 
-To check a recorded verification recipe, select its reader and the inventory it binds. For an independent C++ observation, select a step and the absolute path of a trusted local tool.
+The `critx-cert` CLI, the `critx-cert-mcp` stdio server, and the `critx_cert` Rust library share one read-only examiner kernel (`#![forbid(unsafe_code)]`) that treats every supplied artifact as bounded, inert data. Only the CLI's opt-in `repeat` command starts a caller-selected local executable on a verified copy.
+
+| Purpose / command | What it examines offline | Key readers and records |
+| --- | --- | --- |
+| `audit` | Verifies every entry in a frozen transfer inventory against its recorded byte length and SHA-256 digest without following unselected links. | `critx.inventory/1` |
+| `test`, `assess` | Reconciles saved test reports against independent discovery manifests and applies bound policies or built-in presets (`required-tests-passed`, `no-error-findings`, `lint-ratchet`) to static-analysis and mapped tool reports. | `ctest-xml`, `junit`, `nextest-junit`, `otr@1`, `critx.test-discovery/1`, `sarif@2.1.0`, `clang-tidy`, `cppcheck-xml`, `critx-cert-policy/1` |
+| `verify` | Checks ReGen 2.2 conversion, workload, and rollout receipts; C, C++, and Rust verification recipes; target measurements and probe-equivalence traces; Foundation 0.4 ADD handoffs (observed graph, optional overlay, and chunked captures); linked GSN sets; SBOMs; source coverage; requirement traces; durable handoffs; and optional archives or native receipts. | `regen.roundtrip/2`, `regen.requirement-set/1`, `critx.public-workload/1`, `critx.workload-review/2`, `critx.stack-verdict/1`, `critx.rollout-review/1`, `critx.verification-recipe/1`, `critx.target-measurement/1`, `critx.instrumentation-equivalence/1`, `critx.add-bundle/2`, `critx.assurance-set/1`, `cyclonedx@1.5` / `1.6`, `critx.coverage-report/1`, `critx.trace-plan/1`, `critx.durable-handoff/1`, optional `archive` and `critx-cert-transformation-input/1` |
+| `assurance-case-check`, `analyze` | Enforces whole-case completeness and evidence bindings on a GSN `/2` argument, traces individual goals or challenges (`--gsn`), checks saved or delegated reviews, and inspects wire packets or optional review graphs. | `critx.assurance-case/2`, `critx.assurance-set/1`, `critx.review/1`, `critx-wire.packet/1`, optional `critx-cert.review-inspect/1` |
+| `report`, `validate` | Validates standalone native schemas and ReGen `/2` metrics or traces (`report`), and checks lifecycle relationships across isolated `baseline`, `attempt`, and `delivery` views (`validate`). | `regen.transformation-metrics/2`, `regen.element-trace/2`, `critx.plan/1`, `critx.run/1`, `critx.decision/1`, optional `db-snapshots` |
+| `repeat` (CLI only) | Replays selected verification-recipe steps on verified copies with explicit `--allow-exec` consent and `--tool DRIVER=/abs/path` bindings, rechecks input and tool digests, and compares fresh output with recorded results under the same readers. | `critx.verification-recipe/1` (`ctest`, `cbmc`, `kani`, `cargo-nextest`, `lean`, and caller-selected drivers) |
+
+### Check and repeat a verification recipe
+
+Pass a recorded C, C++, or Rust verification recipe and its bound inventory to `verify` to check CTest, Cppcheck, Clang-Tidy, CBMC, Kani, and proof receipts offline. To add an independent local observation on a verified copy, run the CLI's opt-in `repeat` command with explicit absolute executable paths:
 
 ```sh
 critx-cert verify verification.json --reader critx.verification-recipe/1 --input delivery/inventory.json
 critx-cert repeat verification.json --input delivery/inventory.json --step cpp-tests --allow-exec --tool ctest=/opt/verification/bin/ctest
 ```
 
-CERT reads CTest, Cppcheck, Clang-Tidy, CBMC and Kani reports directly. [Repeat verification steps](https://critx.ai/cert/repeat-verification/) explains the expected evidence, including discovery, lint baselines and mechanical agreement. Only the CLI’s `repeat` command starts a producer. It runs the selected tool on a verified copy, checks input digests again and compares fresh results with recorded outcomes.
+See [Repeat verification steps](https://critx.ai/cert/repeat-verification/) for discovery reconciliation, lint baselines, proof witnesses, [target measurements](https://critx.ai/cert/repeat-verification/#target-observations) (`critx.target-measurement/1`), and `critx.instrumentation-equivalence/1` trace comparison, and [Verify ReGen transformations](https://critx.ai/cert/transformation-receipts/) for conversion and deployment receipts.
 
 ## Install from crates.io
 
-Install the CLI alone from the registry.
+Install the CLI alone from the registry (library MSRV `1.98.1`; this checkout pins Rust `1.100.1` via [rust-toolchain.toml](rust-toolchain.toml)):
 
 ```sh
 cargo install --locked critx-cert --features cli
 ```
 
-To include the `critx-cert-mcp` stdio server and all optional readers, select their features at installation.
+To include the `critx-cert-mcp` stdio server and all optional readers, enable their features at installation:
 
 ```sh
 cargo install --locked critx-cert --features cli,mcp,archive,review-graph,db-snapshots,transformation-receipts
 ```
 
-To use the Rust library alone, run `cargo add critx-cert --no-default-features` in your project. Call `critx_cert::examine` with a purpose, selection, binding views and limits inside `critx_cert::on_examination_stack`. Check `Examination::complete()` for the required outcomes.
+To embed the Rust library alone without CLI or async dependencies, run `cargo add critx-cert --no-default-features` in your project. Call `critx_cert::examine` with a purpose, selection, binding views, and limits inside `critx_cert::on_examination_stack`, then check `Examination::complete()` for the required outcomes.
 
 ## Check a delivery
 
-The commands below use a `critx.inventory/1` file named `inventory.json` in the current directory. Each key names a file relative to that inventory. Use the original inventory for a real delivery. With the synthetic files below, the audit exits `0` and the other four commands exit `1`.
+The commands below examine a `critx.inventory/1` file named `inventory.json` in the current directory, where each key names a file relative to that inventory. Use the sender's original inventory for a real delivery. With the synthetic files below, `audit` exits `0` and the remaining four commands exit `1`.
 
 <details>
 <summary>Create a synthetic delivery in an empty directory with Python 3</summary>
@@ -94,31 +97,31 @@ PY
 
 </details>
 
-1. Audit the listed bytes. All three files in the sample match. If a file differs, compare it with the original before interpreting the report.
+1. Audit the listed bytes. All three files in the sample match; if a file differs in a real transfer, recover the original before reading any report.
 
    ```sh
    critx-cert audit inventory.json --format text
    ```
 
-2. Apply the `required-tests-passed` policy preset to the JUnit report alone. The recorded test passes, but the expected test population remains unknown.
+2. Apply the `required-tests-passed` policy preset to the JUnit report alone. The recorded test passes, while the expected test population remains unknown.
 
    ```sh
    critx-cert assess suite.xml --input inventory.json --reader nextest-junit --preset required-tests-passed --format text
    ```
 
-3. Compare the report with the saved discovery list. The sample lacks a result for `truncated`. Coverage fails and the test outcome stays unknown.
+3. Reconcile the report against the saved discovery list. The sample omits a result for `truncated`, so coverage fails and the test outcome stays unknown.
 
    ```sh
    critx-cert test suite.xml --input inventory.json --reader nextest-junit --preset required-tests-passed --discovery list.json --format text
    ```
 
-4. Check the complete argument and its evidence. The sample leaves goal `G1` unsupported.
+4. Run the strict whole-case gate on the argument and its evidence. The sample leaves goal `G1` undeveloped.
 
    ```sh
    critx-cert assurance-case-check case.json --input inventory.json --format text
    ```
 
-5. Trace the open goal by its identifier. For another argument, substitute the goal or link you want to inspect.
+5. Trace the open goal by its identifier; substitute any goal or link identifier from your own argument.
 
    ```sh
    critx-cert analyze case.json --input inventory.json --reader critx.assurance-case/2 --gsn G1 --format text
@@ -126,13 +129,13 @@ PY
 
 ## Interpret the exit code
 
-Use `--format json` to retain the `critx.examination/1` record in CI.
+Use `--format json` to retain the canonical `critx.examination/1` record in CI.
 
-| Exit | Meaning                                                                                            |
-| ---- | -------------------------------------------------------------------------------------------------- |
-| `0`  | All required obligations passed.                                                                   |
-| `1`  | At least one required obligation is unmet or unknown. Inspect the cited evidence.                  |
-| `2`  | CERT refused the input, found a usage error or could not deliver the output. Check the diagnostic. |
+| Exit | Meaning |
+| --- | --- |
+| `0` | All required obligations passed. |
+| `1` | At least one required obligation failed, stayed unknown, or went unchecked. Inspect the cited evidence. |
+| `2` | CERT refused the input, found a usage error, or could not deliver the output. Check the diagnostic and its `next` action. |
 
 ## Get the source libraries
 
@@ -182,23 +185,23 @@ bytes [evidence/schema-check.txt] Pass: matched
 bytes [policy.json] Pass: matched
 ```
 
-The audit identifies the files. To check whether the release index generator resumes an interrupted build with an identical index, examine the argument and its evidence.
+The audit identifies the files. Checking whether the release index generator resumes an interrupted build with an identical index requires examining the assurance argument separately.
 
 ## Check the claim separately
 
-Apply the policy supplied with the example to the case.
+Apply the policy supplied with the example to the case:
 
 ```sh
 critx-cert assess case.json --input examples/assurance-case/inventory.json --policy policy.json --format text
 ```
 
-CERT exits with code `1`. Structure and evidence binding pass, but completeness remains `Unknown`. Trace the restart claim from `G-restart` through the Goal Structuring Notation (GSN) argument.
+CERT exits with code `1`. Structure and evidence binding pass, while completeness remains `Unknown`. Trace the restart claim from `G-restart` through the Goal Structuring Notation (GSN) argument:
 
 ```sh
 critx-cert analyze case.json --input examples/assurance-case/inventory.json --reader critx.assurance-case/2 --gsn G-restart --format text
 ```
 
-At `G-fit`, the evidence covers a schema check and an uninterrupted run. Neither establishes what happens after a restart. The case also refers to a separate platform argument. Both gaps remain open (exit `1`).
+At `G-fit`, the evidence covers a schema check and an uninterrupted run, neither of which establishes behavior after a restart; the case also cites a separate platform argument. Both gaps remain open (exit `1`).
 
 ## Find a test missing from a report
 
@@ -225,16 +228,48 @@ test-coverage [["B","tests::parse"]] Fail: missing_result
 test-member [["B","tests::parse"]] Unknown: missing_member
 ```
 
-CERT exits with code `1`. The report records a failure and a passing retry for `A` on unchanged inputs. It omits `B`, so coverage for `B` fails and its test outcome stays `Unknown`.
+CERT exits with code `1`. The report records a failure and a passing retry for `A` on unchanged inputs and omits `B`, so coverage for `B` fails while its test outcome stays `Unknown`.
+
+## Role in the CritX suite
+
+CERT occupies the receiving-side boundary of the CritX toolchain. It depends only on [CritX Foundation](https://critx.ai/foundation/) 0.4.0 (`critx-wire`, `critx-protocol`) and [ReGen](https://regen.critx.ai/) 2.2.0 (`regen-core`, `regen-formats`, and optional `regen-db` / `regen-build`), never on workflow orchestration or runner binaries.
+
+[CritX Guidelines](https://critx.ai/guidelines/) 1.3.0 defines the `V1`–`V5` verification strengths, work profiles, and assumptions of use (`AoU-1`–`AoU-6`). [CritX Workflow](https://critx.ai/workflow/) stages frozen plans, verification recipes, reviews, and `critx.add-bundle/2` handoffs with observed `critx.repo-graph/2` snapshots, optional `critx.repo-graph-overlay/1` notes, and chunked captures. CERT evaluates those originals offline across isolated `baseline`, `attempt`, and `delivery` views; keep historical sealed deliveries paired with their matching reader version rather than translating them to pass a newer contract.
+
+Teams can adopt CERT incrementally: start by auditing frozen inventories and reconciling JUnit, CTest, SARIF, or CycloneDX outputs; add policy-backed CI gates and ReGen transformation or workload checks; then examine complete `critx.add-bundle/2` handoffs and linked `critx.assurance-set/1` arguments. The [manual's system-change reconstructions](https://critx.ai/cert/examples/) and [open-source integration handoffs](https://critx.ai/cert/integrations/) demonstrate how those checks separate host observations from open target or system obligations.
 
 ## Requirements and assurance
 
-Compare the [requirements](docs/requirements.md) with CERT’s [assurance case](assurance-case.json). No examination or proof grants certification, domain acceptance or authority to act.
+Compare [docs/requirements.md](docs/requirements.md) with revision 27 of CERT’s [assurance case](assurance-case.json). Each verification strength below applies strictly within its stated test or proof domain.
 
-For CERT 0.3.0, [Kani 0.68.0 verified 29 bounded harnesses](proofs/results.md) and found reachability witnesses for all 45 `kani::cover!` properties. The run covered 14 harnesses in [`src/attest.rs`](src/attest.rs), 8 in [`src/kernels.rs`](src/kernels.rs) and 7 in [`src/promotion.rs`](src/promotion.rs). Three kernel harnesses check ADD v2 outcome precedence, chunk ranges and bindings, and byte preservation for spans crossing a chunk boundary. Each result applies only to the harness’s assertions, input domain and unwind bound. [`tests/proof_digests.rs`](tests/proof_digests.rs) compares the recorded source digests and cover counts with this checkout.
+| Strength | Verified in this repository | Reference |
+| --- | --- | --- |
+| <img src="docs/ranks/v2.svg" alt="" width="24" height="14"> `V2` | Acceptance, parity, compliance, recipe, ADD v2, target-measurement, and instrumentation-equivalence tests exercise CLI, MCP, and library paths over synthetic originals; [parity tests](tests/parity.rs) compare canonical CLI and MCP output byte for byte. | [docs/requirements.md](docs/requirements.md), [tests/](tests/), [verify_examples.py](examples/verify_examples.py) |
+| <img src="docs/ranks/v3.svg" alt="" width="24" height="14"> `V3` | Systematic boundary checks and libFuzzer harnesses ([`fuzz/run.py`](fuzz/run.py)) mutate sealed ADD, graph, packet, and report inputs (`AC-13-2`); [CI](.github/workflows/ci.yml) exercises six Cargo feature configurations across Linux, macOS, and Windows alongside the [Clippy lint ratchet](ci/lint-sites.py). | [docs/requirements.md](docs/requirements.md), [fuzz/run.py](fuzz/run.py), [ci.yml](.github/workflows/ci.yml), [lint-sites.py](ci/lint-sites.py) |
+| <img src="docs/ranks/v4.svg" alt="" width="24" height="14"> `V4` | Kani 0.68.0 verified 29 bounded harnesses and found reachability witnesses for all 45 `kani::cover!` properties across [`src/attest.rs`](src/attest.rs) (14), [`src/kernels.rs`](src/kernels.rs) (8, including ADD v2 outcome precedence, chunk ranges, and crossing-span byte preservation), and [`src/promotion.rs`](src/promotion.rs) (7); [`tests/proof_digests.rs`](tests/proof_digests.rs) checks recorded source digests and cover counts against this checkout. | [proofs/results.md](proofs/results.md), [tests/proof_digests.rs](tests/proof_digests.rs) |
 
-The [Lean 4.33.0 model](proofs/lean/CertKernels.lean) covers mode-specific report admission, fail-closed logical error propagation and ADD graph-impact outcome precedence. The Rust admission predicate compiles only for tests and Kani. The Lean model has no mechanical link to the Rust implementation.
+**Verification strengths:** <img src="docs/ranks/v2.svg" alt="" width="24" height="14"> `V2` — Example-tested; <img src="docs/ranks/v3.svg" alt="" width="24" height="14"> `V3` — Systematically tested; <img src="docs/ranks/v4.svg" alt="" width="24" height="14"> `V4` — Bounded proof ([CritX guidelines](https://critx.ai/guidelines/assurance/#verification-strength)).
 
-[CI](.github/workflows/ci.yml) tests six Cargo feature configurations. The [Clippy lint ratchet](ci/lint-sites.py) rejects new or stale lint sites across the same configurations. [`fuzz/run.py`](fuzz/run.py) drives the libFuzzer reader harnesses. [Parity tests](tests/parity.rs) compare canonical CLI and MCP output byte for byte.
+The [Lean 4.33.0 model](proofs/lean/CertKernels.lean) covers mode-specific report admission, fail-closed logical error propagation, and ADD graph-impact outcome precedence. The Rust admission predicate compiles only for tests and Kani, and the Lean model has no mechanical link to the Rust implementation, so it does not claim `V5` agreement. Each Kani result holds only for its harness assertions, input domain, and unwind bound.
 
-See the [security policy](SECURITY.md), [Sustainable Use License 1.0](LICENSE) and [notices](NOTICE.md).
+<details>
+<summary>Local repository checks</summary>
+
+From the repository root with the pinned sibling checkouts in place:
+
+```sh
+cargo --config ci/cargo-siblings.toml test --locked --no-default-features
+cargo --config ci/cargo-siblings.toml test --locked --all-features
+python3 -B ci/test_check_trace.py && python3 ci/check_trace.py
+python3 -B ci/test_first_use.py && python3 ci/first-use.py
+python3 -B ci/cert_gate.py case --repo . --cert target/debug/critx-cert
+python3 examples/verify_examples.py --cert target/debug/critx-cert
+```
+
+See [Verification and formal bounds](https://critx.ai/cert/testing/) for the full six-configuration feature matrix and manual verification steps.
+
+</details>
+
+No examination, report, policy match, or formal proof authenticates an author, certifies a system, grants domain acceptance, or confers release authority (`AoU-5`).
+
+See the [security policy](SECURITY.md), [Sustainable Use License 1.0](LICENSE), and [notices](NOTICE.md).
