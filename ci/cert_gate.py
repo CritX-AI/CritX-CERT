@@ -17,6 +17,7 @@ from typing import NoReturn
 SAFE_KEY = re.compile(r"^[A-Za-z0-9_./-]+$")
 SHA256_HEX = re.compile(r"^[0-9a-f]{64}$")
 MAX_CASE_BYTES = 1_048_576
+MAX_EXAM_BYTES = 67_108_864
 MAX_FILES = 16_384
 MAX_FILE_BYTES = 268_435_456
 MAX_TOTAL_BYTES = 4_294_967_296
@@ -167,6 +168,47 @@ def check_case(args: argparse.Namespace) -> None:
         )
 
 
+def unique_json_object(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    obj = dict(pairs)
+    if len(obj) != len(pairs):
+        raise ValueError("duplicate JSON object key")
+    return obj
+
+
+def verify_ignored_only_examination(exam: object) -> tuple[int, int]:
+    """Accept an exit-1 examination only when required non-passes are all ignored test members."""
+    if not isinstance(exam, dict) or exam.get("format") != "critx.examination/1":
+        fail("invalid test examination")
+    obligations = exam.get("obligations")
+    if not isinstance(obligations, list) or not obligations:
+        fail("missing test obligations")
+    passed = 0
+    ignored = 0
+    for ob in obligations:
+        if not isinstance(ob, dict) or "required" not in ob or type(ob["required"]) is not bool:
+            fail("invalid test obligation")
+        if not ob["required"]:
+            continue
+        if ob.get("outcome") == "pass":
+            if ob.get("criterion") == "test-member" and ob.get("reason") == "observed_pass":
+                passed += 1
+            continue
+        if (
+            ob.get("criterion") == "test-member"
+            and ob.get("outcome") == "unknown"
+            and ob.get("reason") == "ignored"
+        ):
+            ignored += 1
+            continue
+        fail(
+            "unaccepted test obligation "
+            f"{ob.get('criterion')}:{ob.get('outcome')}:{ob.get('reason')}"
+        )
+    if passed < 1 or ignored < 1:
+        fail("expected both observed passes and ignored tests")
+    return passed, ignored
+
+
 def check_junit(args: argparse.Namespace) -> None:
     cert = resolve_cert(args.cert)
     if args.discovery.is_symlink():
@@ -181,10 +223,38 @@ def check_junit(args: argparse.Namespace) -> None:
         stage = Path(tmp).resolve()
         shutil.copyfile(discovery, stage / "discovery.json")
         shutil.copyfile(report, stage / "junit.xml")
-        subprocess.run(
-            [cert, "test", "junit.xml", "--reader", "junit", "--discovery", "discovery.json", "--format", "text"],
+        result = subprocess.run(
+            [cert, "test", "junit.xml", "--reader", "junit", "--discovery", "discovery.json", "--format", "json"],
             cwd=stage,
-            check=True,
+            capture_output=True,
+        )
+        if result.returncode == 0:
+            print("cert_gate: junit examination passed", flush=True)
+            return
+        if result.returncode != 1:
+            if result.stderr:
+                sys.stderr.buffer.write(result.stderr)
+                sys.stderr.buffer.flush()
+            fail(f"CERT examination failed with exit status {result.returncode}")
+        if len(result.stdout) > MAX_EXAM_BYTES:
+            fail(f"test examination exceeds {MAX_EXAM_BYTES}-byte limit ({len(result.stdout)} bytes)")
+        try:
+            exam = json.loads(result.stdout.decode("utf-8"), object_pairs_hook=unique_json_object)
+        except (UnicodeDecodeError, ValueError, RecursionError) as exc:
+            if result.stderr:
+                sys.stderr.buffer.write(result.stderr)
+                sys.stderr.buffer.flush()
+            fail(f"invalid test examination JSON: {exc}")
+        try:
+            passed, ignored = verify_ignored_only_examination(exam)
+        except SystemExit:
+            if result.stderr:
+                sys.stderr.buffer.write(result.stderr)
+                sys.stderr.buffer.flush()
+            raise
+        print(
+            f"cert_gate: junit examination passed ({passed} observed_pass, {ignored} ignored)",
+            flush=True,
         )
 
 
