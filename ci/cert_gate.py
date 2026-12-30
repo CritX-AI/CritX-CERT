@@ -18,20 +18,57 @@ SAFE_KEY = re.compile(r"^[A-Za-z0-9_./-]+$")
 SHA256_HEX = re.compile(r"^[0-9a-f]{64}$")
 MAX_CASE_BYTES = 1_048_576
 MAX_EXAM_BYTES = 67_108_864
+MAX_DIAG_BYTES = 4096
 MAX_FILES = 16_384
 MAX_FILE_BYTES = 268_435_456
 MAX_TOTAL_BYTES = 4_294_967_296
+REFUSAL_FIELDS = (
+    "code",
+    "key",
+    "pointer",
+    "node_pointer",
+    "inventory_key",
+    "position",
+    "next",
+    "budget",
+    "observed",
+    "ceiling",
+    "message",
+)
+
+
+def sanitize_log(value: object, limit: int = 256) -> str:
+    """Escape control characters and bound a diagnostic value to a single line."""
+    if limit < 0:
+        limit = 0
+    raw = str(value)
+    parts: list[str] = []
+    length = 0
+    truncated = False
+    for ch in raw:
+        code = ord(ch)
+        if code < 32 or 127 <= code <= 159 or 0xD800 <= code <= 0xDFFF or ch in ("\u2028", "\u2029"):
+            piece = ch.encode("unicode_escape").decode("ascii")
+        else:
+            piece = ch
+        if length + len(piece) > limit:
+            truncated = True
+            break
+        parts.append(piece)
+        length += len(piece)
+    text = "".join(parts)
+    return f"{text}..." if truncated else text
 
 
 def fail(message: str) -> NoReturn:
-    print(f"cert_gate: error: {message}", file=sys.stderr, flush=True)
+    print(f"cert_gate: error: {sanitize_log(message, limit=4096)}", file=sys.stderr, flush=True)
     raise SystemExit(1)
 
 
 def resolve_cert(explicit: Path | None) -> str:
     if explicit is not None:
         if not explicit.is_file():
-            fail(f"missing critx-cert executable: {explicit}")
+            fail(f"missing critx-cert executable: {sanitize_log(explicit)}")
         return str(explicit.resolve())
     found = shutil.which("critx-cert")
     if not found:
@@ -41,10 +78,10 @@ def resolve_cert(explicit: Path | None) -> str:
 
 def validate_rel_key(raw: str) -> str:
     if not raw or len(raw.encode("utf-8")) > 1024 or not SAFE_KEY.fullmatch(raw):
-        fail(f"invalid artifact key: {raw!r}")
+        fail(f"invalid artifact key: {sanitize_log(raw)}")
     parts = raw.split("/")
     if any(part in ("", ".", "..") or len(part.encode("utf-8")) > 128 for part in parts):
-        fail(f"unsafe relative artifact key: {raw!r}")
+        fail(f"unsafe relative artifact key: {sanitize_log(raw)}")
     return raw
 
 
@@ -53,16 +90,16 @@ def parse_required_sha(raw_sha: object, case_key: str, key: str) -> str:
         fail(f"{case_key}: missing sha256 digest for {key}")
     digest = raw_sha.removeprefix("sha256:")
     if not SHA256_HEX.fullmatch(digest):
-        fail(f"{case_key}: invalid sha256 digest for {key}: {raw_sha!r}")
+        fail(f"{case_key}: invalid sha256 digest for {key}: {sanitize_log(raw_sha)}")
     return digest
 
 
 def hash_bounded_file(path: Path, max_bytes: int, label: str) -> tuple[int, str]:
     if path.is_symlink() or not path.is_file():
-        fail(f"missing or non-regular file: {label}")
+        fail(f"missing or non-regular file: {sanitize_log(label)}")
     size = path.stat().st_size
     if size > max_bytes:
-        fail(f"{label} exceeds {max_bytes}-byte limit ({size} bytes)")
+        fail(f"{sanitize_log(label)} exceeds {max_bytes}-byte limit ({size} bytes)")
     with path.open("rb") as handle:
         digest = hashlib.file_digest(handle, "sha256").hexdigest()
     return size, digest
@@ -105,14 +142,14 @@ def check_case(args: argparse.Namespace) -> None:
         fail(f"{case_key}: refusing symlinked case file")
     resolved_case = case_path.resolve()
     if not resolved_case.is_relative_to(repo) or not resolved_case.is_file():
-        fail(f"missing case file {case_key} under {repo}")
+        fail(f"missing case file {case_key} under {sanitize_log(repo)}")
     case_size = resolved_case.stat().st_size
     if case_size > MAX_CASE_BYTES:
         fail(f"{case_key}: exceeds {MAX_CASE_BYTES}-byte case limit ({case_size} bytes)")
     try:
         case_doc = json.loads(resolved_case.read_bytes().decode("utf-8"))
     except (UnicodeDecodeError, ValueError, RecursionError) as exc:
-        fail(f"{case_key}: invalid UTF-8 JSON: {exc}")
+        fail(f"{case_key}: invalid UTF-8 JSON: {sanitize_log(exc)}")
     if not isinstance(case_doc, dict):
         fail(f"{case_key}: expected JSON object")
 
@@ -135,7 +172,10 @@ def check_case(args: argparse.Namespace) -> None:
         verified[key] = (src, byte_len, actual_sha)
 
     if args.bindings_only:
-        print(f"cert_gate: verified {len(verified)} bound originals for {repo.name}/{case_key}", flush=True)
+        print(
+            f"cert_gate: verified {len(verified)} bound originals for {sanitize_log(repo.name)}/{case_key}",
+            flush=True,
+        )
         return
 
     cert = resolve_cert(args.cert)
@@ -175,6 +215,70 @@ def unique_json_object(pairs: list[tuple[str, object]]) -> dict[str, object]:
     return obj
 
 
+def read_bounded_bytes(path: Path, max_bytes: int = MAX_DIAG_BYTES) -> tuple[bytes, int]:
+    """Read at most max_bytes from a regular non-symlink file; return (bytes, total_size)."""
+    if path.is_symlink() or not path.is_file():
+        return b"", 0
+    size = path.stat().st_size
+    if size <= 0:
+        return b"", 0
+    with path.open("rb") as handle:
+        return handle.read(max_bytes), size
+
+
+def read_bounded_excerpt(path: Path, max_bytes: int = MAX_DIAG_BYTES, limit: int = 512) -> str:
+    raw, size = read_bounded_bytes(path, max_bytes)
+    if not raw:
+        return ""
+    text = raw.decode("utf-8", errors="replace").strip()
+    if not text:
+        return ""
+    excerpt = sanitize_log(text, limit=limit)
+    if size > max_bytes and not excerpt.endswith("..."):
+        excerpt = f"{excerpt}..."
+    return excerpt
+
+
+def format_refusal_diagnostics(exam_path: Path, stderr_path: Path) -> str:
+    parts: list[str] = []
+    raw, size = read_bounded_bytes(exam_path, MAX_DIAG_BYTES)
+    if raw:
+        parsed: dict[str, object] | None = None
+        if size <= MAX_DIAG_BYTES:
+            try:
+                candidate = json.loads(
+                    raw.decode("utf-8"),
+                    object_pairs_hook=unique_json_object,
+                )
+            except (UnicodeDecodeError, ValueError, RecursionError):
+                candidate = None
+            if isinstance(candidate, dict):
+                parsed = candidate
+        if parsed is not None:
+            fields = [
+                f"{field}={sanitize_log(parsed[field])}"
+                for field in REFUSAL_FIELDS
+                if field in parsed and parsed[field] is not None
+            ]
+            if fields:
+                parts.append("refusal: " + " ".join(fields))
+            else:
+                excerpt = sanitize_log(raw.decode("utf-8", errors="replace").strip(), limit=512)
+                if excerpt:
+                    parts.append(f"output={excerpt}")
+        else:
+            text = raw.decode("utf-8", errors="replace").strip()
+            if text:
+                excerpt = sanitize_log(text, limit=512)
+                if size > MAX_DIAG_BYTES and not excerpt.endswith("..."):
+                    excerpt = f"{excerpt}..."
+                parts.append(f"output={excerpt}")
+    stderr_excerpt = read_bounded_excerpt(stderr_path, MAX_DIAG_BYTES, limit=512)
+    if stderr_excerpt:
+        parts.append(f"stderr={stderr_excerpt}")
+    return "; ".join(parts)
+
+
 def verify_ignored_only_examination(exam: object) -> tuple[int, int]:
     """Accept an exit-1 examination only when required non-passes are all ignored test members."""
     if not isinstance(exam, dict) or exam.get("format") != "critx.examination/1":
@@ -200,10 +304,16 @@ def verify_ignored_only_examination(exam: object) -> tuple[int, int]:
         ):
             ignored += 1
             continue
-        fail(
-            "unaccepted test obligation "
-            f"{ob.get('criterion')}:{ob.get('outcome')}:{ob.get('reason')}"
-        )
+        criterion = sanitize_log(ob.get("criterion"))
+        outcome = sanitize_log(ob.get("outcome"))
+        reason = sanitize_log(ob.get("reason"))
+        target = ob.get("target")
+        if target is not None:
+            fail(
+                f"unaccepted test obligation {criterion}:{outcome}:{reason} "
+                f"(target={sanitize_log(target)})"
+            )
+        fail(f"unaccepted test obligation {criterion}:{outcome}:{reason}")
     if passed < 1 or ignored < 1:
         fail("expected both observed passes and ignored tests")
     return passed, ignored
@@ -212,9 +322,9 @@ def verify_ignored_only_examination(exam: object) -> tuple[int, int]:
 def check_junit(args: argparse.Namespace) -> None:
     cert = resolve_cert(args.cert)
     if args.discovery.is_symlink():
-        fail(f"refusing symlinked test discovery manifest: {args.discovery}")
+        fail(f"refusing symlinked test discovery manifest: {sanitize_log(args.discovery)}")
     if args.report.is_symlink():
-        fail(f"refusing symlinked JUnit report: {args.report}")
+        fail(f"refusing symlinked JUnit report: {sanitize_log(args.report)}")
     discovery = args.discovery.resolve()
     report = args.report.resolve()
     hash_bounded_file(discovery, MAX_FILE_BYTES, f"discovery:{discovery}")
@@ -223,34 +333,56 @@ def check_junit(args: argparse.Namespace) -> None:
         stage = Path(tmp).resolve()
         shutil.copyfile(discovery, stage / "discovery.json")
         shutil.copyfile(report, stage / "junit.xml")
-        result = subprocess.run(
-            [cert, "test", "junit.xml", "--reader", "junit", "--discovery", "discovery.json", "--format", "json"],
-            cwd=stage,
-            capture_output=True,
-        )
+        exam_path = stage / "examination.json"
+        stderr_path = stage / "stderr.txt"
+        with exam_path.open("wb") as exam_out, stderr_path.open("wb") as stderr_out:
+            result = subprocess.run(
+                [
+                    cert,
+                    "test",
+                    "junit.xml",
+                    "--reader",
+                    "junit",
+                    "--discovery",
+                    "discovery.json",
+                    "--format",
+                    "json",
+                ],
+                cwd=stage,
+                stdin=subprocess.DEVNULL,
+                stdout=exam_out,
+                stderr=stderr_out,
+            )
         if result.returncode == 0:
             print("cert_gate: junit examination passed", flush=True)
             return
         if result.returncode != 1:
-            if result.stderr:
-                sys.stderr.buffer.write(result.stderr)
-                sys.stderr.buffer.flush()
+            details = format_refusal_diagnostics(exam_path, stderr_path)
+            if details:
+                fail(f"CERT examination failed with exit status {result.returncode} ({details})")
             fail(f"CERT examination failed with exit status {result.returncode}")
-        if len(result.stdout) > MAX_EXAM_BYTES:
-            fail(f"test examination exceeds {MAX_EXAM_BYTES}-byte limit ({len(result.stdout)} bytes)")
+        stderr_excerpt = read_bounded_excerpt(stderr_path, MAX_DIAG_BYTES, limit=512)
+        stderr_suffix = f" (stderr={stderr_excerpt})" if stderr_excerpt else ""
+        if exam_path.is_symlink() or not exam_path.is_file():
+            fail(f"missing or non-regular test examination output{stderr_suffix}")
+        exam_size = exam_path.stat().st_size
+        if exam_size > MAX_EXAM_BYTES:
+            fail(
+                f"test examination exceeds {MAX_EXAM_BYTES}-byte limit "
+                f"({exam_size} bytes){stderr_suffix}"
+            )
         try:
-            exam = json.loads(result.stdout.decode("utf-8"), object_pairs_hook=unique_json_object)
+            exam = json.loads(
+                exam_path.read_bytes().decode("utf-8"),
+                object_pairs_hook=unique_json_object,
+            )
         except (UnicodeDecodeError, ValueError, RecursionError) as exc:
-            if result.stderr:
-                sys.stderr.buffer.write(result.stderr)
-                sys.stderr.buffer.flush()
-            fail(f"invalid test examination JSON: {exc}")
+            fail(f"invalid test examination JSON: {sanitize_log(exc)}{stderr_suffix}")
         try:
             passed, ignored = verify_ignored_only_examination(exam)
         except SystemExit:
-            if result.stderr:
-                sys.stderr.buffer.write(result.stderr)
-                sys.stderr.buffer.flush()
+            if stderr_excerpt:
+                print(f"cert_gate: stderr: {stderr_excerpt}", file=sys.stderr, flush=True)
             raise
         print(
             f"cert_gate: junit examination passed ({passed} observed_pass, {ignored} ignored)",
