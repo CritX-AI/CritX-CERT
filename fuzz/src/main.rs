@@ -3,6 +3,7 @@ mod readers;
 // Select once per process, outside the mutated input; each reader has its own corpus.
 static READER: std::sync::LazyLock<fn(&[u8])> =
     std::sync::LazyLock::new(|| match std::env::var("CERT_FUZZ_TARGET").as_deref() {
+        Ok("add_bundle") => readers::add_bundle::exercise,
         Ok("archive") => readers::archive::exercise,
         Ok("assurance_case") => readers::assurance_case::exercise,
         Ok("database_manifest") => readers::database_manifest::exercise,

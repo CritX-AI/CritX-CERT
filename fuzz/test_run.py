@@ -7,7 +7,10 @@ import sys
 from tempfile import TemporaryDirectory
 import unittest
 
-from run import TARGET, campaign
+if __package__:
+    from .run import TARGET, campaign
+else:
+    from run import TARGET, campaign
 
 
 PREFIX = """\
