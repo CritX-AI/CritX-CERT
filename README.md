@@ -15,6 +15,9 @@ CERT 0.3.0 uses Foundation 0.4.0 to resolve the observed repository graph and op
 
 Read the documentation at [critx.ai/cert](https://critx.ai/cert/) or [build from source](#get-the-source-libraries).
 
+![The read-only examiner checks inventory views for CLI, MCP and Rust callers. Only the CLI’s repeat command runs a trusted tool on a verified copy.](docs/assets/examination-flow-light.svg#gh-light-mode-only)
+![The read-only examiner checks inventory views for CLI, MCP and Rust callers. Only the CLI’s repeat command runs a trusted tool on a verified copy.](docs/assets/examination-flow-dark.svg#gh-dark-mode-only)
+
 ## Check C, C++ and Rust verification results
 
 To check a recorded verification recipe, select its reader and the inventory it binds. For an independent C++ observation, select a step and the absolute path of a trusted local tool.
