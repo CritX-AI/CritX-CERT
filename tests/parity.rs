@@ -510,8 +510,8 @@ fn assert_review_readers(exam: &serde_json::Value) {
     assert_eq!(
         exam["readers"],
         json!([
-            {"id":"critx-wire","version":"0.3.0","build":"critx-wire@0.3.0"},
-            {"id":"critx-protocol","version":"0.3.0","build":"critx-protocol@0.3.0"}
+            {"id":"critx-wire","version":"0.4.0","build":"critx-wire@0.4.0"},
+            {"id":"critx-protocol","version":"0.4.0","build":"critx-protocol@0.4.0"}
         ])
     );
 }
