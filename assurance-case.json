@@ -6,8 +6,8 @@
     "subject": "CritX CERT 0.3.0 inventory, handoff, packet, review, report, verification recipe, target measurement, instrumentation equivalence, run, archive, workload and assurance case examiners, the MCP transport and the CLI repeat command",
     "root_goal": "G1",
     "revision": {
-      "number": 29,
-      "predecessor_sha256": "sha256:e652a18b0626f2dc526da3796a954703041a30160bc6f2ff4c20cf6511cb9bd7"
+      "number": 30,
+      "predecessor_sha256": "sha256:940f7117638c47500388b6e85ff43cd688365ff6d37dc2b876fbdfb51878fda8"
     },
     "modules": []
   },
@@ -625,7 +625,7 @@
       "kind": "solution",
       "evidence": {
         "path": "ci/cert_gate.py",
-        "sha256": "sha256:d4148fe8eae39ea27fdd9e05d1c29f2060826b25767115157f9a11ce7280343c",
+        "sha256": "sha256:c0364aec09d8ff105891f5c863a6ac90786c324352bb2a856007915c96472974",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
@@ -893,7 +893,7 @@
       "kind": "solution",
       "evidence": {
         "path": "docs/artifact-catalog.json",
-        "sha256": "sha256:a0c4c15dd369d830b9febce880ca08de631da2d657b1769d8992ba8b1bac6f57",
+        "sha256": "sha256:81c59bebfcb29e8bae72f3c27cd5eb0bfe564e87f10a57df661e72fd65221a77",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
@@ -1011,11 +1011,11 @@
         },
         {
           "path": "docs/content/en/pages/examples/cfs-monitor.md",
-          "sha256": "sha256:e8e6d51bded3f47165f0f2480e0d4ca71a780234533ec130cfe226a9881b0441"
+          "sha256": "sha256:a1aabfb230f5701adc2c0c46e5c736908bb579ec51d634c75fd348188878c7a0"
         },
         {
           "path": "docs/content/en/pages/examples/fprime-health.md",
-          "sha256": "sha256:909301c6c66272b7cde781069b62c2fa8ad4437055238364516373f0ed1f0f9b"
+          "sha256": "sha256:95d3081b4fa2ece2ff70807b26431f3b8d9e61cfa52903609c3aa6fa8ced759a"
         },
         {
           "path": "docs/content/en/pages/examples/isolette.md",
@@ -1023,7 +1023,7 @@
         },
         {
           "path": "docs/content/en/pages/examples/medical.md",
-          "sha256": "sha256:37cdd6f6417de3089853c107449ab3586b65701f55c7c9203261e4901c90690a"
+          "sha256": "sha256:ba7debff3024447efee1374cf3f5dbb2fb178c885d9fa96c2a47b12e0aeb6fb2"
         },
         {
           "path": "docs/content/en/pages/examples/satellite.md",
@@ -1031,7 +1031,7 @@
         },
         {
           "path": "docs/content/en/pages/examples/score-delivery.md",
-          "sha256": "sha256:3dd341bbb5943041eb3a1531718ecda503f62baeb5ffc5575780f26442a44f7c"
+          "sha256": "sha256:1ee9b57818710ad58af4d79f74ee45e580cc693ef3d65daf186bff2e6c0c094b"
         },
         {
           "path": "docs/content/en/pages/explore.md",
@@ -1085,7 +1085,7 @@
         },
         {
           "path": "docs/content/en/pages/product-case.md",
-          "sha256": "sha256:3a16913ec55618e5c7f5766c544011d2fd44867fdd1a55530478794271acf341"
+          "sha256": "sha256:01066f064903dd3dee2ff2c2f83a854501c84120d585c68beccbbfbfa370c041"
         },
         {
           "path": "docs/content/en/pages/reference.md",

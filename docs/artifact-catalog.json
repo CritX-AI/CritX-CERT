@@ -45,7 +45,7 @@
       "family": "cert",
       "kind": "model",
       "source": "assurance-case.json",
-      "summary": "Revision 29 contains 11 counter-goals and 52 solutions. The solutions and context citations bind 108 distinct originals.",
+      "summary": "Revision 30 contains 11 counter-goals and 52 solutions. The solutions and context citations bind 108 distinct originals.",
       "boundary": "Repository records describe the tested design. Accountable engineers decide whether the evidence is sufficient for a target deployment."
     },
     {

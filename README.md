@@ -240,7 +240,7 @@ Teams can adopt CERT incrementally: start by auditing frozen inventories, reconc
 
 ## Requirements and assurance
 
-Compare [docs/requirements.md](docs/requirements.md) with revision 29 of CERT’s [assurance case](assurance-case.json). Each verification strength below applies strictly within its stated test or proof domain.
+Compare [docs/requirements.md](docs/requirements.md) with revision 30 of CERT’s [assurance case](assurance-case.json). Each verification strength below applies strictly within its stated test or proof domain.
 
 | Strength | Verified in this repository | Reference |
 | --- | --- | --- |
