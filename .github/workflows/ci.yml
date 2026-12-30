@@ -31,7 +31,7 @@ defaults:
 
 env:
   CRITX_FOUNDATION_SHA: d036f3fc26176d40500a95ef8767557e0a62fd6b
-  PRODUCT: ${{ github.event.repository.name }}
+  PRODUCT: critx-cert
   # Preserve the profile checksum and exact fixture bytes in every checkout.
   GIT_CONFIG_COUNT: '1'
   GIT_CONFIG_KEY_0: core.autocrlf
