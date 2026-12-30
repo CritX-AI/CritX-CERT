@@ -45,8 +45,35 @@
       "family": "cert",
       "kind": "model",
       "source": "assurance-case.json",
-      "summary": "Revision 14 contains 6 counter-goals and 41 solutions. The solutions and context citations bind 86 distinct originals.",
+      "summary": "Revision 15 contains 6 counter-goals and 42 solutions. The solutions and context citations bind 97 distinct originals.",
       "boundary": "Repository records describe the tested design. Accountable engineers decide whether the evidence is sufficient for a target deployment."
+    },
+    {
+      "id": "cert-add-bundle",
+      "label": "ADD handoff",
+      "family": "cert",
+      "kind": "source",
+      "source": "examples/add-bundle/bundle.json",
+      "summary": "Compare gate evidence and declared trace counts with the supplied originals.",
+      "boundary": "The synthetic handoff records structural links. Test execution requires separate evidence."
+    },
+    {
+      "id": "cert-add-repo-graph",
+      "label": "Observed repository graph",
+      "family": "cert",
+      "kind": "source",
+      "source": "examples/add-bundle/repo-graph.json",
+      "summary": "Follow the implementation and verification edges to the same requirement.",
+      "boundary": "The synthetic handoff records structural links. Test execution requires separate evidence."
+    },
+    {
+      "id": "cert-add-overlay",
+      "label": "Architectural overlay",
+      "family": "cert",
+      "kind": "source",
+      "source": "examples/add-bundle/overlay.json",
+      "summary": "Inspect a target binding, a declared fixture tree and an exact byte citation.",
+      "boundary": "The synthetic handoff records structural links. Test execution requires separate evidence."
     },
     {
       "id": "isolette-case",

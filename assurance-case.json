@@ -6,8 +6,8 @@
     "subject": "CritX CERT 0.3.0 inventory, handoff, packet, review, report, verification recipe, target measurement, instrumentation equivalence, run, archive, workload and assurance case examiners, the MCP transport and the CLI repeat command",
     "root_goal": "G1",
     "revision": {
-      "number": 14,
-      "predecessor_sha256": "sha256:1fc37b0e9d4ad226fc866bbd4bb72c8ec7d3cba7c2b28d453e2fbdcf5182b38d"
+      "number": 15,
+      "predecessor_sha256": "sha256:5c84fe71d06b1933ac92fce3f91a376503e5844ee031eb9c63c5ffabc0da80e2"
     },
     "modules": []
   },
@@ -16,7 +16,7 @@
       "id": "G1",
       "kind": "goal",
       "claim_kind": "design_goal",
-      "statement": "CERT checks supplied evidence offline without invoking producers. Only explicit CLI repetition can start a selected verifier, and parity requires fresh results on intact inputs.",
+      "statement": "CERT checks supplied evidence offline, including bounded reconstruction of cited originals. Only explicit CLI repetition can start a selected verifier, and parity requires fresh results on intact inputs.",
       "status": "supported",
       "undeveloped": false,
       "uninstantiated": false
@@ -48,7 +48,7 @@
     {
       "id": "S1",
       "kind": "strategy",
-      "statement": "Check integrity across views (G9), offline interface parity (G12), policy and receipt freshness (G14), archive and report closure (G15), bounded transport and release checks (G18), and verification and observation scope (G24).",
+      "statement": "Check integrity across views (G9), offline interface parity (G12), policy, receipt and ADD evidence (G14), archive and report closure (G15), bounded transport and release checks (G18), and verification and observation scope (G24).",
       "status": "supported",
       "undeveloped": false,
       "uninstantiated": false
@@ -110,7 +110,7 @@
       "uninstantiated": false,
       "evidence": {
         "path": "src/examine.rs",
-        "sha256": "sha256:08cd63641a9d3ad3555352e5398330f828eebbc776d571cb27a1bef9c4767f3c",
+        "sha256": "sha256:254a242c50ca4f442c3dc989703f77b02e2c38cdffb800d134f1fd3a7d8a68cc",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
@@ -120,7 +120,7 @@
       "id": "G3",
       "kind": "goal",
       "claim_kind": "design_goal",
-      "statement": "Report and compliance readers withhold pass credit for unexecuted JUnit or Open Test Reporting cases, unavailable suites, filtered members, unreviewed SARIF suppressions, and incomplete CycloneDX compositions.",
+      "statement": "Report and compliance readers withhold pass credit for unexecuted JUnit or Open Test Reporting cases, unavailable suites, filtered members, unreviewed SARIF suppressions, incomplete CycloneDX compositions and missing or altered workload trace inputs.",
       "status": "supported",
       "undeveloped": false,
       "uninstantiated": false
@@ -164,7 +164,7 @@
       "uninstantiated": false,
       "evidence": {
         "path": "tests/compliance_readers.rs",
-        "sha256": "sha256:1dbd3c721436712b3256be7b650bdbe48c486dab7f97ce29b71fd4c7a4312861",
+        "sha256": "sha256:4c110d8e1d28bd1d3ada8c00254cbec1727822f0fc81292230dc2afcea29c957",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
@@ -174,7 +174,7 @@
       "id": "G4",
       "kind": "goal",
       "claim_kind": "design_goal",
-      "statement": "For one criterion and frozen check, duplicate passes on target A never cover missing target B, and conflicting results on one target withhold credit.",
+      "statement": "For one criterion and frozen check, repeated passes on target A never cover missing target B. Conflicting results on one target withhold credit. Reader series compatibility alone supplies no evidence for a target.",
       "status": "supported",
       "undeveloped": false,
       "uninstantiated": false
@@ -188,7 +188,7 @@
       "uninstantiated": false,
       "evidence": {
         "path": "tests/fixtures/examination-check.json",
-        "sha256": "sha256:0c67b02a4014462cc541de17f4bbdb4c9cff867f6380d16f5b3bbc96111aac7e",
+        "sha256": "sha256:f1b7c2e117558314453030281bfabe0ac30fa792a74d055cc76c5d5dafa53e53",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
@@ -213,7 +213,7 @@
       "id": "G14",
       "kind": "goal",
       "claim_kind": "design_goal",
-      "statement": "Receipt, decision-replay, and ADD handoff examiners verify inner dimensions, normative policy locks, and cross-artifact trace closure independently of outer pass wrappers.",
+      "statement": "Receipt, decision replay and ADD handoff examiners verify inner dimensions, normative policy locks and cross-artifact trace closure even when the outer wrapper reports success. ADD graph impact also requires fresh, bound originals.",
       "status": "supported",
       "undeveloped": false,
       "uninstantiated": false
@@ -300,7 +300,7 @@
       "id": "G13",
       "kind": "goal",
       "claim_kind": "design_goal",
-      "statement": "The critx.add-bundle/1 examiner withholds completion whenever delivered bytes, graph annotations, requirement edges, GSN support, or review outcomes contradict declared gates or counts.",
+      "statement": "The critx.add-bundle/2 examiner withholds completion for missing or inconsistent originals, incomplete scans, stale annotations, invalid cited ranges, unsupported trace counts, inadequate GSN support and unresolved review objections. It uses only the supplied delivery.",
       "status": "supported",
       "undeveloped": false,
       "uninstantiated": false
@@ -308,13 +308,28 @@
     {
       "id": "Sn14",
       "kind": "solution",
-      "statement": "The ADD bundle examiner verifies every delivery and relative infrastructure binding, recomputes forged-note freshness and acyclic requirement reachability, and checks GSN challenges, critic verdicts, and blocking review remarks.",
+      "statement": "The ADD examiner checks delivery and relative infrastructure bindings, resolves the Foundation graph and optional overlay, reconciles trace counts and gate evidence with original bytes, and checks GSN challenges, critic verdicts and blocking reviews.",
       "status": "supported",
       "undeveloped": false,
       "uninstantiated": false,
       "evidence": {
         "path": "src/add_bundle.rs",
-        "sha256": "sha256:d24f2c7b216177b80225ac6f3d2ecb80c3ebaa68728697479dda30232a8dedc6",
+        "sha256": "sha256:93d19db069f9630b3ad348f05c57150ef0fe95c0405dd15e085df82c30e52227",
+        "kind": "design",
+        "dimension": "evidence_linked",
+        "class": "design_record"
+      }
+    },
+    {
+      "id": "Sn42",
+      "kind": "solution",
+      "statement": "The capture reader bounds the manifest, verifies ordered chunk pins and lengths, charges the assembled stream to the artifact budget and checks its complete inventory pin before making its bytes available for citations.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false,
+      "evidence": {
+        "path": "src/add_bundle/capture.rs",
+        "sha256": "sha256:523b4566ddf4690a9eb6d37b8099d6c07d70b795e59f2d7e4be9a4a07546dfe0",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
@@ -323,13 +338,13 @@
     {
       "id": "Sn15",
       "kind": "solution",
-      "statement": "Adversarial ADD handoff tests verify non-passing outcomes for uninventoried or altered sources, stale notes, phantom or self-loop trace edges, unsupported GSN roots, non-approving critics, and open blocking reviews.",
+      "statement": "ADD tests exercise sealed source substitution, stale targets, inflated coverage, missing gate pins and chunks, cross-chunk and end-of-stream citations, malformed records and budget exhaustion. They compare library, CLI and both MCP transports.",
       "status": "supported",
       "undeveloped": false,
       "uninstantiated": false,
       "evidence": {
         "path": "tests/add_bundle.rs",
-        "sha256": "sha256:bb311e3d806ba266ad6846649d02b6c2dedaf3e574e34c43026112ea2b9b288e",
+        "sha256": "sha256:28c961bf97ee88797c7b9c973d9fd0859102d1df2e6cb6ba1a1899bc3fe3c041",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
@@ -338,13 +353,13 @@
     {
       "id": "Sn19",
       "kind": "solution",
-      "statement": "An ADD bundle arrives as an outer JSON manifest citing separate inventory, GSN, repository-graph, requirement-trace, and review files that can diverge unless cross-checked against supplied originals.",
+      "statement": "An ADD bundle can bind a graph and overlay that agree about a source even after its bytes change. An outer inventory can also bind substituted chunks or a citation whose slice differs from the declared digest.",
       "status": "supported",
       "undeveloped": false,
       "uninstantiated": false,
       "evidence": {
         "path": "src/add_bundle.rs",
-        "sha256": "sha256:d24f2c7b216177b80225ac6f3d2ecb80c3ebaa68728697479dda30232a8dedc6",
+        "sha256": "sha256:93d19db069f9630b3ad348f05c57150ef0fe95c0405dd15e085df82c30e52227",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
@@ -354,7 +369,7 @@
       "id": "CG-ADD1",
       "kind": "goal",
       "claim_kind": "hypothesis",
-      "statement": "Matching outer ADD bundle pins could conceal an uninventoried source, stale graph note, phantom requirement edge, non-approving critic verdict, or open blocking review.",
+      "statement": "A resealed delivery could conceal a changed source, omitted chunk, substituted slice, stale build target, duplicate requirement target, non-approving critic or open blocking review while all declared gates pass.",
       "status": "challenged",
       "undeveloped": false,
       "uninstantiated": false,
@@ -408,7 +423,7 @@
       "uninstantiated": false,
       "evidence": {
         "path": "tests/review.rs",
-        "sha256": "sha256:7191b3ab9efd54340558a10068eaded4bb75d3d74e0eba602f76131ed0776d31",
+        "sha256": "sha256:2526de29091bf9c9027702263849f51bde84eb8ab5245d63e944f52ab370212b",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
@@ -418,7 +433,7 @@
       "id": "G5",
       "kind": "goal",
       "claim_kind": "design_goal",
-      "statement": "CLI and MCP runs emit identical missing-target rows and malformed-input refusals in an isolated cleared environment without reading outside the supplied set or starting a producer.",
+      "statement": "CLI and MCP agree on missing-target rows and malformed-input refusals in a cleared environment. The library, CLI, inline MCP and rooted MCP agree on the exercised ADD v2 examinations and refusals without starting a producer.",
       "status": "supported",
       "undeveloped": false,
       "uninstantiated": false
@@ -427,7 +442,7 @@
       "id": "G12",
       "kind": "goal",
       "claim_kind": "design_goal",
-      "statement": "Documentation examples and cataloged artifacts bind to verified CLI contracts and SHA-256 originals, and CERT evaluates GSN /2 cases and assurance sets offline without producer executables or workspace state.",
+      "statement": "Documentation examples and the artifact catalog bind to CLI contracts and SHA-256 originals. CERT examines GSN /2 cases, assurance sets and ADD v2 handoffs offline without a producer or a live workspace.",
       "status": "supported",
       "undeveloped": false,
       "uninstantiated": false
@@ -441,7 +456,7 @@
       "uninstantiated": false,
       "evidence": {
         "path": "tests/parity.rs",
-        "sha256": "sha256:dd1fa0919cf482a476fb9298a0eec30d171c5e17e068e34b9e10318c54c93bbc",
+        "sha256": "sha256:25a072543b5ce20fdff1c450a9722e18afb161d44f7626a9d06df04a5d2ac3e2",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
@@ -477,7 +492,7 @@
       "id": "G16",
       "kind": "goal",
       "claim_kind": "design_goal",
-      "statement": "Offline recipe examination detects unreported tests named by an independent --discovery manifest or an explicit test:NAME requirement. It withholds credit for missing or altered originals, incomplete diagnostics, undetermined properties, missing V4 harness witnesses, forbidden proof assumptions and unsupported transfers from a model to code.",
+      "statement": "Offline recipe examination detects unreported tests named by an independent discovery manifest or an explicit test:NAME requirement. It withholds credit for missing or altered originals, incomplete diagnostics, undetermined properties, missing V4 harness witnesses, forbidden proof assumptions and unsupported transfers from an independent model to code.",
       "status": "supported",
       "undeveloped": false,
       "uninstantiated": false
@@ -556,7 +571,7 @@
       "kind": "solution",
       "evidence": {
         "path": "src/cli.rs",
-        "sha256": "sha256:b572cb248d832fc45202a4b4f8dd5937894819ec760ed9c22b0e834ec98cdebc",
+        "sha256": "sha256:b719633ed6ace1a0a9d43c3ef60aef4de947f0c0998639d9409b48b13c7f3430",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
@@ -570,7 +585,7 @@
       "id": "G18",
       "kind": "goal",
       "claim_kind": "design_goal",
-      "statement": "MCP limits unfinished request frames before decoding. The release workflow checks bounded originals and the full case before publishing.",
+      "statement": "MCP bounds unfinished request frames before decoding. The release workflow checks bounded originals and the full argument before publication and waits for the selected Foundation reader versions.",
       "status": "supported",
       "undeveloped": false,
       "uninstantiated": false
@@ -610,7 +625,7 @@
       "kind": "solution",
       "evidence": {
         "path": "ci/cert_gate.py",
-        "sha256": "sha256:25acfa2492cacd2c24d70c10f02f44b14815a86d5ed1f8431ac8c6f54440f1f5",
+        "sha256": "sha256:b91be080c5339dd2ca2932bd9485fe6386bf08db411e91f4c4536dd48591c927",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
@@ -625,7 +640,7 @@
       "kind": "solution",
       "evidence": {
         "path": ".github/workflows/release.yml",
-        "sha256": "sha256:1031318203d51612e38f31fd47195b7175129e3ea354d5895e98bbf4e663fbc3",
+        "sha256": "sha256:b8f061722242627d9cd9ded12add7943b92d40b6bdafba6a3e0bcc60f41d5684",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
@@ -685,7 +700,7 @@
       "kind": "solution",
       "evidence": {
         "path": "src/frontend.rs",
-        "sha256": "sha256:87b3ddfb4be9666ae81a2f4da7fe110982194cd01ddfaf5b8a7eab20a6505483",
+        "sha256": "sha256:9d4cf482099aa7410ecd49aa655a8d10bb83f120df3ace11193e5da13cf468a0",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
@@ -773,7 +788,7 @@
       "kind": "solution",
       "evidence": {
         "path": "src/capabilities.rs",
-        "sha256": "sha256:68351a61370de4615c740c9053482da651e724086de8644f5cfd30e3de4edc79",
+        "sha256": "sha256:30670056aebf43289ea4b966c3def465dc4f2d690860331cfeed5c32fd5fcae8",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
@@ -833,7 +848,7 @@
       "kind": "solution",
       "evidence": {
         "path": "examples/verify_examples.py",
-        "sha256": "sha256:cc0575d8139ebfe92c77f8d7a5c00ffd1c4456ee31927ee37626dbb042bfcfaa",
+        "sha256": "sha256:974286d656dbc2da213cc242f5535f80c3bfce64e219e40ad60477aeede25607",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
@@ -878,7 +893,7 @@
       "kind": "solution",
       "evidence": {
         "path": "docs/artifact-catalog.json",
-        "sha256": "sha256:8018fce176e928000c9ba33b6b972769f9addbedd4111503c0233e2e315d6094",
+        "sha256": "sha256:a2f4fdbd4a834c63264e092a0fac394c51387c9b0655299e0420d0589b93b099",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
@@ -894,7 +909,7 @@
       "cites": [
         {
           "path": "docs/requirements.md",
-          "sha256": "sha256:a7c9b1c5e3940779c8b8c6e62b13d8f417ef4bed4b91fdf617e42916a2fd2243"
+          "sha256": "sha256:76c054ddc9f5f3533c072e831e33cc7c540c86754f9fb9568516398bbdb75346"
         },
         {
           "path": "examples/instrumentation-equivalence/coverage.jsonl",
@@ -950,7 +965,7 @@
         },
         {
           "path": "src/lib.rs",
-          "sha256": "sha256:6b17bb0a72e7a1111c303750c88d5cd8309d9c17d3ea17b4fa5033d9f8468ca0"
+          "sha256": "sha256:69f6cd8514d193b35cbe82ae14abd4d9783ace9aa828b489f7e704be81eb5bab"
         }
       ],
       "statement": "AC-14-5 and AC-14-6 concern the selected offline readers. The recorded scanner campaigns use synthetic images, samples and traces. The environment and isolation declarations identify the assumptions of each comparison. The examples establish neither physical execution nor clinical suitability.",
@@ -976,7 +991,7 @@
         },
         {
           "path": "docs/content/en/pages/assurance-cases.md",
-          "sha256": "sha256:347b8936d99df3118e79a1225aa1c23b74d1a9c02199e3ddee5b4e2ebc6ec886"
+          "sha256": "sha256:4a8a7e6df8938d4dc1411ae2d29be6651f12a71bbf8139507053cae6ae304e7c"
         },
         {
           "path": "docs/content/en/pages/examine.md",
@@ -1024,11 +1039,11 @@
         },
         {
           "path": "docs/content/en/pages/features.md",
-          "sha256": "sha256:f69f33d14ccd9bcf5cd099bfded8b07385b75acc85117ab1f0e54ea9f47696f5"
+          "sha256": "sha256:ecb9de74b93f8c24fa2f0aaef584d1fc01bfc099ee0576ce2aa5d14cfb36aafb"
         },
         {
           "path": "docs/content/en/pages/getting-started.md",
-          "sha256": "sha256:339686fe3df8909275aecc3af5e83aba87c1c0433724edecb3d3672ebc1e096d"
+          "sha256": "sha256:9ef1478c29b8df31b92452a8f0c7ffbdb0860023645bb74b1ca0d4c81902ce08"
         }
       ],
       "statement": "The manual links the selected reader and the scope of its claim across the operation and format reference pages.",
@@ -1054,7 +1069,7 @@
         },
         {
           "path": "docs/content/en/pages/integrate.md",
-          "sha256": "sha256:35f422dc4539dbc5b064a71166279b8d033b8a6cafc51d566ba69c37a89f0c6d"
+          "sha256": "sha256:f06c380730ac0e1c484c05e7d8739280775af64b69f03a3a7291f08aa49bc14b"
         },
         {
           "path": "docs/content/en/pages/integration.md",
@@ -1070,11 +1085,11 @@
         },
         {
           "path": "docs/content/en/pages/product-case.md",
-          "sha256": "sha256:a2862461500fcc285b388f7425056d2878005d9bda95ae4f9b75acd2175761a0"
+          "sha256": "sha256:916377996c58539e525df2c3b8fb62c203e2122eb8f81a94b0ed0ae2cee8c07d"
         },
         {
           "path": "docs/content/en/pages/reference.md",
-          "sha256": "sha256:74286180df1294b4f0dd47e2217577a40e638200273e46d1e634c6651f862482"
+          "sha256": "sha256:e4967f13b92fa68e2ce3309da198fa1240545c9fb6292a4e26d1d1f0e07da4e7"
         },
         {
           "path": "docs/content/en/pages/repeat-verification.md",
@@ -1090,7 +1105,7 @@
         },
         {
           "path": "docs/content/en/pages/testing.md",
-          "sha256": "sha256:25ab07b5e0be3b2ce108abc3743b950402232c309a9ef6327976e542a65412fb"
+          "sha256": "sha256:def8643ac7df868a4f5d5eda2fca168ed37bb715d6e589ba1cd12bc75f408226"
         },
         {
           "path": "docs/content/en/pages/transformation-receipts.md",
@@ -1098,11 +1113,11 @@
         },
         {
           "path": "docs/content/en/pages/workflows.md",
-          "sha256": "sha256:e6d965e1ee40667aecc520545ef44cb3e1cad30fe36836dfb6d96b1e7b814f19"
+          "sha256": "sha256:2be1a4922305cc983e229af2034224dacc4885fbe675ae27ebff81a2396cf569"
         },
         {
           "path": "examples/README.md",
-          "sha256": "sha256:98896f1bdc7abbb7e2f3567ed739639ffcbb7427d433df9895e5438797bebeaf"
+          "sha256": "sha256:6d4adec12008395a02a9454fd8f863fc2151a36ccf650f843a1c227c6cb4785e"
         },
         {
           "path": "examples/report-inputs/prepare.py",
@@ -1123,6 +1138,56 @@
       "undeveloped": false,
       "uninstantiated": false,
       "defeated": true
+    },
+    {
+      "id": "C5",
+      "kind": "context",
+      "cites": [
+        {
+          "path": "Cargo.lock",
+          "sha256": "sha256:b3e3ba42b27de581e9b2e455ab8f78b3c1ad7b2da57231f471cc3697b06eb35b"
+        },
+        {
+          "path": "Cargo.toml",
+          "sha256": "sha256:9005965bea65f600a600b009f2e612f093a9a4ef7d1d294d7f2727707043a277"
+        },
+        {
+          "path": "build.rs",
+          "sha256": "sha256:56a2bc99113587983f73d13007ceee3c232c325da521d8b07d64a75bbd98fe07"
+        },
+        {
+          "path": "examples/add-bundle/bundle.json",
+          "sha256": "sha256:b7c588fd64bc1e3c1fcbfda9b49f89fc02673504ee0ef896b09b176d6ac47a73"
+        },
+        {
+          "path": "examples/add-bundle/inventory.json",
+          "sha256": "sha256:767bed607afaaf06ad5835541bb32a3385c2cdadbf5b7c25384ebd7408bd5742"
+        },
+        {
+          "path": "examples/add-bundle/overlay.json",
+          "sha256": "sha256:59f9e1feec7cdba85fef505f980d16f8a323be48e9feb8aa7def417bd0c04903"
+        },
+        {
+          "path": "examples/add-bundle/repo-graph.json",
+          "sha256": "sha256:3c8ac655d5d39595927d12cd85905744c0d6aec14804e0ab0a8a775bee8b170d"
+        },
+        {
+          "path": "fuzz/src/readers/add_bundle.rs",
+          "sha256": "sha256:32f1a99fc346ec43f4b3e7f5333ac23818d81a45620d430d3ac45d5ec063b8ea"
+        },
+        {
+          "path": "proofs/results.md",
+          "sha256": "sha256:8d0caafeb25ea0ba0baaba402dfdaeb26108c4bca124d40f5adc6a5f52b9d6a9"
+        },
+        {
+          "path": "src/kernels.rs",
+          "sha256": "sha256:48d9542069d5bf4a40334828386870ea226b956182ece0431ed9cffe2ad63b69"
+        }
+      ],
+      "statement": "AC-13-1 and AC-13-2 concern supplied ADD v2 originals under the pinned Foundation readers. The worked handoff uses synthetic data. Bounded proofs cover selected decisions and a short symbolic copy. The independent Lean model establishes no correspondence to Rust. Fuzzing samples mutations and cannot guarantee rejection of every invalid input.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false
     }
   ],
   "links": [
@@ -1665,6 +1730,24 @@
       "kind": "supported_by",
       "from": "G20",
       "to": "G25"
+    },
+    {
+      "id": "L91",
+      "kind": "supported_by",
+      "from": "G13",
+      "to": "Sn42"
+    },
+    {
+      "id": "L92",
+      "kind": "in_context_of",
+      "from": "G13",
+      "to": "C5"
+    },
+    {
+      "id": "L93",
+      "kind": "supported_by",
+      "from": "G5",
+      "to": "Sn15"
     }
   ],
   "authority_boundary": {
