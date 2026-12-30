@@ -30,7 +30,6 @@ Request a timestamped frame stream for the RTOS build and clock domain under rev
 ```regen-diagram
 {
   "format": "regen.diagram/1",
-  "interactive": false,
   "id": "medical-cert-assessment",
   "title": "Scanner evidence by claim",
   "description": "The host run covers two software components. Timing, probe behavior and clinical use each need their own observations.",
