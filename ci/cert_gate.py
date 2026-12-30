@@ -38,7 +38,7 @@ REFUSAL_FIELDS = (
 
 
 def sanitize_log(value: object, limit: int = 256) -> str:
-    """Escape control characters and bound a diagnostic value to a single line."""
+    """Escape control and bidi format characters and bound a diagnostic value to a single line."""
     if limit < 0:
         limit = 0
     raw = str(value)
@@ -47,7 +47,14 @@ def sanitize_log(value: object, limit: int = 256) -> str:
     truncated = False
     for ch in raw:
         code = ord(ch)
-        if code < 32 or 127 <= code <= 159 or 0xD800 <= code <= 0xDFFF or ch in ("\u2028", "\u2029"):
+        if (
+            code < 32
+            or 127 <= code <= 159
+            or 0xD800 <= code <= 0xDFFF
+            or code in (0x061C, 0x200E, 0x200F)
+            or 0x2028 <= code <= 0x202E
+            or 0x2066 <= code <= 0x2069
+        ):
             piece = ch.encode("unicode_escape").decode("ascii")
         else:
             piece = ch

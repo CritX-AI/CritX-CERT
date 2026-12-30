@@ -53,8 +53,13 @@ def assert_single_line_clean(test_case: unittest.TestCase, line: str) -> None:
     for ch in line:
         code = ord(ch)
         test_case.assertFalse(
-            code < 32 or 127 <= code <= 159 or ch in ("\u2028", "\u2029"),
-            f"raw control character {ch!r} leaked into log line: {line!r}",
+            code < 32
+            or 127 <= code <= 159
+            or 0xD800 <= code <= 0xDFFF
+            or code in (0x061C, 0x200E, 0x200F)
+            or 0x2028 <= code <= 0x202E
+            or 0x2066 <= code <= 0x2069,
+            f"raw control or bidi character {ch!r} leaked into log line: {line!r}",
         )
 
 
@@ -81,7 +86,13 @@ class CertGateTests(unittest.TestCase):
         return discovery, report
 
     def test_sanitize_log_escapes_controls_and_bounds_length(self) -> None:
-        raw = "alpha\nbeta\rgamma\t\x1b[31mred\x00\x7f\x9b\u2028\u2029omega"
+        raw = (
+            "alpha\nbeta\rgamma\t\x1b[31mred\x00\x7f\x9b"
+            "\u061c\u200e\u200f"
+            "\u2028\u2029\u202a\u202b\u202c\u202d\u202e"
+            "\u2066\u2067\u2068\u2069"
+            "omega"
+        )
         sanitized = cert_gate.sanitize_log(raw, limit=256)
         assert_single_line_clean(self, sanitized)
         self.assertIn(r"\n", sanitized)
@@ -91,8 +102,27 @@ class CertGateTests(unittest.TestCase):
         self.assertIn(r"\x00", sanitized)
         self.assertIn(r"\x7f", sanitized)
         self.assertIn(r"\x9b", sanitized)
-        self.assertIn(r"\u2028", sanitized)
-        self.assertIn(r"\u2029", sanitized)
+        for escaped in (
+            r"\u061c",
+            r"\u200e",
+            r"\u200f",
+            r"\u2028",
+            r"\u2029",
+            r"\u202a",
+            r"\u202b",
+            r"\u202c",
+            r"\u202d",
+            r"\u202e",
+            r"\u2066",
+            r"\u2067",
+            r"\u2068",
+            r"\u2069",
+        ):
+            self.assertIn(escaped, sanitized)
+
+        for raw_bidi in ("\u202e", "\u2066", "\u061c"):
+            with self.assertRaises(AssertionError):
+                assert_single_line_clean(self, f"prefix{raw_bidi}suffix")
 
         exact = "a" * 256
         self.assertEqual(cert_gate.sanitize_log(exact, limit=256), exact)
