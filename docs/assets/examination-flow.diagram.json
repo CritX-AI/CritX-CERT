@@ -7,7 +7,7 @@
   "views": [{
     "id": "examination",
     "title": "CritX CERT 0.3.0 examination and optional repetition",
-    "description": "The read-only examiner reports findings on the original bytes. Here authority_boundary: false means no domain acceptance or external authority. Only the CLI can run a selected producer on a verified copy.",
+    "description": "The read-only examiner reports findings on the original bytes. No examination outcome grants certification, domain acceptance, or external authority. Only the CLI can run a selected producer on a verified copy.",
     "size": "fit",
     "layout": {"kind": "architecture", "direction": "down"},
     "nodes": [
