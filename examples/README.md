@@ -12,7 +12,7 @@ To compare the recorded examinations with fresh CLI output, use CERT 0.3.0 built
 python3 examples/verify_examples.py --cert /path/to/critx-cert
 ```
 
-Expect the verifier to exit `0`. The case analysis, assessment, packet analysis and five altered transfers each exit `1` because a required obligation did not pass. The [ReGen 2.1 measurement and trace checks](../docs/content/en/pages/transformation-receipts.md) exit `0` for both directions in both editions. The script compares the original input and output bindings and the reported counts with the walkthrough. The `/2` products do not identify the producer build. If a digest differs, check the original files and the reader features recorded in the JSON before comparing results.
+Expect the verifier to exit `0`. The case analysis, assessment, packet analysis and five altered transfers each exit `1` because a required obligation did not pass. The [ReGen 2.2 measurement and trace checks](../docs/content/en/pages/transformation-receipts.md) exit `0` for both directions in both editions. The script compares the original input and output bindings and the reported counts with the walkthrough. The `/2` products do not identify the producer build. If a digest differs, check the original files and the reader features recorded in the JSON before comparing results.
 
 ## Verify an ADD handoff
 
