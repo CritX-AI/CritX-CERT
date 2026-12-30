@@ -30,7 +30,7 @@ defaults:
     shell: bash
 
 env:
-  CRITX_FOUNDATION_SHA: 4a1c9542259a3b7c03da7b340f8405802ee83846
+  CRITX_FOUNDATION_SHA: b86812301dac7b67175e3c04f76fd519bd34865d
   PRODUCT: critx-cert
   # Preserve the profile checksum and exact fixture bytes in every checkout.
   GIT_CONFIG_COUNT: '1'

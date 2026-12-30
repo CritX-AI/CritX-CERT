@@ -6,8 +6,8 @@
     "subject": "CritX CERT 0.3.0 inventory, handoff, packet, review, report, verification recipe, target measurement, instrumentation equivalence, run, archive, workload and assurance case examiners, the MCP transport and the CLI repeat command",
     "root_goal": "G1",
     "revision": {
-      "number": 26,
-      "predecessor_sha256": "sha256:807606696560e3f159698d2922d0aeb7395f71af982e57483ae1c3f30d077c1b"
+      "number": 27,
+      "predecessor_sha256": "sha256:ecbba36b23af75ad3a87f8d3e9fe878e0c0c717e5cde4fafb48d5d58690b4d5e"
     },
     "modules": []
   },
@@ -893,7 +893,7 @@
       "kind": "solution",
       "evidence": {
         "path": "docs/artifact-catalog.json",
-        "sha256": "sha256:a8649213f671c0b3dc1cb87a8aa2f29dba33fd7f8cd2fa23f738e8d6b511e846",
+        "sha256": "sha256:6e9b876c1d11fe7927c866a7bfbfa4f101d0c2ace08c3643c33a4c366b2a3e36",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
@@ -909,7 +909,7 @@
       "cites": [
         {
           "path": "docs/requirements.md",
-          "sha256": "sha256:32454b43d0220dfd03c5f73b0743de764e245cb595cd8d42ae4dcf47d632be92"
+          "sha256": "sha256:2998b9d177c856d75b33b19febe15b8dee4b806586b398bd33f312f80b412cb3"
         },
         {
           "path": "examples/instrumentation-equivalence/coverage.jsonl",
@@ -979,7 +979,7 @@
       "cites": [
         {
           "path": "docs/content/en/pages/architecture.md",
-          "sha256": "sha256:814c1a282d4cadd53abd8bf5d306c92b0f76849c7f6804dba9f1728ae97325bb"
+          "sha256": "sha256:9bdb8b3669925998cd9f589d12c97f5ced7e8a4a3a008c1f2f2469783be3485b"
         },
         {
           "path": "docs/content/en/pages/assessment.md",
@@ -1011,11 +1011,11 @@
         },
         {
           "path": "docs/content/en/pages/examples/cfs-monitor.md",
-          "sha256": "sha256:d8a9e7cde872e85a92a6642e0a35d4bd7822db13054bef6f5f4cc5099a4172ca"
+          "sha256": "sha256:fd0d3468ad3b402d07dc9514f6b414512e517780bbfc4adc7a5a90ffa6af4177"
         },
         {
           "path": "docs/content/en/pages/examples/fprime-health.md",
-          "sha256": "sha256:d3d204c0a50e3e394ad5e6bbbccdfcb3c851f988b96b28a68a9542c8b3ceae7f"
+          "sha256": "sha256:c2994dd58e676bab288090fff5820d1d7b6d359d706fa6067a76531e51360c12"
         },
         {
           "path": "docs/content/en/pages/examples/isolette.md",
@@ -1023,7 +1023,7 @@
         },
         {
           "path": "docs/content/en/pages/examples/medical.md",
-          "sha256": "sha256:ba7debff3024447efee1374cf3f5dbb2fb178c885d9fa96c2a47b12e0aeb6fb2"
+          "sha256": "sha256:37cdd6f6417de3089853c107449ab3586b65701f55c7c9203261e4901c90690a"
         },
         {
           "path": "docs/content/en/pages/examples/satellite.md",
@@ -1031,7 +1031,7 @@
         },
         {
           "path": "docs/content/en/pages/examples/score-delivery.md",
-          "sha256": "sha256:1ee9b57818710ad58af4d79f74ee45e580cc693ef3d65daf186bff2e6c0c094b"
+          "sha256": "sha256:3dd341bbb5943041eb3a1531718ecda503f62baeb5ffc5575780f26442a44f7c"
         },
         {
           "path": "docs/content/en/pages/explore.md",
@@ -1065,7 +1065,7 @@
         },
         {
           "path": "docs/content/en/pages/inputs.md",
-          "sha256": "sha256:c9c9986b3429d3754a326a864461d164cc48554991b3574310e50da9593fb0c4"
+          "sha256": "sha256:1d343b8754ff48c4081a14d60b2a82cb4980c4b6c9c650080e81a5065192d1b1"
         },
         {
           "path": "docs/content/en/pages/integrate.md",
@@ -1073,7 +1073,7 @@
         },
         {
           "path": "docs/content/en/pages/integration.md",
-          "sha256": "sha256:817dd179cf527d6d8c0f4a49528e8801b20c8ef34aecb89f7d352963ea96f407"
+          "sha256": "sha256:cfe5e74a9f14c22c5bf72d217167b6f735017447683e86066e3be7d7694e22c6"
         },
         {
           "path": "docs/content/en/pages/integrations.md",
@@ -1085,7 +1085,7 @@
         },
         {
           "path": "docs/content/en/pages/product-case.md",
-          "sha256": "sha256:6a7deb3187ee856c0afb0e5281423109d6fd06d48e39fdee8278033fa70edefa"
+          "sha256": "sha256:02f6b761e0771831bc2128a23ef5c97616e1420c2a99ed65dbbe8f3638aa5a14"
         },
         {
           "path": "docs/content/en/pages/reference.md",
@@ -1145,7 +1145,7 @@
       "cites": [
         {
           "path": ".github/workflows/ci.yml",
-          "sha256": "sha256:a1ac54e123861c0fe69e21f681b29e9871a473f6cd202b440dc9a64bf047890e"
+          "sha256": "sha256:699b6c6a92c3f6f35a64129067ff68f0c47e0768a7ad025b6c22b5e4121c12dc"
         },
         {
           "path": "Cargo.lock",
