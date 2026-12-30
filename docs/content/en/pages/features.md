@@ -54,8 +54,18 @@ The [measurement and instrumentation readers](/cert/repeat-verification/#target-
 
 | Crate pin | Role inside `critx-cert` |
 | --- | --- |
-| `critx-wire = 0.3.0` | Portable keys, `SealedArtifact` byte bindings, `critx.inventory/1` and `critx-wire.packet/1` parsing, bounded JSON limits, and canonical JSON encoding. |
-| `critx-protocol = 0.3.0` (`review`) | Multi-view lifecycle validation (`plan`, `run`, `decision`, `release`), `critx.review/1` disposition rules, packet review sets, and delegated dispatch witnesses. |
+| `critx-wire = 0.4.0` | Portable keys, `SealedArtifact` byte bindings, `critx.inventory/1` and `critx-wire.packet/1` parsing, bounded JSON limits, and canonical JSON encoding. |
+| `critx-protocol = 0.4.0` (`review`) | ADD v2, repository graphs, overlays, byte citations, multi-view lifecycle validation (`plan`, `run`, `decision`, `release`), `critx.review/1` disposition rules, packet review sets, and delegated dispatch witnesses. |
 | `regen-{core,formats,db,build} = 2.2.0` | Artifact limit contracts, `/2` transformation metric and element-trace schemas, JSON/JSONL/TOML/YAML report mappings, and optional stream/receipt verifiers. |
 
 Remaining locked direct dependencies (`serde`, `serde_json`, `quick-xml`, `toml`, `jsonschema`, `thiserror`) are pinned in `Cargo.lock` under `#![forbid(unsafe_code)]`. The `critx-regen` documentation publisher [renders this manual](/cert/testing/#build-the-manual) and is never linked into `critx-cert`.
+
+## Reader compatibility
+
+| Selection | Scope |
+| --- | --- |
+| Workflow Hephaestus | The existing policy and saved review fixtures retain their named release. |
+| Recorded CERT runs | Contract 1 accepts matching CERT reader and build identifiers in the 0.2.x and 0.3.x series. |
+| ADD handoffs | Select `critx.add-bundle/2` with the supplied inventory. Foundation 0.4.0 defines the graph and overlay formats. |
+
+The ADD checks exercise sealed originals independently of a Workflow executable. Keep historical bundles and their reader versions together.

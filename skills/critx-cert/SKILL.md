@@ -32,7 +32,7 @@ With an MCP root containing the originals, call `critx_cert_evaluate` with `{"op
 
 ## Examine linked claims and handoffs
 
-Use `critx-cert verify bundle.json --reader critx.add-bundle/1 --input inventory.json` to check the lock, GSN challenges, graph freshness, trace counts and six ADD gates. Deferred gates exit 1.
+Use `critx-cert verify bundle.json --reader critx.add-bundle/2 --input inventory.json` to check the lock, GSN challenges, graph freshness, trace counts and six ADD gates. Deferred gates exit 1.
 
 Use `critx-cert verify set.json --reader critx.assurance-set/1 --input inventory.json --format json` for linked cases. `analyze` and `validate` accept the same reader. Check each local goal with its case ID. A matched reference does not establish support.
 

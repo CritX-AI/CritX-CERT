@@ -2,6 +2,10 @@
 
 CritX CERT 0.3.0 examines caller-selected evidence without re-executing external producers across seven read-only commands: `audit` compares byte lengths and SHA-256 digests, `report` checks native record structure, `assess` evaluates a bound policy or preset, `analyze` exposes gaps in a saved review, assurance case, packet, or recorded outcome, `validate` verifies cross-record lifecycle relationships, `verify` compares a target against stated evidence, and `test` accounts for expected test members in a recorded run. Every command emits a canonical `critx.examination/1` JSON record; `--format text` and `--format junit` render views of that record together with its digest.
 
+## Repository graph evidence
+
+CERT uses the Foundation 0.4.0 readers for ADD v2. It resolves the observed graph with a separately bound architectural overlay, checks each source against its inventory and gate pins and counts distinct requirement targets. A stale target annotation or a changed source outside a cited range defeats freshness. The examiner verifies chunked captures offline and preserves missing evidence as unknown.
+
 ## Report readers and presets
 
 - **SARIF 2.1.0:** Extracts findings and source locations. The `no-error-findings` preset requires explicit completion evidence for every selected subject, because an empty findings list alone never proves that the scanner actually inspected a file.

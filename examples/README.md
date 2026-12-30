@@ -14,6 +14,16 @@ python3 examples/verify_examples.py --cert /path/to/critx-cert
 
 Expect the verifier to exit `0`. The case analysis, assessment, packet analysis and five altered transfers each exit `1` because a required obligation did not pass. The [ReGen 2.1 measurement and trace checks](../docs/content/en/pages/transformation-receipts.md) exit `0` for both directions in both editions. The script compares the original input and output bindings and the reported counts with the walkthrough. The `/2` products do not identify the producer build. If a digest differs, check the original files and the reader features recorded in the JSON before comparing results.
 
+## Verify an ADD handoff
+
+The [alarm bundle](add-bundle/bundle.json) binds a [repository graph](add-bundle/repo-graph.json) and an [architectural overlay](add-bundle/overlay.json). One requirement has an implementation and a verification link. The overlay binds the threshold note to the source file and cites the last line of the boundary check.
+
+```sh
+critx-cert verify bundle.json --reader critx.add-bundle/2 --input examples/add-bundle/inventory.json --format json
+```
+
+Expect seven passing rows and a passing citation at offset 40 with length 8. The verifier also changes the threshold comparison and updates the inventory and gate evidence. The graph still refers to the previous source, so freshness fails while the trace counts remain unchanged.
+
 ## Check frame timing across a restart
 
 Run the following examples from the CERT checkout root. The image files contain inert synthetic build markers. The samples and traces illustrate the contracts without making a claim about a physical scanner.

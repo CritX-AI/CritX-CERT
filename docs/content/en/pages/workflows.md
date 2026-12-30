@@ -99,16 +99,16 @@ Verify an Assurance-Driven Design handoff
    critx-cert audit examples/add-bundle/inventory.json --format text
    ```
 
-2. Verify the handoff against the same inventory. Expect exit `0` and [seven passing ADD rows](/cert/reference/#add-bundle). On exit `1`, inspect the failing or unknown row. Changing `>= 80` to `> 80` and refreshing the source pins leaves the graph and its annotation stale. Request a reviewed graph and note even if `add-trace-closure` still passes. On exit `2`, check the bundle key, reader and canonical encoding.
+2. Verify the handoff against the same inventory. Expect exit `0` and [seven passing ADD rows](/cert/reference/#add-bundle). On exit `1`, inspect the failing or unknown row. The note in `overlay.json` cites the final eight bytes of `checks/boundary.txt`. Changing `>= 80` to `> 80` and updating the inventory and gate pins breaks the binding in `repo-graph.json`. Freshness then fails even though the requirement links still cover the same target. On exit `2`, check the bundle key, reader and canonical encoding.
 
    ```sh
-   critx-cert verify bundle.json --input examples/add-bundle/inventory.json --reader critx.add-bundle/1 --format text
+   critx-cert verify bundle.json --input examples/add-bundle/inventory.json --reader critx.add-bundle/2 --format text
    ```
 
 3. For a Workflow delivery in `delivery/`, validate its original `add-bundle.json` and retain the JSON examination with the originals. Exit `0` requires all seven rows to pass. On exit `1`, compare the lock with your policy baseline and resolve [open challenges](/cert/assurance-cases/#add-argument) or deferred gates before relying on the handoff. On exit `2`, correct the reported input or output problem and rerun the command.
 
    ```sh
-   critx-cert validate add-bundle.json --input delivery/inventory.json --reader critx.add-bundle/1 --format json
+   critx-cert validate add-bundle.json --input delivery/inventory.json --reader critx.add-bundle/2 --format json
    ```
 
 :::heading level=2 id=release

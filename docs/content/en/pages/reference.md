@@ -96,16 +96,16 @@ Execution requires both `--allow-exec` and an explicit executable per selected d
 `--input` takes a filesystem path to the delivery `critx.inventory/1`; positional `KEY`, `--policy`, `--requirements`, and `--discovery` arguments name logical keys inside that inventory. For multi-stage lifecycle validation or run comparison, pass `--view baseline:PLAN=INVENTORY`, `--view attempt:RUN=INVENTORY`, and `--view inputs:RUN=INVENTORY` (charging each validated run's byte length, input inventory, and plan against one examination-wide byte budget). CERT resolves each view strictly below its own inventory directory and never substitutes delivery bytes for a missing baseline.
 
 :::heading level=3 id=add-bundle
-Assurance-Driven Design handoffs (`critx.add-bundle/1`)
+Assurance-Driven Design handoffs (`critx.add-bundle/2`)
 :::
 
-Select one `critx.add-bundle/1` and its `critx.inventory/1` for `verify`, `analyze` or `validate`. Workflow writes `add-bundle.json`. The [synthetic example](/cert/workflows/#add) uses `bundle.json`. In either case the key is relative to the inventory directory.
+Select one `critx.add-bundle/2` and its `critx.inventory/1` for `verify`, `analyze` or `validate`. Workflow writes `add-bundle.json`. The [synthetic example](/cert/workflows/#add) uses `bundle.json`. In either case the key is relative to the inventory directory.
 
 ```sh
-critx-cert verify add-bundle.json --input delivery/inventory.json --reader critx.add-bundle/1 --format json
+critx-cert verify add-bundle.json --input delivery/inventory.json --reader critx.add-bundle/2 --format json
 ```
 
-With a rooted MCP server, pass `{"operation":"verify","entry":"add-bundle.json","options":{"input":"delivery/inventory.json","reader":"critx.add-bundle/1"}}` to `critx_cert_evaluate`. Native validation in `report` checks the bundle contract alone. The three inventory-bound purposes evaluate seven required rows.
+With a rooted MCP server, pass `{"operation":"verify","entry":"add-bundle.json","options":{"input":"delivery/inventory.json","reader":"critx.add-bundle/2"}}` to `critx_cert_evaluate`. Native validation in `report` checks the bundle contract alone. The three inventory-bound purposes evaluate seven required rows.
 
 | Criterion | Passing condition |
 | --- | --- |
@@ -113,21 +113,23 @@ With a rooted MCP server, pass `{"operation":"verify","entry":"add-bundle.json",
 | `add-bundle-bindings` | Every delivery row and every bundle pin, including gate evidence and transformations, matches the original length and SHA-256. A supplied `infra_inventory` is a nonempty Wire inventory. Its entries resolve from its own directory and match the delivery rows and bytes. |
 | `add-policy-lock` | The bound `critx-guidelines.lock` version equals `policy_version` (at least `1.3.0`). The commit has 40 or 64 hexadecimal digits. Both `policy_sha256` and `inventory_sha256` have 64 lowercase hexadecimal digits. |
 | `add-assurance-argument` | The [GSN argument](/cert/assurance-cases/#add-argument) has valid structure, matching evidence and complete support. `trace_summary.unresolved_challenges` equals open challenges plus defeats of main-argument elements or relationships across all cases, plus non-approving critic verdicts. A successful rebuttal of a challenge resolves it. |
-| `add-repo-graph-freshness` | A graph with `complete: false` or any `omitted_sources` fails freshness and trace closure. Every file-backed node matches an inventoried original. Evaluated and forged annotations agree. The recomputed stale count, `stats.stale_annotations` when supplied and `trace_summary.stale_forged_notes` all equal zero. |
-| `add-trace-closure` | `requirements_total`, `implemented_count` and `verified_count` match distinct requirement IDs. A passing `CX-ADD-GRAPH-IMPACT` requires both incoming edge kinds for every requirement. |
+| `add-repo-graph-freshness` | The scan is complete, all required graph-impact pins agree with supplied originals, every citation matches and both the observed and declared stale counts are zero. |
+| `add-trace-closure` | The complete graph has at least one requirement. Distinct implementation and verification targets each cover the full requirement set. All three counts match the summary and no note is stale or missing its target. |
 | `add-gates-complete` | All six gates pass with a bounded claim and challenge evidence. Every `critx.critic-verdict/1` says `approve`. Every `critx.review/1` decodes and has no open blocking remarks. |
 
-**Graph originals.** Workflow's `critx.repo-graph/1` carries `workspace_name`, `stats`, `nodes`, `edges` and optional `subsystems` and `annotations`. File bindings live on `nodes` entries, each carrying `id`, `kind` (`package`, `module`, `test`, `contract`, `requirement`, `gsn_goal`, `gsn_solution` or `subsystem`) and `label`. For every `path` paired with `sha256` (64 lowercase hexadecimal digits, optionally prefixed by `sha256:` on GSN solutions), CERT verifies the delivered bytes and any `byte_len`; a location alone can identify a promoted test, requirement or GSN goal.
+**Graph originals.** Foundation resolves a canonical `critx.repo-graph/2` with an optional canonical `critx.repo-graph-overlay/1` for the same workspace. The observed graph supplies the source bindings, targets and requirement edges. Overlay inputs resolve to exact files or subtrees of that snapshot. CERT checks the graph, selected overlay, source files and citation originals against both the inventory and the evidence of `CX-ADD-GRAPH-IMPACT`. It never searches a working tree for missing files.
 
-**Trace edges.** Each edge has an `id`, `from`, `to` and `kind`, with optional `detail`. Workflow's scanner emits `implements_requirement` from a module and `verifies_requirement` from a test or module. Both target a distinct `requirement` node. Dangling endpoints, self-loops and invalid source kinds fail the trace check. Repeated links to the same requirement count once per kind.
+**Trace and annotation checks.** Only observed module implementations and module or test verifications count toward requirement coverage. Multiple edges to the same requirement count once per kind. Structural coverage supplies no test result. Foundation compares each annotation binding with the current source digest or defining row, including a build target’s profile and features. Unbound notes supply commentary. Stale notes and missing targets each contribute one to `stale_overlay_notes`.
 
-**Forged notes.** The optional `critx.repo-graph-forge/1` overlay contains `subsystems`, `annotations` and `links`; each annotation names an existing node by `target_id` with `author` (`human` or `agent`), `summary` and optional `role`, `invariants` and `bound_sha256`. Its embedded graph entry preserves those fields while adding `status` and optional `current_sha256`, and CERT inspects graph annotations even when no overlay file is bound. A `fresh` note requires matching target and original digests, `unbound` carries no digest binding, and `stale` or `target_missing` fails freshness.
+**Cited bytes.** Each `SessionSpanRef` names an inventory key, a zero-based byte offset, a positive length and the SHA-256 of that exact slice. The end is exclusive and may equal the file length. CERT checks the full original before the slice and records each key, interval and outcome in `options.graph_citations`. For a chunked capture, include the full `captures/<manifest-sha256>/raw` pin in the inventory and gate. Under the same prefix supply `manifest` and one `chunks/<chunk-sha256>` body per distinct digest. CERT checks the manifest identity and origin, copies each chunk occurrence in order and verifies the total length and full raw SHA-256 before reading any span.
+
+**Inclusive limits.** See `limits.examination.add` in capabilities. Graphs admit 16 MiB and overlays 4 MiB. The bundle, graph and overlay each consume one parsed tree from the shared node budget. Each distinct interval admits 1–16,384 bytes, with 64 MiB total range work. A capture manifest admits 128 KiB and 1–10,000 messages. Each chunk admits 256 KiB and a reconstructed stream admits 64 MiB within the artifact budget. Transport limits still apply.
 
 **Gates.** `CX-ADD-CLAIM-FIRST` needs a developed, supported root with a reachable context and assumption. `CX-ADD-CHALLENGE` needs zero unresolved challenges and at least one GSN challenge, approving critic verdict or review with one or more judgments, all clean. Accepting or deferring a blocking remark leaves it open. Supply the origin inventories and originals needed to check closure. Blocking remarks affect the gate separately from the challenge count. The other gates are `CX-ADD-GRAPH-IMPACT`, `CX-ADD-TRANSFORM`, `CX-ADD-SEPARATION` and `CX-ADD-BUNDLE-GATE`.
 
 Read `options.supplied_reviews` alongside `options.challenge_basis`. An approving verdict or clean review supplies `review_backed` evidence. A GSN challenge alone yields `gsn_only`. With neither, the basis is `none`. If the bundle lists no reviews, CERT checks only the argument for challenge evidence. A passing gate in that case establishes no review of the candidate.
 
-A missing original, unlisted file-backed source or justified deferral yields `Unknown` unless a failure takes precedence. A mismatch or missing or unmet gate yields `Fail`. Either outcome exits `1`. Missing delivery inventory, invalid bundle contracts and authority claims cause refusal (exit `2`).
+A missing body or chunk and a justified deferral yield `Unknown`. A conflicting pin, missing required gate evidence or contradicted summary yields `Fail` even if other originals are missing. Either outcome exits `1`. Malformed records, incompatible workspaces, duplicate or invalid ranges, exceeded limits and authority claims cause refusal (exit `2`).
 
 Compare lock pins against your independently selected policy and examine [transformation receipts](/cert/transformation-receipts/) separately when their contents matter. These checks do not establish reviewer independence, domain acceptance or release authority.
 

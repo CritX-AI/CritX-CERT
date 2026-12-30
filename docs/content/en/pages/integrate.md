@@ -43,7 +43,7 @@ exit $LASTEXITCODE
 Use PowerShell 7.4+ for `>` stdout redirection on Windows; Windows PowerShell 5.1 and PowerShell 7.0–7.3 transcode redirected text and alter canonical SHA-256 digests.
 
 3. Archive `case-result.json` as a build artifact on both exit `0` (all required obligations passed) and exit `1` (examination completed with unmet or unknown rows). On exit `2`, inspect stderr: if a write or flush error occurred, discard `case-result.json` (`CX-DOC-DIAG-EXIT`); otherwise retain the JSON refusal record and repair the invocation.
-4. When a CI dashboard expects JUnit XML, run a second presentation pass with `--format junit` on the same staged originals after checking that exit status is `0` or `1` (refusals on exit `2` always emit JSON) and keep `case-result.json` as the canonical evidence record. Pair the case gate with [discovery-backed test reconciliation](/cert/workflows/#ci) (`critx.test-discovery/1`), generated `critx-cert-policy/1` checks, `critx.workload-review/2` verification, or a full `critx.add-bundle/1` handoff gate as your pipeline advances along the [stepwise adoption path](/cert/workflows/#stepwise-adoption).
+4. When a CI dashboard expects JUnit XML, run a second presentation pass with `--format junit` on the same staged originals after checking that exit status is `0` or `1` (refusals on exit `2` always emit JSON) and keep `case-result.json` as the canonical evidence record. Pair the case gate with [discovery-backed test reconciliation](/cert/workflows/#ci) (`critx.test-discovery/1`), generated `critx-cert-policy/1` checks, `critx.workload-review/2` verification, or a full `critx.add-bundle/2` handoff gate as your pipeline advances along the [stepwise adoption path](/cert/workflows/#stepwise-adoption).
 
 ## Gate generated policies, test discovery, and ADD bundles offline
 
@@ -54,7 +54,7 @@ critx-cert audit delivery/inventory.json --format json > audit-result.json
 critx-cert test suite.xml --input delivery/inventory.json --reader junit --discovery discovery.json --format json > test-result.json
 critx-cert assess --input delivery/inventory.json --policy policy.json --format json > policy-result.json
 critx-cert verify review.json --input delivery/inventory.json --reader critx.workload-review/2 --format json > workload-result.json
-critx-cert verify add-bundle.json --input delivery/inventory.json --reader critx.add-bundle/1 --format json > bundle-result.json
+critx-cert verify add-bundle.json --input delivery/inventory.json --reader critx.add-bundle/2 --format json > bundle-result.json
 ```
 
 Feed the resulting `critx.examination/1` and `critx.test-discovery/1` JSON files back into `critx-workflow repo-graph` or `critx-workflow add status` during authoring when engineers want obligation pass, unknown, and fail counts summarized beside requirement-to-test trace edges.

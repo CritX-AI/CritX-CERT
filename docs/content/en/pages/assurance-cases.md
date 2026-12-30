@@ -53,7 +53,7 @@ Check the challenge count in an ADD handoff
 1. From the CERT checkout, examine the [ADD handoff](/cert/reference/#add-bundle). Expect exit `0`, a passing `add-assurance-argument` row and zero unresolved challenges. On exit `1`, compare the declared count with open GSN challenges, defeats of the main argument and non-approving critic verdicts. For a set, count each member once. On exit `2`, correct the indicated bundle or inventory error.
 
    ```sh
-   critx-cert analyze bundle.json --input examples/add-bundle/inventory.json --reader critx.add-bundle/1 --format text
+   critx-cert analyze bundle.json --input examples/add-bundle/inventory.json --reader critx.add-bundle/2 --format text
    ```
 
 2. Trace the root goal against the same inventory. Expect exit `0`, context `C1`, assumption `A1` and a passing `completeness` row. On exit `1`, inspect unsupported goals and restore missing evidence. The Solution path `../checks/boundary.txt` starts in the case directory. On exit `2`, check the case key relative to the inventory and the focus ID.
