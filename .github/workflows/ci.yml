@@ -1,4 +1,4 @@
-# Push ci/<all|linux|windows|macos>/<name> or dispatch with a target.
+# Pushes and pull requests to main run every system. Push ci/<all|linux|windows|macos>/<name> or dispatch with a target.
 # Tested: Linux x86_64 (kernel 7.3, glibc 2.44); Windows 11 x64 build 26200;
 # macOS 27 on Apple silicon. The suite uses Rust 1.100.1.
 # ubuntu-26.04 runs an x64 Arch container with glibc 2.44 on the host kernel.
@@ -9,7 +9,9 @@
 name: Native suite checks
 on:
   push:
-    branches: ["ci/all/**", "ci/linux/**", "ci/windows/**", "ci/macos/**"]
+    branches: [main, "ci/all/**", "ci/linux/**", "ci/windows/**", "ci/macos/**"]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
     inputs:
       targets:
@@ -20,8 +22,8 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: ci-${{ github.ref }}-${{ inputs.targets }}
-  cancel-in-progress: true
+  group: ci-${{ github.ref }}-${{ github.ref == 'refs/heads/main' && github.run_id || github.event.pull_request.head.sha || inputs.targets || github.event_name }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 defaults:
   run:
@@ -38,6 +40,7 @@ env:
 jobs:
   providers:
     if: >-
+      github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
       (github.event_name == 'workflow_dispatch' && contains(fromJSON('["all","linux","windows","macos"]'), inputs.targets)) ||
       (github.event_name == 'push' && (startsWith(github.ref, 'refs/heads/ci/all/') || startsWith(github.ref, 'refs/heads/ci/linux/') ||
       startsWith(github.ref, 'refs/heads/ci/windows/') || startsWith(github.ref, 'refs/heads/ci/macos/')))
@@ -149,6 +152,7 @@ jobs:
     needs: providers
     timeout-minutes: 90
     if: >-
+      github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
       (github.event_name == 'workflow_dispatch' && (inputs.targets == 'all' || inputs.targets == 'linux')) ||
       (github.event_name == 'push' && (startsWith(github.ref, 'refs/heads/ci/all/') || startsWith(github.ref, 'refs/heads/ci/linux/')))
     name: ${{ matrix.target }}
@@ -347,6 +351,7 @@ jobs:
     needs: providers
     timeout-minutes: 90
     if: >-
+      github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
       (github.event_name == 'workflow_dispatch' && (inputs.targets == 'all' || inputs.targets == 'macos')) ||
       (github.event_name == 'push' && (startsWith(github.ref, 'refs/heads/ci/all/') || startsWith(github.ref, 'refs/heads/ci/macos/')))
     name: ${{ matrix.target }}
@@ -367,6 +372,7 @@ jobs:
     needs: providers
     timeout-minutes: 90
     if: >-
+      github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
       (github.event_name == 'workflow_dispatch' && (inputs.targets == 'all' || inputs.targets == 'windows')) ||
       (github.event_name == 'push' && (startsWith(github.ref, 'refs/heads/ci/all/') || startsWith(github.ref, 'refs/heads/ci/windows/')))
     name: ${{ matrix.target }}
