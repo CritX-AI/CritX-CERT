@@ -11,21 +11,24 @@ use std::collections::BTreeMap;
 const BUNDLE: &[u8] = include_bytes!("../../../examples/add-bundle/bundle.json");
 const GRAPH: &[u8] = include_bytes!("../../../examples/add-bundle/repo-graph.json");
 const OVERLAY: &[u8] = include_bytes!("../../../examples/add-bundle/overlay.json");
+const TAIL: &[u8] = b"\":1}]";
+const CHUNK_BYTES: usize = 256 * 1024;
+
+enum Capture<'a> {
+    Manifest(&'a [u8]),
+    Chunk(&'a [u8]),
+}
 
 pub fn exercise(bytes: &[u8]) {
     match bytes.split_first() {
         Some((b'G', graph_bytes)) => graph(graph_bytes),
         Some((b'O', overlay)) => run(None, GRAPH, overlay, None),
-        Some((b'M', manifest)) => run(None, GRAPH, OVERLAY, Some((manifest, b"[{\"id"))),
-        Some((b'C', chunk)) => run(
-            None,
-            GRAPH,
-            OVERLAY,
-            Some((
-                &include_bytes!("../../corpus/add_bundle/manifest")[1..],
-                chunk,
-            )),
-        ),
+        Some((b'M', manifest)) => run(None, GRAPH, OVERLAY, Some(Capture::Manifest(manifest))),
+        Some((b'C', chunk)) => {
+            // Preserve a one-byte overrun and the empty chunk as invalid inputs.
+            let chunk = &chunk[..chunk.len().min(CHUNK_BYTES + 1)];
+            run(None, GRAPH, OVERLAY, Some(Capture::Chunk(chunk)));
+        }
         _ => run(Some(bytes), GRAPH, OVERLAY, None),
     }
 }
@@ -38,7 +41,7 @@ fn pin(key: &str, body: &[u8]) -> Bytes {
     Bytes::of(Key::parse(key).unwrap(), body)
 }
 
-fn run(bundle: Option<&[u8]>, graph: &[u8], overlay: &[u8], capture: Option<(&[u8], &[u8])>) {
+fn run(bundle: Option<&[u8]>, graph: &[u8], overlay: &[u8], capture: Option<Capture<'_>>) {
     let limits = Limits::default();
     let mut files: BTreeMap<String, Vec<u8>> = BTreeMap::from([
         ("repo-graph.json".into(), graph.to_vec()),
@@ -61,20 +64,42 @@ fn run(bundle: Option<&[u8]>, graph: &[u8], overlay: &[u8], capture: Option<(&[u
         ),
     ]);
     let mut omit = None;
-    if let Some((manifest, chunk)) = capture {
-        let prefix = format!("captures/{}", sha256_hex(manifest));
+    let mut expect_match = false;
+    if let Some(capture) = capture {
+        let chunk = match capture {
+            Capture::Manifest(_) => b"[{\"id".as_slice(),
+            Capture::Chunk(chunk) => chunk,
+        };
+        let bytes = [chunk, TAIL].concat();
+        let manifest = match capture {
+            Capture::Manifest(body) => body.to_vec(),
+            Capture::Chunk(_) => {
+                expect_match = (1..=CHUNK_BYTES).contains(&chunk.len());
+                canonical_value_bytes(&json!({
+                    "format":"critx.context.capture/1",
+                    "origin":{"installation":"example","subject":{"id":"sample","kind":"session"}},
+                    "raw_sha256":sha256_hex(&bytes), "bytes":bytes.len(), "messages":1,
+                    "chunks":[{"id":sha256_hex(chunk),"bytes":chunk.len()},
+                              {"id":sha256_hex(TAIL),"bytes":TAIL.len()}]
+                }))
+                .unwrap()
+            }
+        };
+        let prefix = format!("captures/{}", sha256_hex(&manifest));
         let raw = format!("{prefix}/raw");
-        files.insert(raw.clone(), br#"[{"id":1}]"#.to_vec());
-        files.insert(format!("{prefix}/manifest"), manifest.to_vec());
-        for body in [chunk, b"\":1}]"] {
+        files.insert(format!("{prefix}/manifest"), manifest);
+        for body in [chunk, TAIL] {
             files.insert(
                 format!("{prefix}/chunks/{}", sha256_hex(body)),
                 body.to_vec(),
             );
         }
+        // Every nonempty mutation contributes one byte to the crossing span.
+        let offset = chunk.len().saturating_sub(1);
         let mut note: Value = serde_json::from_slice(OVERLAY).unwrap();
-        note["annotations"][0]["citations"] = json!([{"source_key":raw,"byte_offset":4,
-            "byte_len":2,"sha256":sha256_hex(b"d\"")}]);
+        note["annotations"][0]["citations"] = json!([{"source_key":raw,"byte_offset":offset,
+            "byte_len":2,"sha256":sha256_hex(&bytes[offset..offset+2])}]);
+        files.insert(raw.clone(), bytes);
         files.insert("overlay.json".into(), canonical_value_bytes(&note).unwrap());
         omit = Some(raw);
     }
@@ -129,7 +154,11 @@ fn run(bundle: Option<&[u8]>, graph: &[u8], overlay: &[u8], capture: Option<(&[u
             ViewId::Delivery,
             ArtifactSet::new(&artifacts, limits.artifacts).unwrap(),
         );
-        examine(Purpose::Verify, &selection, views, &limits).and_then(|e| e.canonical_bytes())
+        let result = examine(Purpose::Verify, &selection, views, &limits);
+        if expect_match {
+            assert!(result.as_ref().is_ok_and(|e| e.complete()));
+        }
+        result.and_then(|e| e.canonical_bytes())
     };
     assert_eq!(read(), read());
 }
