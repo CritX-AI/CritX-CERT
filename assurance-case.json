@@ -1011,11 +1011,11 @@
         },
         {
           "path": "docs/content/en/pages/examples/cfs-monitor.md",
-          "sha256": "sha256:a1aabfb230f5701adc2c0c46e5c736908bb579ec51d634c75fd348188878c7a0"
+          "sha256": "sha256:6ba72de6f47307d4229926acd6d8de8fee2cd447fa353f7d4fbe98661cbcaeaa"
         },
         {
           "path": "docs/content/en/pages/examples/fprime-health.md",
-          "sha256": "sha256:95d3081b4fa2ece2ff70807b26431f3b8d9e61cfa52903609c3aa6fa8ced759a"
+          "sha256": "sha256:fdd438603c298ec81d9dc8d08d7632140b438e78863ff6f127fdd1f7076959b9"
         },
         {
           "path": "docs/content/en/pages/examples/isolette.md",
@@ -1023,7 +1023,7 @@
         },
         {
           "path": "docs/content/en/pages/examples/medical.md",
-          "sha256": "sha256:ba7debff3024447efee1374cf3f5dbb2fb178c885d9fa96c2a47b12e0aeb6fb2"
+          "sha256": "sha256:2f10f23152374343142350185486a7c4dafded340a3159ba8f2c695cb66bf0cb"
         },
         {
           "path": "docs/content/en/pages/examples/satellite.md",
@@ -1031,7 +1031,7 @@
         },
         {
           "path": "docs/content/en/pages/examples/score-delivery.md",
-          "sha256": "sha256:1ee9b57818710ad58af4d79f74ee45e580cc693ef3d65daf186bff2e6c0c094b"
+          "sha256": "sha256:0bf1842d0e585f5a77691c5c1d18a22eab666632e3efc7232f74a5d394cf057c"
         },
         {
           "path": "docs/content/en/pages/explore.md",
