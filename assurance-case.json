@@ -6,8 +6,8 @@
     "subject": "CritX CERT 0.3.0 inventory, handoff, packet, review, report, verification recipe, target measurement, instrumentation equivalence, run, archive, workload and assurance case examiners, the MCP transport and the CLI repeat command",
     "root_goal": "G1",
     "revision": {
-      "number": 16,
-      "predecessor_sha256": "sha256:e3b0b596a6a992c4b91a46e384d1d7fed8e913b6a73d4719e01469681fcdf652"
+      "number": 17,
+      "predecessor_sha256": "sha256:34cfc2bf08d1310052d6ee34a4c550c29ab73f063f4595a80130dd5c5880947b"
     },
     "modules": []
   },
@@ -893,7 +893,7 @@
       "kind": "solution",
       "evidence": {
         "path": "docs/artifact-catalog.json",
-        "sha256": "sha256:a9b7bb102a0724ff9b2f32b7d1292e60454e83f5ea6d04112b8d7489332054ae",
+        "sha256": "sha256:1beb64d44691ae85ade8a45a12f34db88033a10fe784afe8c060e50366840f1b",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
@@ -1085,7 +1085,7 @@
         },
         {
           "path": "docs/content/en/pages/product-case.md",
-          "sha256": "sha256:cf29090cf04c4875cd73ed3d876ea180acb55c31e0d2ff62750cd5d8fcb32a2c"
+          "sha256": "sha256:7cfee91971bc98e1828cdfd61c26208e879eae0be69b1b09b948b0d34f0c8aac"
         },
         {
           "path": "docs/content/en/pages/reference.md",
@@ -1109,7 +1109,7 @@
         },
         {
           "path": "docs/content/en/pages/transformation-receipts.md",
-          "sha256": "sha256:c49797919ade801495830307d0b277974c8fed81e4fe16d7d0dcb17e6575ef99"
+          "sha256": "sha256:7288784fe2b29cee73deb7f084137fd401389222502d41140016fb9b86812b52"
         },
         {
           "path": "docs/content/en/pages/workflows.md",
@@ -1117,7 +1117,7 @@
         },
         {
           "path": "examples/README.md",
-          "sha256": "sha256:6d4adec12008395a02a9454fd8f863fc2151a36ccf650f843a1c227c6cb4785e"
+          "sha256": "sha256:9dda57de2305959e8bebdfb0e8dfabf52e54f9e8721a9299304082049a58b9b4"
         },
         {
           "path": "examples/report-inputs/prepare.py",
@@ -1145,7 +1145,7 @@
       "cites": [
         {
           "path": ".github/workflows/ci.yml",
-          "sha256": "sha256:51553d7f4899f38617aedc98ca70ee454f81fffdd60a2e3b9839f2d13581549f"
+          "sha256": "sha256:f901c913770c1448a19bd93cf60ca89df7c561ab9068415f4c475b56a782a3ed"
         },
         {
           "path": "Cargo.lock",
