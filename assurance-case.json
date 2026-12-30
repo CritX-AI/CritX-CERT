@@ -40,7 +40,7 @@
     {
       "id": "J1",
       "kind": "justification",
-      "statement": "CLI and MCP frontends share one pure examiner kernel. The 26 bounded Kani harnesses in proofs/results.md verify Linux x86_64 attestation (unwind 4), promotion (unwind 6), logical-error (unwind 22 for negation), and admission kernels; parsers and cryptographic signatures are outside those harnesses.",
+      "statement": "CLI and MCP frontends share one pure examiner kernel. The 29 bounded Kani harnesses in proofs/results.md cover seven groups of kernels on Linux x86_64. They check attestation (unwind 4), promotion (unwind 6), logical-error propagation (unwind 22 for negation), admission and the three ADD kernels for outcome precedence, chunk pins and crossing-span copies (unwind 1 each). Parsers and cryptographic signatures are outside those harnesses.",
       "status": "supported",
       "undeveloped": false,
       "uninstantiated": false
@@ -314,7 +314,7 @@
       "uninstantiated": false,
       "evidence": {
         "path": "src/add_bundle.rs",
-        "sha256": "sha256:93d19db069f9630b3ad348f05c57150ef0fe95c0405dd15e085df82c30e52227",
+        "sha256": "sha256:a8a436a3a464eee993e87223de550f7a824a3f541339c701e60954fd1dce7c4a",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
@@ -329,7 +329,7 @@
       "uninstantiated": false,
       "evidence": {
         "path": "src/add_bundle/capture.rs",
-        "sha256": "sha256:523b4566ddf4690a9eb6d37b8099d6c07d70b795e59f2d7e4be9a4a07546dfe0",
+        "sha256": "sha256:73ffdbadccae7fd0b805206edcd6ceb9eee507385c54d43a32db37001a348ad1",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
@@ -344,7 +344,7 @@
       "uninstantiated": false,
       "evidence": {
         "path": "tests/add_bundle.rs",
-        "sha256": "sha256:28c961bf97ee88797c7b9c973d9fd0859102d1df2e6cb6ba1a1899bc3fe3c041",
+        "sha256": "sha256:00b9ccec94d0f84e766ecf838aca7f01e526c613c2a1ad6fe3b3aa5f16ad723b",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
@@ -359,7 +359,7 @@
       "uninstantiated": false,
       "evidence": {
         "path": "src/add_bundle.rs",
-        "sha256": "sha256:93d19db069f9630b3ad348f05c57150ef0fe95c0405dd15e085df82c30e52227",
+        "sha256": "sha256:a8a436a3a464eee993e87223de550f7a824a3f541339c701e60954fd1dce7c4a",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
@@ -893,7 +893,7 @@
       "kind": "solution",
       "evidence": {
         "path": "docs/artifact-catalog.json",
-        "sha256": "sha256:a2f4fdbd4a834c63264e092a0fac394c51387c9b0655299e0420d0589b93b099",
+        "sha256": "sha256:e3502ee2d1ad0592cb04b8bbc411ea957781b5a199bbeebda470d4f9520f82e9",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
@@ -909,7 +909,7 @@
       "cites": [
         {
           "path": "docs/requirements.md",
-          "sha256": "sha256:76c054ddc9f5f3533c072e831e33cc7c540c86754f9fb9568516398bbdb75346"
+          "sha256": "sha256:d671a59aa772aa64e280a6d8cc6b620973a50c4b3e87186abde98b0afcea16f4"
         },
         {
           "path": "examples/instrumentation-equivalence/coverage.jsonl",
@@ -1085,11 +1085,11 @@
         },
         {
           "path": "docs/content/en/pages/product-case.md",
-          "sha256": "sha256:916377996c58539e525df2c3b8fb62c203e2122eb8f81a94b0ed0ae2cee8c07d"
+          "sha256": "sha256:ec77bdec0232f7d2278b6be3d6b3339ca936742b2f9d6295fac32b351d946d82"
         },
         {
           "path": "docs/content/en/pages/reference.md",
-          "sha256": "sha256:e4967f13b92fa68e2ce3309da198fa1240545c9fb6292a4e26d1d1f0e07da4e7"
+          "sha256": "sha256:1dbae5d7291cbf7224606ba5d41ba94f184b0df84cc08c1fb782c524ee9d0b7a"
         },
         {
           "path": "docs/content/en/pages/repeat-verification.md",
@@ -1173,15 +1173,19 @@
         },
         {
           "path": "fuzz/src/readers/add_bundle.rs",
-          "sha256": "sha256:32f1a99fc346ec43f4b3e7f5333ac23818d81a45620d430d3ac45d5ec063b8ea"
+          "sha256": "sha256:3331858c10683d1ce2f5457cc72b60dcf29bb8f5c29d13f0689d8fe07d7d9e42"
+        },
+        {
+          "path": "proofs/lean/CertKernels.lean",
+          "sha256": "sha256:cf11174fcb54af2f82ddd2a0713c01d66049deee189276bf8c6cb3a56c08aa5f"
         },
         {
           "path": "proofs/results.md",
-          "sha256": "sha256:8d0caafeb25ea0ba0baaba402dfdaeb26108c4bca124d40f5adc6a5f52b9d6a9"
+          "sha256": "sha256:0462396468b2b2732c648ebe1b199f52c58cf0a58cdf3a3b153282580632d741"
         },
         {
           "path": "src/kernels.rs",
-          "sha256": "sha256:48d9542069d5bf4a40334828386870ea226b956182ece0431ed9cffe2ad63b69"
+          "sha256": "sha256:3f25f20cc69c8e2b60cc6605a4686e98a1a4167c45b01d40201b799421427e5b"
         }
       ],
       "statement": "AC-13-1 and AC-13-2 concern supplied ADD v2 originals under the pinned Foundation readers. The worked handoff uses synthetic data. Bounded proofs cover selected decisions and a short symbolic copy. The independent Lean model establishes no correspondence to Rust. Fuzzing samples mutations and cannot guarantee rejection of every invalid input.",

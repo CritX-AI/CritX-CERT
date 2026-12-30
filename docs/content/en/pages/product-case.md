@@ -20,7 +20,7 @@ The gate checks the case and cited files against size and digest limits, stages 
 
 ## What revision 15 covers
 
-Revision 15 contains 6 counter-goals and 42 solutions. The case binds 38 distinct evidence files and 59 context citations. Begin at `G24` to distinguish repeated host checks from target measurements — for example, a missing duration leaves timing unknown without cancelling an observed budget breach — and follow `G25` for the interface and binding checks shared by both observation readers.
+Revision 15 contains 6 counter-goals and 42 solutions. The case binds 38 distinct evidence files and 60 context citations. Begin at `G24` to distinguish repeated host checks from target measurements — for example, a missing duration leaves timing unknown without cancelling an observed budget breach — and follow `G25` for the interface and binding checks shared by both observation readers.
 
 For an ADD delivery, follow `G14` to `G13`. The challenge `CG-ADD1` asks whether a matching inventory can hide a changed source or citation. `Sn14` checks the graph and overlay against each original. `Sn42` covers reconstruction when the delivery carries chunks. A missing chunk leaves the citation unknown. A conflicting digest fails the check even if the outer inventory matches. `Sn15` links to the adversarial tests and `C5` states the proof limits.
 
@@ -49,7 +49,7 @@ The measurement challenge `CG10` tests the inference behind `G20`. The [simulati
 ## Verify CERT's product case offline
 
 1. [Open the product case in the catalog explorer](/cert/artifacts/explore/cert-product-case/) and locate the `Sn22` binding for `tests/verification.rs`.
-2. From the CERT checkout, bind `assurance-case.json` and its 97 cited originals in a [local `critx.inventory/1` manifest](/cert/inputs/#local-inventory), then run the standalone case check and focused trace.
+2. From the CERT checkout, bind `assurance-case.json` and its 98 cited originals in a [local `critx.inventory/1` manifest](/cert/inputs/#local-inventory), then run the standalone case check and focused trace.
 
 ```sh
 critx-cert assurance-case-check assurance-case.json --input inventory.json --gsn G17 --format text
