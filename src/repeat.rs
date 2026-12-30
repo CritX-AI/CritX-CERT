@@ -388,7 +388,7 @@ fn fresh(
 }
 
 fn compare(recorded: &StepResult, fresh: &StepResult) -> (bool, Vec<Value>) {
-    let mut same = true;
+    let mut same = recorded.outputs.len() == fresh.outputs.len();
     let mut outputs = Vec::new();
     for (old, new) in recorded.outputs.iter().zip(&fresh.outputs) {
         let matched = old.semantic_sha256.is_some() && old.semantic_sha256 == new.semantic_sha256;

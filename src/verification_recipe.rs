@@ -751,7 +751,7 @@ impl Inspection<'_> {
         b: &Bytes,
         coverage: &mut Coverage,
     ) -> ExamResult<Sha256Hex> {
-        let p = ProofReceipt::decode(self.set.bind_bytes(b)?, self.limits)?;
+        let mut p = ProofReceipt::decode(self.set.bind_bytes(b)?, self.limits)?;
         let originals: BTreeSet<_> = step
             .inputs
             .iter()
@@ -803,15 +803,11 @@ impl Inspection<'_> {
         if step.strength != Strength::V5 && spec.role != "agreement" {
             coverage.properties.extend(p.theorems.iter().cloned());
         }
-        Ok(sha256_hex(&critx_wire::canonical_json_bytes(&(
-            &p.statement,
-            &p.model,
-            &p.inputs,
-            &p.theorems,
-            &p.assumptions,
-            &p.tool,
-            &p.effective_configuration,
-        ))?))
+        // Keep the entire receipt, including domain bounds and configuration.
+        // A replay necessarily runs at a different time.
+        p.execution.started_at_ms = None;
+        p.execution.completed_at_ms = None;
+        Ok(sha256_hex(&critx_wire::canonical_json_bytes(&p)?))
     }
 }
 

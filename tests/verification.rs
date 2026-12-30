@@ -1119,6 +1119,63 @@ printf '\n' > out/fresh
 #[cfg(all(unix, feature = "cli"))]
 /// Verifies: AC-14-4
 #[test]
+fn repeat_preserves_proof_bounds_but_ignores_execution_time() {
+    for (field, exit) in [("time", 0), ("bounds", 1)] {
+        let (files, recipe) = transfer_package("none");
+        let (from, to) = if field == "time" {
+            (
+                r#""completed_at_ms":2"#.to_owned(),
+                r#""completed_at_ms":3"#.to_owned(),
+            )
+        } else {
+            (
+                artifact("limit-1").to_string(),
+                artifact("limit-16").to_string(),
+            )
+        };
+        let product = |key: &str| {
+            String::from_utf8(files[key].clone())
+                .unwrap()
+                .replace(&from, &to)
+        };
+        let mut run = Run::new(&format!(
+            "printf '%s' '{}' > out/fresh\nprintf '%s' '{}' > out/agreement\n/bin/cat checks > out/checks",
+            product("result"),
+            product("agreement")
+        ));
+        run.tool = run.tool.replacen("ctest=", "lean=", 1);
+        run.recipe = recipe;
+        for (k, v) in files {
+            std::fs::write(run.dir.0.join("originals").join(k), v).unwrap();
+        }
+        let result = run.run(&["--allow-exec", "--tool", &run.tool], exit);
+        let step = &result["options"]["steps"][0];
+        assert_eq!(step["outputs_complete"], true);
+        assert_eq!(
+            step["verdict"],
+            if exit == 0 {
+                "IndependentParity"
+            } else {
+                "ParityMismatch"
+            }
+        );
+        for i in [0, 1] {
+            let output = &step["outputs"][i];
+            assert_ne!(
+                output["recorded"]["binding"]["sha256"],
+                output["fresh"]["binding"]["sha256"]
+            );
+            assert_eq!(
+                output["recorded"]["semantic_sha256"] == output["fresh"]["semantic_sha256"],
+                exit == 0
+            );
+        }
+    }
+}
+
+#[cfg(all(unix, feature = "cli"))]
+/// Verifies: AC-14-4
+#[test]
 fn repeat_distinguishes_tool_pin_from_exit_status() {
     for (script, exit, execution, verdict) in [
         ("exit 0", 0, "clean", "IndependentParity"),

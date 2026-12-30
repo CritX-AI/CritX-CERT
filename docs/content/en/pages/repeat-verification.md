@@ -161,6 +161,8 @@ Omit `--step` to repeat every step in recipe order. Supply one `--tool DRIVER=AB
 
 CERT verifies the full inventory before copying files. It leaves fresh destinations absent and checks input digests again after the process exits. Omit `--work-dir` to discard the temporary copy. A retained directory must be new or empty and outside the inventory directory. Multiple steps use separate numbered subdirectories.
 
+For proof receipts, the semantic digest includes the effective configuration and every binding in `execution.bounds`. Changing a bound prevents parity even when both runs prove the same theorem. Only the execution start and completion timestamps are omitted from this comparison.
+
 The CLI invokes the selected tool directly with a cleared environment, C locale, UTC and isolated home and temporary directories. The recipe’s environment allowlist imports no ambient values. CERT never searches `PATH` for a driver. The copied directory isolates files during normal tool use. The executable, its handling of arguments and any project code it runs have the caller’s host privileges. Use a trusted runner appropriate for that code.
 
 | Exit | Result | What to inspect |
