@@ -17,7 +17,7 @@ Each design decision (DD) groups the acceptance criteria (AC) cited by CERT test
 | ID | Shall | Acceptance | Strength |
 | --- | --- | --- | --- |
 | AC-04-2 | Auditing a flat inventory shall report bodies by key without opening unselected packet references. | `critx-cert::acceptance::ac04_2_ac11_2_inventory_is_flat` checks a missing key, a changed body and 254 matches including `docs/Review notes.md`. | ![](ranks/v2.svg) `V2` |
-| AC-04-3 | Validation shall distinguish baseline, judged attempt and delivery at the same logical path, refuse missing or mismatched originals, and withhold credit for the wrong required native kind. | `critx-cert::acceptance::ac04_3_views_and_selected_native` checks the foundation validator through CERT with separate views, a wrong native reader and an unsupported record revision. | ![](ranks/v2.svg) `V2` |
+| AC-04-3 | Validation shall distinguish baseline, judged attempt and delivery at the same logical path, refuse missing or mismatched originals, and withhold credit for the wrong required native kind. | `critx-cert::acceptance::ac04_3_views_and_selected_native` checks the foundation validator through CERT with separate views, a wrong native reader and an unsupported record revision. `critx-cert::examination::decision_reconciles_the_plans_normative_slots_even_after_a_rename` and `critx-cert::examination::recorded_pass_requires_every_cited_original` check policy slots and row citations across views. | ![](ranks/v2.svg) `V2` |
 
 ### DD-11 — Audit and assessment coverage
 

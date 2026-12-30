@@ -1099,7 +1099,9 @@ fn examine_selected(
                         else {
                             return Err(invalid("/results"));
                         };
-                        for key in analysis::decision_support(&d, views, limits, cache, &mut out)? {
+                        for key in analysis::decision_support(
+                            &d, views, &members, limits, cache, &mut out,
+                        )? {
                             examined.insert((edge.source.clone(), key));
                         }
                     }

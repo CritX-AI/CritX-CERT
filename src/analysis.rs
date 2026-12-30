@@ -3,9 +3,10 @@ use crate::examine::{invalid, unavailable};
 use crate::{
     ArtifactSet, Basis, BindingViews, Bytes, Code, ExamResult, Examination, Expected, FORMAT,
     FrozenCheck, Key, Limits, Outcome, RecordRef, Refusal, Selection, ViewId, examine, raw,
+    reference,
 };
 #[cfg(test)]
-use crate::{Purpose, SealedArtifact, reference};
+use crate::{Purpose, SealedArtifact};
 use critx_protocol as p;
 use p::review::route::{NoWitness, route_witnesses};
 use p::review::{Action, Resolution};
@@ -648,7 +649,8 @@ type Citation = (Key, critx_wire::Sha256Hex, u64);
 fn citation(rr: &RecordRef) -> Citation {
     (rr.key.clone(), rr.sha256.clone(), rr.byte_len)
 }
-type IndexedRows = BTreeMap<(String, String, critx_wire::Sha256Hex), bool>;
+type IndexedRows = BTreeMap<(String, String, critx_wire::Sha256Hex), Option<Vec<Bytes>>>;
+type Members<'a> = BTreeMap<&'a Key, (&'a Bytes, critx_wire::BodyStatus)>;
 struct IndexedExam {
     policy: Option<RecordRef>,
     profile: Option<RecordRef>,
@@ -860,63 +862,92 @@ fn check_hash(c: &FrozenCheck) -> ExamResult<critx_wire::Sha256Hex> {
         c,
     )?))
 }
-fn policy_sha256(bytes: &[u8], limits: &Limits) -> Option<String> {
-    let value = critx_wire::parse_bounded_json(bytes, limits.json).ok()?;
-    value
-        .as_object()?
-        .get("policy_sha256")?
-        .as_str()
-        .filter(|sha| !sha.is_empty())
-        .map(str::to_owned)
-}
-fn guidelines_policy_matches(
-    run_guidelines: &Bytes,
-    target_guidelines: &Bytes,
-    run_set: Option<&ArtifactSet<'_>>,
-    (delivery, baseline): (Option<&ArtifactSet<'_>>, Option<&ArtifactSet<'_>>),
+fn policy_sha256(
+    pin: &Bytes,
+    view: &ViewId,
+    views: &BindingViews<'_>,
+    cache: &mut SupportCache,
     limits: &Limits,
-) -> bool {
-    if run_guidelines == target_guidelines {
-        return true;
+) -> ExamResult<Option<critx_wire::Sha256Hex>> {
+    let Some(set) = views.sets.get(view) else {
+        return Ok(None);
+    };
+    if set.get(&pin.key).is_err() {
+        return Ok(None);
     }
-    let Some(old_raw) = run_set.and_then(|s| s.bind_bytes(run_guidelines).ok()) else {
-        return false;
+    let body = match cache.bind(&reference(pin, "bytes"), view, set) {
+        Ok(body) => body,
+        Err(e) if e.code == Code::Limit => return Err(e),
+        Err(_) => return Ok(None),
     };
-    let Some(new_raw) = delivery
-        .and_then(|s| s.bind_bytes(target_guidelines).ok())
-        .or_else(|| baseline.and_then(|s| s.bind_bytes(target_guidelines).ok()))
-    else {
-        return false;
+    let lock = match critx_wire::parse_bounded_json_with_budget(body, limits.json, &mut cache.nodes)
+    {
+        Ok(lock) => lock,
+        Err(error) => {
+            let error = Refusal::from(error);
+            return if error.code == Code::Limit {
+                Err(error)
+            } else {
+                Ok(None)
+            };
+        }
     };
-    matches!(
-        (policy_sha256(old_raw, limits), policy_sha256(new_raw, limits)),
-        (Some(old_sha), Some(new_sha)) if old_sha == new_sha
+    Ok(lock
+        .get("policy_sha256")
+        .and_then(serde_json::Value::as_str)
+        .and_then(|sha| critx_wire::Sha256Hex::parse(sha).ok()))
+}
+
+// The attempt's plan selects its own normative slot. A different file at the
+// current plan's path cannot replace a missing historical input.
+fn current_run_lock(
+    (key, run): (&Key, &p::Run),
+    (decision, target): (&p::Decision, &p::Plan),
+    current: Option<&critx_wire::Sha256Hex>,
+    entries: &BTreeMap<Key, Bytes>,
+    views: &BindingViews<'_>,
+    cache: &mut SupportCache,
+    limits: &Limits,
+) -> ExamResult<Option<Key>> {
+    let (Some(plan), Some(current)) = (&run.plan, current) else {
+        return Ok(None);
+    };
+    if run.selection.is_none() {
+        return Ok(None);
+    }
+    let historical;
+    let context = if plan == &decision.plan {
+        &target.context
+    } else {
+        let view = ViewId::Attempt(key.clone());
+        let Some(attempt) = views.sets.get(&view) else {
+            return Ok(None);
+        };
+        historical = cache.record(plan, &view, attempt, limits)?;
+        let p::Record::Plan(previous) = historical.as_ref() else {
+            return Err(invalid("/plan"));
+        };
+        &previous.context
+    };
+    let pin = &context.guidelines;
+    if context.profile != target.context.profile || entries.get(&pin.key) != Some(pin) {
+        return Ok(None);
+    }
+    let (view, _) = input_set(views, key)?;
+    Ok(
+        (policy_sha256(pin, view, views, cache, limits)?.as_ref() == Some(current))
+            .then(|| pin.key.clone()),
     )
 }
+
 fn verifier_inputs_current(
     c: &p::Criterion,
     plan: &p::Plan,
-    d: &p::Decision,
-    (run_key, run): (&Key, &p::Run),
-    (entries, snapshot): (&BTreeMap<Key, Bytes>, &BTreeMap<Key, Bytes>),
-    views: &BindingViews<'_>,
-    limits: &Limits,
+    run: &p::Run,
+    lock_key: &Key,
+    entries: &BTreeMap<Key, Bytes>,
+    snapshot: &BTreeMap<Key, Bytes>,
 ) -> bool {
-    let delivery = views.sets.get(&ViewId::Delivery);
-    let baseline = views.sets.get(&ViewId::Baseline(d.plan.key.clone()));
-    let run_set = input_set(views, run_key).ok().map(|(_, s)| s);
-    let guidelines_key = &plan.context.guidelines.key;
-    if let Some(run_guidelines) = entries.get(guidelines_key)
-        && !guidelines_policy_matches(
-            run_guidelines,
-            &plan.context.guidelines,
-            run_set,
-            (delivery, baseline),
-            limits,
-        )
-    {
-        return false;
-    }
     if let Some(run_profile) = entries.get(&plan.context.profile.key)
         && run_profile != &raw(&plan.context.profile)
     {
@@ -937,15 +968,7 @@ fn verifier_inputs_current(
         if run_entry == snap_entry {
             continue;
         }
-        if key == guidelines_key
-            && guidelines_policy_matches(
-                run_entry,
-                snap_entry,
-                run_set,
-                (delivery, baseline),
-                limits,
-            )
-        {
+        if key == lock_key && snap_entry == &plan.context.guidelines {
             continue;
         }
         return false;
@@ -959,6 +982,7 @@ fn verifier_inputs_current(
 pub(crate) fn decision_support(
     d: &p::Decision,
     views: &BindingViews<'_>,
+    members: &Members<'_>,
     limits: &Limits,
     cache: &mut SupportCache,
     out: &mut Examination,
@@ -969,6 +993,13 @@ pub(crate) fn decision_support(
         return Err(invalid("/plan"));
     };
     let snapshot = cache.inventory(&d.snapshot, Some(&ViewId::Delivery), set, limits)?;
+    let current = policy_sha256(
+        &plan.context.guidelines,
+        &ViewId::Baseline(d.plan.key.clone()),
+        views,
+        cache,
+        limits,
+    )?;
     let mut attempts = BTreeMap::new();
     let mut examined = BTreeSet::new();
     for result in d
@@ -1010,14 +1041,18 @@ pub(crate) fn decision_support(
                     let mut rows = IndexedRows::new();
                     for row in e.obligations.into_iter().filter(|r| r.required) {
                         if let Some(i) = row.check {
-                            *rows
+                            let evidence = rows
                                 .entry((
                                     row.criterion,
                                     row.target,
                                     hashes.get(i).ok_or_else(|| invalid("/checks"))?.clone(),
                                 ))
-                                .or_insert(true) &=
-                                row.outcome == Outcome::Pass && !row.evidence.is_empty();
+                                .or_insert_with(|| Some(Vec::new()));
+                            if row.outcome != Outcome::Pass || row.evidence.is_empty() {
+                                *evidence = None;
+                            } else if let Some(pins) = evidence {
+                                pins.extend(row.evidence);
+                            }
                         }
                     }
                     Some(IndexedExam {
@@ -1040,7 +1075,16 @@ pub(crate) fn decision_support(
                 };
                 let (view, inputs) = input_set(views, &rr.key)?;
                 let entries = cache.inventory(&run.inputs, Some(view), inputs, limits)?;
-                slot.insert((record, entries));
+                let lock_key = current_run_lock(
+                    (&rr.key, run),
+                    (d, plan),
+                    current.as_ref(),
+                    &entries,
+                    views,
+                    cache,
+                    limits,
+                )?;
+                slot.insert((record, entries, lock_key));
             }
         }
     }
@@ -1092,7 +1136,7 @@ pub(crate) fn decision_support(
         for check in &c.checks {
             for target in targets(c) {
                 let mut matched = false;
-                for (rr, (record, entries)) in &runs {
+                for (rr, (record, entries, lock_key)) in &runs {
                     let p::Record::Run(run) = record.as_ref() else {
                         return Err(invalid("/support"));
                     };
@@ -1111,28 +1155,44 @@ pub(crate) fn decision_support(
                     }
                     matched = true;
                     let index = (c.id.clone(), target.to_owned(), check_hash(&frozen)?);
-                    let inputs_current = verifier_inputs_current(
-                        c,
-                        plan,
-                        d,
-                        (&rr.key, run),
-                        (entries, &snapshot),
-                        views,
-                        limits,
-                    );
-                    let supported = run.outcome == p::Outcome::Completed
-                        && inputs_current
-                        && !exams.is_empty()
-                        && exams.iter().all(|(_, e)| {
-                            e.as_ref().is_some_and(|exam| {
-                                exam.policy.as_ref() == Some(&check.policy)
-                                    && exam
-                                        .profile
+                    let mut supported = run.outcome == p::Outcome::Completed
+                        && lock_key.as_ref().is_some_and(|key| {
+                            verifier_inputs_current(c, plan, run, key, entries, &snapshot)
+                        })
+                        && !exams.is_empty();
+                    for (_, exam) in &exams {
+                        let Some(pins) = exam
+                            .as_ref()
+                            .filter(|e| {
+                                e.policy.as_ref() == Some(&check.policy)
+                                    && e.profile
                                         .as_ref()
                                         .is_none_or(|prof| prof == &plan.context.profile)
-                                    && exam.rows.get(&index) == Some(&true)
                             })
+                            .and_then(|e| e.rows.get(&index))
+                            .and_then(Option::as_ref)
+                        else {
+                            supported = false;
+                            break;
+                        };
+                        cache.nodes = cache
+                            .nodes
+                            .checked_sub(pins.len())
+                            .ok_or_else(|| Refusal::new(Code::Limit, None, "/support/evidence"))?;
+                        // Protocol has bound the decision snapshot and this run's
+                        // inputs. Other delivery originals need a matching audit row.
+                        supported &= pins.iter().all(|pin| {
+                            if let Some(bound) = snapshot.get(&pin.key) {
+                                bound == pin
+                            } else if let Some(bound) = entries.get(&pin.key) {
+                                bound == pin
+                            } else {
+                                members.get(&pin.key).is_some_and(|(b, status)| {
+                                    *b == pin && *status == critx_wire::BodyStatus::Match
+                                })
+                            }
                         });
+                    }
                     let i = out.check_index(frozen);
                     out.row(
                         &c.id,
@@ -1592,11 +1652,27 @@ fn repeated_decision_support_binds_once_and_spends_its_allowance() {
     decision.results.get_mut("AC-1").unwrap().support = vec![rr.clone(); n];
     let mut cache = SupportCache::new(&limits);
     let mut out = Examination::new(Purpose::Validate);
-    decision_support(&decision, &views, &limits, &mut cache, &mut out).unwrap();
+    decision_support(
+        &decision,
+        &views,
+        &Members::new(),
+        &limits,
+        &mut cache,
+        &mut out,
+    )
+    .unwrap();
     // Delivery plan, snapshot and run, plus the attempt's input inventory.
     assert_eq!(cache.binds, 4);
     cache.nodes = n - 1;
-    let err = decision_support(&decision, &views, &limits, &mut cache, &mut out).unwrap_err();
+    let err = decision_support(
+        &decision,
+        &views,
+        &Members::new(),
+        &limits,
+        &mut cache,
+        &mut out,
+    )
+    .unwrap_err();
     assert_eq!((err.code, err.pointer.as_str()), (Code::Limit, "/support"));
     assert_eq!(cache.binds, 4);
     // The census still binds the plan in the attempt view, but reuses both projections.

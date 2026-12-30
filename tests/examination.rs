@@ -199,6 +199,7 @@ fn update_plan_and_decision(
 fn rebind_plan_r1_runs(
     f: &mut scenarios::Life,
     lock_r1: &[u8],
+    include_lock: bool,
     cfg_r1: &[u8],
     r1_profile: Option<(&str, &[u8])>,
 ) {
@@ -230,6 +231,9 @@ fn rebind_plan_r1_runs(
     ] {
         run_files.insert(name.into(), body.to_vec());
         entries.retain(|row| row["key"] != name);
+        if name == "guidelines.lock" && !include_lock {
+            continue;
+        }
         entries.push(json!(Bytes::of(key(name), body)));
     }
     entries.retain(|row| row["key"] != "plan.json");
@@ -275,14 +279,90 @@ fn rebind_plan_r1_runs(
     );
 }
 
+fn lock(commit: &str, digest: &str) -> Vec<u8> {
+    serde_json::to_vec(&json!({"commit":commit, "policy_sha256":digest})).unwrap()
+}
+
+fn current_plan(f: &mut scenarios::Life, name: &str, body: &[u8], cfg: Option<&[u8]>) {
+    f.delivery.insert(name.into(), body.to_vec());
+    f.baseline.insert(name.into(), body.to_vec());
+    let mut plan: Value = serde_json::from_slice(&f.delivery["plan.json"]).unwrap();
+    plan["predecessor"] = json!(binding(
+        "plan-r1.json",
+        &f.delivery["plan-r1.json"],
+        critx_protocol::Plan::FORMAT
+    ));
+    plan["context"]["guidelines"] = json!(Bytes::of(key(name), body));
+    update_plan_and_decision(f, &plan, cfg.map(|b| ("verifier.cfg", b)));
+}
+
+fn criterion_outcome(f: &scenarios::Life) -> Outcome {
+    let exam = eval_decision(f);
+    let mut rows = exam
+        .obligations
+        .iter()
+        .filter(|o| o.criterion == "AC-1" && o.target == "linux");
+    let row = rows.next().unwrap();
+    assert!(rows.next().is_none());
+    row.outcome
+}
+
+/// Verifies: AC-04-3
+#[test]
+fn decision_reconciles_the_plans_normative_slots_even_after_a_rename() {
+    use Outcome::{Pass, Unknown};
+    let same = lock("1", &"b".repeat(64));
+    let changed = lock("2", &"e".repeat(64));
+    let bad = lock("1", "bbbb");
+    let nonhex = lock("1", &"z".repeat(64));
+    for (historical, listed, current, name, expected) in [
+        (&same, true, &same, "guidelines.lock", Pass),
+        (&same, true, &changed, "guidelines.lock", Unknown),
+        (&same, true, &same, "changed.lock", Pass),
+        (&same, true, &changed, "changed.lock", Unknown),
+        (&same, false, &same, "guidelines.lock", Unknown),
+        (&bad, true, &bad, "guidelines.lock", Unknown),
+        (&same, true, &nonhex, "changed.lock", Unknown),
+    ] {
+        let mut f = scenarios::Life::new(false, false, false);
+        rebind_plan_r1_runs(&mut f, historical, listed, b"v1", None);
+        current_plan(&mut f, name, current, None);
+        assert_eq!(criterion_outcome(&f), expected, "{name}, listed={listed}");
+    }
+}
+
+/// Verifies: AC-04-3
+#[test]
+fn recorded_pass_requires_every_cited_original() {
+    let policy = lock("1", &"a".repeat(64));
+    let original = Bytes::of(key("cited.json"), b"original");
+    for (body, expected) in [
+        (Some("original"), Outcome::Pass),
+        (None, Outcome::Unknown),
+        (Some("tampered"), Outcome::Unknown),
+    ] {
+        let mut f = scenarios::Life::new(false, false, false);
+        let mut exam: Value = serde_json::from_slice(&f.delivery["exam.json"]).unwrap();
+        exam["obligations"][0]["evidence"] = json!([original]);
+        f.delivery.insert(
+            "exam.json".into(),
+            critx_wire::canonical_json_bytes(&exam).unwrap(),
+        );
+        if let Some(body) = body {
+            f.delivery
+                .insert("cited.json".into(), body.as_bytes().to_vec());
+        }
+        rebind_plan_r1_runs(&mut f, &policy, true, b"v1", None);
+        current_plan(&mut f, "guidelines.lock", &policy, None);
+        assert_eq!(criterion_outcome(&f), expected, "{body:?}");
+    }
+}
+
 #[test]
 fn decision_support_withholds_credit_on_profile_guidelines_or_input_drift() {
-    let lock_r1 =
-        br#"{"commit":"1111","inventory_sha256":"aaaa","policy_sha256":"bbbb","version":"1.0.0"}"#;
-    let lock_same_policy =
-        br#"{"commit":"1111","inventory_sha256":"cccc","policy_sha256":"bbbb","version":"1.0.0"}"#;
-    let lock_new_policy =
-        br#"{"commit":"2222","inventory_sha256":"dddd","policy_sha256":"eeee","version":"2.0.0"}"#;
+    let lock_r1 = lock("1", &"b".repeat(64));
+    let lock_same_policy = lock("2", &"b".repeat(64));
+    let lock_new_policy = lock("2", &"e".repeat(64));
     let mission_profile = critx_protocol::BUILTIN_PROFILES
         .iter()
         .copied()
@@ -293,27 +373,17 @@ fn decision_support_withholds_credit_on_profile_guidelines_or_input_drift() {
         let mut f = scenarios::Life::new(false, false, false);
         rebind_plan_r1_runs(
             &mut f,
-            lock_r1,
+            &lock_r1,
+            true,
             b"v1",
             escalated_profile.then_some(mission_profile),
         );
-        f.delivery
-            .insert("guidelines.lock".into(), delivery_lock.to_vec());
-        f.baseline
-            .insert("guidelines.lock".into(), delivery_lock.to_vec());
-        let mut plan: Value = serde_json::from_slice(&f.delivery["plan.json"]).unwrap();
-        plan["predecessor"] = json!(binding(
-            "plan-r1.json",
-            &f.delivery["plan-r1.json"],
-            critx_protocol::Plan::FORMAT
-        ));
-        plan["context"]["guidelines"] = json!(Bytes::of(key("guidelines.lock"), delivery_lock));
-        update_plan_and_decision(&mut f, &plan, snap_cfg.map(|b| ("verifier.cfg", b)));
+        current_plan(&mut f, "guidelines.lock", delivery_lock, snap_cfg);
         eval_decision(&f)
     };
 
     // Control: presentation-only guidelines lock edit (same policy_sha256) and matching profile pass.
-    let same_policy = setup(lock_same_policy, false, Some(b"v1"));
+    let same_policy = setup(&lock_same_policy, false, Some(b"v1"));
     assert!(
         same_policy.obligations.iter().any(|o| {
             o.criterion == "AC-1" && o.target == "linux" && o.outcome == Outcome::Pass
@@ -321,7 +391,7 @@ fn decision_support_withholds_credit_on_profile_guidelines_or_input_drift() {
     );
 
     // Escalated profile on plan-r2 withholds Pass credit from plan-r1's examination.
-    let escalated = setup(lock_same_policy, true, Some(b"v1"));
+    let escalated = setup(&lock_same_policy, true, Some(b"v1"));
     assert!(escalated.obligations.iter().any(|o| {
         o.criterion == "AC-1" && o.target == "linux" && o.outcome == Outcome::Unknown
     }));
@@ -333,7 +403,7 @@ fn decision_support_withholds_credit_on_profile_guidelines_or_input_drift() {
     );
 
     // Changed guidelines.lock policy_sha256 withholds Pass credit from plan-r1's run.
-    let changed_policy = setup(lock_new_policy, false, Some(b"v1"));
+    let changed_policy = setup(&lock_new_policy, false, Some(b"v1"));
     assert!(changed_policy.obligations.iter().any(|o| {
         o.criterion == "AC-1" && o.target == "linux" && o.outcome == Outcome::Unknown
     }));
@@ -345,7 +415,7 @@ fn decision_support_withholds_credit_on_profile_guidelines_or_input_drift() {
     );
 
     // Superseded non-subject verifier input in snapshot vs run.inputs withholds Pass credit.
-    let stale_cfg = setup(lock_same_policy, false, Some(b"v2"));
+    let stale_cfg = setup(&lock_same_policy, false, Some(b"v2"));
     assert!(stale_cfg.obligations.iter().any(|o| {
         o.criterion == "AC-1" && o.target == "linux" && o.outcome == Outcome::Unknown
     }));
