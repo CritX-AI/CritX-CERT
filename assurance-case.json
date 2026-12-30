@@ -6,8 +6,8 @@
     "subject": "CritX CERT 0.3.0 inventory, handoff, packet, review, report, verification recipe, target measurement, instrumentation equivalence, run, archive, workload and assurance case examiners, the MCP transport and the CLI repeat command",
     "root_goal": "G1",
     "revision": {
-      "number": 19,
-      "predecessor_sha256": "sha256:8db0c0c3bc0ba85f4c8d6a1452d3968f699255d7d40776bd8a2ab7f1be1a9f24"
+      "number": 20,
+      "predecessor_sha256": "sha256:0460c2884d82f83945f1edf0c51ee410ef184f239c4660246c54c8306449805d"
     },
     "modules": []
   },
@@ -893,7 +893,7 @@
       "kind": "solution",
       "evidence": {
         "path": "docs/artifact-catalog.json",
-        "sha256": "sha256:9b494b65720b46203fc2b8b814806fc696275b2ac0a135fec1cfaea03d7dde11",
+        "sha256": "sha256:9681a1595f46a748077565360da156ce751bf3a6e3e7d8ca2ba1220f6180654f",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
@@ -1085,7 +1085,7 @@
         },
         {
           "path": "docs/content/en/pages/product-case.md",
-          "sha256": "sha256:d6553afab2cd2f91aedb3a28b91cdebc3fff41f0f7de517a775bcdaf7651cc91"
+          "sha256": "sha256:64a5555d1e0e02d5c93110b79c91ea209d14bc31e4a22d95d2356ffb071922b0"
         },
         {
           "path": "docs/content/en/pages/reference.md",
@@ -1145,7 +1145,7 @@
       "cites": [
         {
           "path": ".github/workflows/ci.yml",
-          "sha256": "sha256:b2ddec8be3b4e4563ca78f3dfb58469fd8b0837159cb5c9eafd797c5f1c5fbd2"
+          "sha256": "sha256:13e869a75e049eda0a332be7bce86dfda392ec7ba041c8b4c6e6ec2679cb6912"
         },
         {
           "path": "Cargo.lock",
