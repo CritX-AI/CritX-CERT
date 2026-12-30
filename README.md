@@ -21,8 +21,11 @@ For [ReGen 2.2 transformation records](https://critx.ai/cert/transformation-rece
 
 Read the documentation at [critx.ai/cert](https://critx.ai/cert/) or [build from source](#get-the-source-libraries).
 
-![The read-only examiner checks inventory views for CLI, MCP and Rust callers. Only the CLI’s repeat command runs a trusted tool on a verified copy.](docs/assets/examination-flow-light.svg#gh-light-mode-only)
-![The read-only examiner checks inventory views for CLI, MCP and Rust callers. Only the CLI’s repeat command runs a trusted tool on a verified copy.](docs/assets/examination-flow-dark.svg#gh-dark-mode-only)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/examination-flow-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="docs/assets/examination-flow-light.svg">
+  <img alt="The read-only examiner checks inventory views for CLI, MCP and Rust callers. Only the CLI’s repeat command runs a trusted tool on a verified copy." src="docs/assets/examination-flow-light.svg">
+</picture>
 
 ## Check C, C++ and Rust verification results
 
