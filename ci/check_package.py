@@ -28,9 +28,12 @@ def sibling_config(siblings_dir):
     return "\n".join(lines) + "\n"
 
 
-def unpack(archive, directory):
+def unpack(archive, directory, *, vcs=True):
     tracked = subprocess.check_output(["git", "ls-files", "-z", "--", *TREES], cwd=ROOT)
     expected = FILES | set(tracked.decode("utf-8").split("\0")[:-1])
+    if not vcs:
+        # A git archive has no .git directory for Cargo to identify a checkout.
+        expected.remove(".cargo_vcs_info.json")
     with tarfile.open(archive, "r:gz") as package:
         members = package.getmembers()
         paths = {m.name.removeprefix(archive.stem + "/") for m in members}
