@@ -229,6 +229,78 @@ fn junit_exam(xml: &str, list: &serde_json::Value) -> ExamResult<Examination> {
 
 const CLOCK: &str = "<testsuite name='medical-clock-c'><testcase classname='clock' name='clock_units_and_floor'/></testsuite>";
 
+/// Verifies: AC-14-3
+#[test]
+fn suite_counters_require_matching_case_outcomes() {
+    let suite = |counts: &str, marker: &str| {
+        CLOCK
+            .replace(
+                "testsuite name",
+                &format!("testsuite tests='1' {counts} name"),
+            )
+            .replace("/>", &format!(" {marker}/>"))
+    };
+    let list = portable();
+    for (counts, case, expected) in [
+        ("disabled='0'", "", Outcome::Pass),
+        ("", "disabled='true'", Outcome::Unknown),
+        ("disabled='1'", "status='notrun'", Outcome::Unknown),
+    ] {
+        let exam = junit_exam(&suite(counts, case), &list).unwrap();
+        assert_eq!(exam.complete(), expected == Outcome::Pass);
+        assert!(
+            exam.obligations
+                .iter()
+                .any(|r| r.criterion == "test-member" && r.outcome == expected)
+        );
+    }
+    for counter in ["disabled", "skipped", "failures", "errors"] {
+        let xml = suite(&format!("{counter}='1'"), "");
+        for body in [
+            xml.clone(),
+            format!("<testsuites {counter}='1'>{CLOCK}</testsuites>"),
+        ] {
+            assert_eq!(
+                junit_exam(&body, &list).unwrap_err().code,
+                Code::MalformedInput,
+                "{body}"
+            );
+        }
+    }
+}
+
+/// Verifies: AC-14-3
+#[test]
+fn xml_grammar_applies_to_ignored_content() {
+    for invalid in [
+        "<system-out>\0</system-out>",
+        "<system-out>\u{b}</system-out>",
+        "<system-out>&#1;</system-out>",
+        "<system-out>a & b</system-out>",
+        "<system-out>]]></system-out>",
+        "<system-out unused='<'/>",
+        "<system-out unused='&'/>",
+        "<system-out unused='&#xFFFF;'/>",
+        "<system-out a='1'b='2'/>",
+        "<system-out 1bad='value'/>",
+        "<!-- bad -- comment -->",
+    ] {
+        let body = CLOCK.replace("/>", &format!(">{invalid}</testcase>"));
+        for reader in ["junit", "nextest-junit"] {
+            assert_eq!(
+                observations(reader, body.as_bytes()).unwrap_err().code,
+                Code::MalformedInput,
+                "{invalid:?}"
+            );
+        }
+    }
+    let valid = CLOCK.replace(
+        "/>",
+        "><system-out unused='&lt;'>&amp;<![CDATA[<&]]></system-out></testcase>",
+    );
+    assert!(junit_exam(&valid, &portable()).unwrap().complete());
+}
+
 #[test]
 fn google_test_execution_is_required_even_without_a_child_marker() {
     for (attr, expected) in [

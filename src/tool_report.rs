@@ -207,6 +207,10 @@ pub(crate) fn read_scoped(
         if mapping.is_some() && mapped.dialect != reader {
             return Err(invalid("/mapping/dialect").into());
         }
+        if mapped.junit_implicit_pass.is_some() {
+            // The mapping selects fields. Suite counters still constrain implicit passes.
+            crate::junit::read(body, limits)?;
+        }
         let mut run = mapped_run(reader, mapped)?;
         if reader == "sarif@2.1.0" && mapped_sarif_invocation_failed(body, limits)? {
             run.completion = Some(false);
@@ -236,6 +240,30 @@ pub(crate) fn read_scoped(
         .map_err(|_| Refusal::new(Code::Limit, Some(raw.key.clone()), "/output_bytes"))?;
     Ok(observations)
 }
+// The event readers preserve raw member spelling and report-specific offsets.
+// Check the complete XML grammar before returning any observations, including
+// markup, ignored attributes and text outside the selected fields.
+pub(crate) fn check_xml(body: &[u8], limits: &Limits) -> ExamResult<()> {
+    let mut budget = regen_core::contracts::Limits::bounded();
+    budget.depth = limits.json.max_depth as u64;
+    budget.input_resource_bytes = limits.json.max_bytes as u64;
+    regen_formats::check(
+        regen_formats::Profile::Xml,
+        body,
+        &regen_formats::Context::default(),
+        &budget,
+        &regen_core::NeverCancel,
+    )
+    .map_err(|error| {
+        let pointer = format!("/xml/{}", error.offset.unwrap_or_default());
+        if error.disposition == regen_core::contracts::Disposition::LimitExceeded {
+            Refusal::new(Code::Limit, None, pointer)
+        } else {
+            invalid(&pointer)
+        }
+    })
+}
+
 // ReGen resolves coordinates only against explicitly selected originals.
 fn bound_sources(
     sources: &[Bytes],

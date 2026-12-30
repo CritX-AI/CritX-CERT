@@ -9,8 +9,8 @@ use serde_json::json;
 
 #[derive(Default)]
 struct Counts {
-    expected: [Option<u64>; 4],
-    actual: [u64; 4],
+    expected: [Option<u64>; 5],
+    actual: [u64; 5],
 }
 struct Frame {
     tag: String,
@@ -65,6 +65,7 @@ impl Case {
                 "failed" => counts.actual[1] += 1,
                 "error" => counts.actual[2] += 1,
                 "skipped" => counts.actual[3] += 1,
+                "not_executed" => counts.actual[4] += 1,
                 _ => (),
             }
         }
@@ -175,7 +176,7 @@ fn read_start_attributes(
     let suite = matches!(tag, "testsuite" | "testsuites");
     let mut attrs = Attributes::default();
     let mut seen = [b"".as_slice(); 64];
-    let mut counts = [const { None }; 4];
+    let mut counts = [const { None }; 5];
     for (i, attr) in s.attributes().with_checks(false).enumerate() {
         *nodes = nodes.checked_sub(1).ok_or_else(limit)?;
         let attr = attr.map_err(|_| err())?;
@@ -202,7 +203,7 @@ fn read_start_attributes(
             _ if suite => {
                 for (slot, name) in counts
                     .iter_mut()
-                    .zip(["tests", "failures", "errors", "skipped"])
+                    .zip(["tests", "failures", "errors", "skipped", "disabled"])
                 {
                     if key == name.as_bytes() {
                         *slot = Some(value.parse::<u64>());
@@ -316,6 +317,7 @@ pub(super) fn read(body: &[u8], limits: &Limits) -> ExamResult<ReportRun> {
             _ => (),
         }
     }
+    crate::tool_report::check_xml(body, limits)?;
     Ok(report)
 }
 

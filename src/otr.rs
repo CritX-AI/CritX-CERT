@@ -369,6 +369,7 @@ fn parse(body: &[u8], limits: &Limits) -> ExamResult<ParserState> {
             _ => (),
         }
     }
+    crate::tool_report::check_xml(body, limits)?;
     Ok(state)
 }
 

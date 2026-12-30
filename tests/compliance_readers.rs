@@ -344,6 +344,12 @@ fn otr_enforces_closed_history_and_xml_security_invariants() {
             r#"<!DOCTYPE events [<!ENTITY xxe "bad">]><events/>"#,
         ),
         ("PI rejected", "<?pi x?><events/>"),
+        ("unescaped attribute", "<events unused='<'/>"),
+        (
+            "illegal character",
+            "<events><reported>\0</reported></events>",
+        ),
+        ("invalid markup", "<events><reported 1bad='x'/></events>"),
         (
             "external entity rejected",
             r#"<events><started id="1" name="&xxe;"/><finished id="1"><result status="SUCCESSFUL"/></finished></events>"#,
