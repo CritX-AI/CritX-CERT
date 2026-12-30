@@ -1,6 +1,6 @@
 +++
 title = "CERT assurance case"
-description = "Inspect revision 17 of CERT’s assurance case and the evidence for offline examination, independent repetition, target measurements and probe effects."
+description = "Inspect revision 18 of CERT’s assurance case and the evidence for offline examination, independent repetition, target measurements and probe effects."
 template = "page.html"
 slug = "product-case"
 nav = "product-case"
@@ -18,9 +18,9 @@ python3 -B ci/cert_gate.py case --repo . --cert target/debug/critx-cert
 
 The gate checks the case and cited files against size and digest limits, stages the originals and evaluates the full argument. The release workflow runs the gate against the tagged checkout before publication and again with the installed CLI. It resolves registry checksums, packages the crate and publishes from a separate staging directory. This preserves the lockfile cited by the case.
 
-## What revision 17 covers
+## What revision 18 covers
 
-Revision 17 contains 11 counter-goals and 52 solutions. The case binds 42 distinct evidence files and 66 context citations. Start at `G1` for the claim and `S1` for the conditions for credit. Follow `G24` to distinguish host repetition from target measurements. `G25` covers the binding checks shared by both observation readers.
+Revision 18 contains 11 counter-goals and 52 solutions. The case binds 42 distinct evidence files and 66 context citations. Start at `G1` for the claim and `S1` for the conditions for credit. Follow `G24` to distinguish host repetition from target measurements. `G25` covers the binding checks shared by both observation readers.
 
 For an ADD delivery, follow `G14` to `G13`. The challenge `CG-ADD1` asks whether a matching inventory can hide a changed source or citation. `Sn14` checks the graph and overlay against each original. `Sn42` covers reconstruction when the delivery carries chunks. A missing chunk leaves the citation unknown. A conflicting digest fails the check even if the outer inventory matches. `Sn15` links to the adversarial tests and `C5` states the proof limits.
 
