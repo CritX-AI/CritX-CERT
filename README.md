@@ -5,7 +5,7 @@
 
 # CritX CERT
 
-CritX CERT 0.3.0 examines supplied delivery evidence offline against caller-selected expectations and records required and advisory obligation outcomes in a canonical examination report. A passing build can skip a required test suite or leave a model-checking property unresolved. CERT audits frozen `critx.inventory/1` transfers, reconciles JUnit and CTest reports against independent discovery lists, evaluates static-analysis, event, and SBOM records under explicit policies, and verifies ReGen 2.2 transformation, workload, and rollout receipts.
+CritX CERT 0.3.0 examines supplied delivery evidence offline against caller-selected expectations and records required and advisory obligation outcomes in a canonical examination report. A passing build can skip a required test suite or leave a model-checking property unresolved. CERT audits frozen `critx.inventory/1` transfers, reconciles JUnit and CTest reports against independent discovery lists, applies assessment presets and bound policies, checks Open Test Reporting event logs and CycloneDX SBOMs, and verifies ReGen 2.2 transformation, workload, and rollout receipts.
 
 For C, C++, and Rust builds, CERT checks `critx.verification-recipe/1` bundles alongside target measurements, instrumentation-equivalence traces, Foundation 0.4 `critx.add-bundle/2` handoffs, Dialectical GSN `/2` cases, and linked `critx.assurance-set/1` arguments. Only the CLI's opt-in `repeat --allow-exec` command runs caller-selected recipe steps with host privileges on a verified copy; CERT never invokes ambient producers and never confers certification, domain acceptance, or release authority.
 
@@ -24,7 +24,7 @@ The `critx-cert` CLI, the `critx-cert-mcp` stdio server, and the `critx_cert` Ru
 | Purpose / command | What it examines offline | Key readers and records |
 | --- | --- | --- |
 | `audit` | Verifies every entry in a frozen transfer inventory against its recorded byte length and SHA-256 digest without following unselected links. | `critx.inventory/1` |
-| `test`, `assess` | `test` reconciles JUnit, `cargo-nextest` JUnit, and CTest XML reports against `critx.test-discovery/1` manifests or evaluates `otr@1` event reports; `assess` applies bound policies or built-in presets (`required-tests-passed`, `no-error-findings`, `lint-ratchet`) to test, static-analysis, and mapped tool reports. | `ctest-xml`, `junit`, `nextest-junit`, `otr@1`, `critx.test-discovery/1`, `sarif@2.1.0`, `clang-tidy`, `cppcheck-xml`, `critx-cert-policy/1` |
+| `test`, `assess` | Reconciles JUnit, `cargo-nextest` JUnit, and CTest XML reports against `critx.test-discovery/1` manifests or checks `otr@1` event logs (`test`), and evaluates test, static-analysis, or mapped tool reports with built-in assessment presets (`required-tests-passed`, `no-error-findings`, `lint-ratchet`) and optional bound policy criteria (`assess`). | `ctest-xml`, `junit`, `nextest-junit`, `otr@1`, `critx.test-discovery/1`, `sarif@2.1.0`, `clang-tidy`, `cppcheck-xml`, `critx-cert-policy/1` |
 | `verify` | Checks ReGen 2.2 conversion, workload, and rollout receipts; C, C++, and Rust verification recipes; target measurements and probe-equivalence traces; Foundation 0.4 ADD handoffs (observed graph, optional overlay, and chunked captures); linked GSN sets; CycloneDX 1.5 and 1.6 SBOMs; source coverage; requirement traces; durable handoffs; and optional archives or native receipts. | `regen.roundtrip/2`, `regen.requirement-set/1`, `critx.public-workload/1`, `critx.workload-review/2`, `critx.stack-verdict/1`, `critx.rollout-review/1`, `critx.verification-recipe/1`, `critx.target-measurement/1`, `critx.instrumentation-equivalence/1`, `critx.add-bundle/2`, `critx.assurance-set/1`, `cyclonedx@1.6`, `critx.coverage-report/1`, `critx.trace-plan/1`, `critx.durable-handoff/1`, optional `archive` and `critx-cert-transformation-input/1` |
 | `assurance-case-check`, `analyze` | Enforces whole-case completeness and evidence bindings on a GSN `/2` argument, traces individual goals or challenges (`--gsn`), checks saved or delegated reviews, and inspects wire packets or optional review graphs. | `critx.assurance-case/2`, `critx.assurance-set/1`, `critx.review/1`, `critx-wire.packet/1`, optional `critx-cert.review-inspect/1` |
 | `report`, `validate` | Validates standalone native schemas and ReGen `/2` metrics or traces (`report`), and checks lifecycle relationships across isolated `baseline`, `attempt`, and `delivery` views (`validate`). | `regen.transformation-metrics/2`, `regen.element-trace/2`, `critx.plan/1`, `critx.run/1`, `critx.decision/1`, optional `critx-cert-db-stream-input/1` (feature `db-snapshots`) |
@@ -240,7 +240,7 @@ Teams can adopt CERT incrementally: start by auditing frozen inventories, reconc
 
 ## Requirements and assurance
 
-Compare [docs/requirements.md](docs/requirements.md) with revision 28 of CERT’s [assurance case](assurance-case.json). Each verification strength below applies strictly within its stated test or proof domain.
+Compare [docs/requirements.md](docs/requirements.md) with revision 29 of CERT’s [assurance case](assurance-case.json). Each verification strength below applies strictly within its stated test or proof domain.
 
 | Strength | Verified in this repository | Reference |
 | --- | --- | --- |

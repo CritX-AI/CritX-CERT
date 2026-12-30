@@ -10,11 +10,12 @@ crumb = "ReGen transformations"
 assurance = ["critx-cert:G10", "assurance:Receipt"]
 +++
 
-In the CritX verification lifecycle, **ReGen 2.2** executes deterministic two-way conversions and multi-hop chains across documents, requirements (ReqIF, Sphinx-Needs, SysML v2, CSV/JSON), and ten deployment or configuration formats, while **CritX Workflow 0.2** consumes ReGen's deployment transformations to set up verification runners (`critx-workflow infra`) and stage handoffs. **CritX CERT 0.3** verifies every resulting measurement, trace, round-trip verdict, deployment projection, and native transformation receipt offline without re-executing ReGen or touching live infrastructure.
+In the CritX verification lifecycle, **ReGen 2.2** executes deterministic two-way conversions and multi-hop chains across documents, requirements (ReqIF, Sphinx-Needs, SysML v2, CSV/JSON), and supported deployment or configuration formats, while **CritX Workflow 0.2** consumes ReGen's deployment transformations to set up verification runners (`critx-workflow infra`) and stage handoffs. **CritX CERT 0.3** verifies every resulting measurement, trace, round-trip verdict, deployment projection, and native transformation receipt offline without re-executing ReGen or touching live infrastructure.
 
 ```regen-diagram
 {
   "format": "regen.diagram/1",
+  "interactive": false,
   "id": "cert-regen-verification",
   "title": "Offline verification of ReGen products",
   "description": "CERT separates structural schema checks (report) from inventory-bound artifact and dimension checks (verify).",
@@ -29,7 +30,7 @@ In the CritX verification lifecycle, **ReGen 2.2** executes deterministic two-wa
       "nodes": [
         {"id": "metrics", "label": "Metrics & trace", "technical": "metrics, trace", "data": {"kind": "component", "role": "input"}, "description": "regen.transformation-metrics/2, metrics-set/2, and regen.element-trace/2 record carried and excluded populations."},
         {"id": "round", "label": "Round trip & reqs", "technical": "roundtrip", "data": {"kind": "component", "role": "input"}, "description": "regen.roundtrip/2 and regen.requirement-set/1 bind source, forward, reconstructed, and mapping originals."},
-        {"id": "deploy", "label": "Workload & waves", "technical": "workload-review", "data": {"kind": "component", "role": "input"}, "description": "10-format deployment projections, stack verdicts, and rollout startup-wave proposals consumed by critx-workflow infra."},
+        {"id": "deploy", "label": "Workload & waves", "technical": "workload-review", "data": {"kind": "component", "role": "input"}, "description": "Projections across supported deployment formats, stack verdicts, and rollout startup-wave proposals consumed by critx-workflow infra."},
         {"id": "receipt", "label": "Native receipt", "technical": "transformation-input", "data": {"kind": "component", "role": "input"}, "description": "Maps regen.assurance/1 or regen.db.verification/1 against manifest, invocation, and up to 255 artifacts."},
         {"id": "cert", "label": "CERT examiner", "technical": "report / verify", "focal": true, "description": "Validates schemas, cross-checks SHA-256 bindings in critx.inventory/1, and emits separate rows per dimension and comparison."},
         {"id": "verdict", "label": "Obligation rows", "technical": "critx.examination", "data": {"kind": "component", "role": "store"}, "description": "Withholds credit on loss-policy violations, blocked dispositions, unobserved waves, or missing provider dimensions."}
@@ -80,7 +81,7 @@ critx-cert verify requirements.json --reader regen.requirement-set/1 --input inv
 
 When `critx-workflow infra` uses ReGen to project runner or service definitions across container, IaC, and configuration formats (or model startup waves), CERT verifies each static review artifact offline and enforces `applied: false` across every contract:
 
-1. Check single-manifest and ten-format deployment reviews (`critx.public-workload/1` and `critx.workload-review/2`). Expect exit `0` only when `projection_only` and `public_literals` attestations hold, `secret_screen_passed` and `readback_equal` pass, `dispositions.blocked`, `port_conflicts`, and `mount_conflicts` are empty, and `source`, `candidate`, `supplement`, and bound `element_trace` artifacts reconcile against `inventory.json`:
+1. Check single-manifest (`critx.public-workload/1`) and multi-format (`critx.workload-review/2`) reviews across supported deployment formats. Expect exit `0` only when `projection_only` and `public_literals` attestations hold, `secret_screen_passed` and `readback_equal` pass, `dispositions.blocked`, `port_conflicts`, and `mount_conflicts` are empty, and `source`, `candidate`, `supplement`, and bound `element_trace` artifacts reconcile against `inventory.json`:
 
 ```sh
 critx-cert verify workload.json --reader critx.public-workload/1 --input inventory.json --format text

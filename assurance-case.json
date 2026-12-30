@@ -6,8 +6,8 @@
     "subject": "CritX CERT 0.3.0 inventory, handoff, packet, review, report, verification recipe, target measurement, instrumentation equivalence, run, archive, workload and assurance case examiners, the MCP transport and the CLI repeat command",
     "root_goal": "G1",
     "revision": {
-      "number": 28,
-      "predecessor_sha256": "sha256:6de88f5e6f85a8d069dd9b882c094b0a75d3c69605da47cd6059cf95de8d593c"
+      "number": 29,
+      "predecessor_sha256": "sha256:e652a18b0626f2dc526da3796a954703041a30160bc6f2ff4c20cf6511cb9bd7"
     },
     "modules": []
   },
@@ -893,7 +893,7 @@
       "kind": "solution",
       "evidence": {
         "path": "docs/artifact-catalog.json",
-        "sha256": "sha256:d245da6efd40419692dd072ff15433d385b52a9356ca2d82d7a20cb3b24f8b04",
+        "sha256": "sha256:a0c4c15dd369d830b9febce880ca08de631da2d657b1769d8992ba8b1bac6f57",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
@@ -1011,11 +1011,11 @@
         },
         {
           "path": "docs/content/en/pages/examples/cfs-monitor.md",
-          "sha256": "sha256:d9327be7dbba1db5b2a4a8ae5de7ce90866300fb50450620175a72de28202c6c"
+          "sha256": "sha256:e8e6d51bded3f47165f0f2480e0d4ca71a780234533ec130cfe226a9881b0441"
         },
         {
           "path": "docs/content/en/pages/examples/fprime-health.md",
-          "sha256": "sha256:7feb47fa2979d374956d9efbb8dc5e8288e64b352825a730d2380271550572a5"
+          "sha256": "sha256:909301c6c66272b7cde781069b62c2fa8ad4437055238364516373f0ed1f0f9b"
         },
         {
           "path": "docs/content/en/pages/examples/isolette.md",
@@ -1073,7 +1073,7 @@
         },
         {
           "path": "docs/content/en/pages/integration.md",
-          "sha256": "sha256:79ea823c4d1c85bebf55855af935d086dae4e2ed86fc70951d54910ff0649c91"
+          "sha256": "sha256:d17c53d360ab9dfd497f8e90870abd005d94a24d670e4cd571cc0f34f7ca2c39"
         },
         {
           "path": "docs/content/en/pages/integrations.md",
@@ -1085,7 +1085,7 @@
         },
         {
           "path": "docs/content/en/pages/product-case.md",
-          "sha256": "sha256:a82becbe9e9c43cc3002503a6d3fd5cf14dafe44b59bd246ec973515642303da"
+          "sha256": "sha256:3a16913ec55618e5c7f5766c544011d2fd44867fdd1a55530478794271acf341"
         },
         {
           "path": "docs/content/en/pages/reference.md",
@@ -1109,7 +1109,7 @@
         },
         {
           "path": "docs/content/en/pages/transformation-receipts.md",
-          "sha256": "sha256:7288784fe2b29cee73deb7f084137fd401389222502d41140016fb9b86812b52"
+          "sha256": "sha256:8403f20b8efb3b198d9f2648703a1ec7e0b4633409ceb572b0992e0d539f453c"
         },
         {
           "path": "docs/content/en/pages/workflows.md",

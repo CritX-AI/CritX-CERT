@@ -86,7 +86,7 @@ Automated XML reconciliation and requirement-link checks prevent disabled tests 
 
 Run these checks from an F Prime Health delivery directory containing `inventory.json`, `health.xml`, and the prepared native CritX/ReGen records (`requirements.json`, `discovery.json`, `trace.json`, `review.json`, and `review-reqs.json`) rather than raw corpus extracts.
 
-1. Verify the requirement set and its bound design and mapping originals. Expect exit `0` when all seven `HTH-*` IDs are unique and `sdd.md` and `mapping.json` match their SHA-256 bindings; on exit `1`, restore any missing mapping original required by `mapped_claims`.
+1. Verify the requirement set and its bound design and mapping originals. Expect exit `0` when all seven `HTH-*` IDs are unique and `sdd.md` and `mapping.json` match their SHA-256 bindings; a missing or mismatched `mapping.json` original refuses with exit `2` at `/mapping`, so restore the bound mapping entry before rerunning.
 
 ```sh
 critx-cert verify requirements.json --input inventory.json --reader regen.requirement-set/1 --format text

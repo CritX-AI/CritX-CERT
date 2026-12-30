@@ -94,7 +94,7 @@ Run these commands from a cFS monitor delivery directory containing `inventory.j
 critx-cert audit inventory.json --format text
 ```
 
-2. Verify the prepared `critx.coverage-report/1` coverage record against the bound C files. Expect exit `0` when `monitor.c` and `decision.c` match their recorded byte lengths and SHA-256 digests and satisfy any `minimum_line_percent` or `minimum_branch_percent` basis-point floor; on exit `1`, inspect whether a source edit occurred after `gcov` ran.
+2. Verify the prepared `critx.coverage-report/1` coverage record against the bound C files. Expect exit `0` when `monitor.c` and `decision.c` match their recorded byte lengths and SHA-256 digests and satisfy any `minimum_line_percent` or `minimum_branch_percent` basis-point floor; a changed or missing coverage source refuses with exit `2` at `/files/source`, whereas a line or branch threshold breach fails with exit `1` (`below_line_minimum` or `below_branch_minimum`).
 
 ```sh
 critx-cert verify coverage.json --input inventory.json --reader critx.coverage-report/1 --format text
