@@ -981,7 +981,7 @@ fn contract_reader_compatibility_metadata_and_semver_bounds() {
     assert!(supported.contains(&json!("critx.inventory/1")));
     assert!(supported.contains(&json!("critx-cert-policy/1")));
     assert!(supported.contains(&json!("critx.run/1")));
-    assert!(supported.contains(&json!("critx.add-bundle/1")));
+    assert!(supported.contains(&json!("critx.add-bundle/2")));
 
     for (ver, build) in [
         ("0.2.0", "critx-cert@0.2.0"),

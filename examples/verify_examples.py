@@ -169,7 +169,7 @@ def add_bundle(cert, work):
             entries['bundle.json'].update(sha256=digest(handoff), byte_len=handoff.stat().st_size)
             (folder / 'inventory.json').write_bytes(
                 json.dumps(inventory, sort_keys=True, separators=(',', ':')).encode())
-        result = subprocess.run([cert, 'verify', 'bundle.json', '--reader', 'critx.add-bundle/1',
+        result = subprocess.run([cert, 'verify', 'bundle.json', '--reader', 'critx.add-bundle/2',
                                  '--input', 'inventory.json', '--format', 'json'], cwd=folder,
                                 stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, timeout=30)
         require(result.returncode == status, f'ADD handoff returned {result.returncode}, expected {status}')

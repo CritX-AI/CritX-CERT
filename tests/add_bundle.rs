@@ -15,7 +15,7 @@ type Test<T = ()> = Result<T, Box<dyn std::error::Error>>;
 const BUNDLE: &str = "bundle.json";
 const CASE: &str = "argument/case.json";
 const GRAPH: &str = "repo-graph.json";
-const FORGE: &str = "forge.json";
+const OVERLAY: &str = "overlay.json";
 const LOCK: &str = "critx-guidelines.lock";
 const SOURCE: &str = "src/alarm.c";
 const CHECK: &str = "checks/boundary.txt";
@@ -99,18 +99,18 @@ fn rebind(files: &mut Files, key: &str, field: &str, format: &str) -> Test {
     Ok(())
 }
 
-fn omit_forge(files: &mut Files) -> Test {
+fn omit_overlay(files: &mut Files) -> Test {
     let mut bundle = doc(files, BUNDLE)?;
     bundle
         .as_object_mut()
         .ok_or("bundle")?
-        .remove("repo_graph_forge");
+        .remove("repo_graph_overlay");
     bundle
         .pointer_mut("/gates/3/evidence")
         .and_then(Value::as_array_mut)
         .ok_or("impact")?
-        .retain(|entry| entry.get("key") != Some(&json!(FORGE)));
-    files.remove(FORGE);
+        .retain(|entry| entry.get("key") != Some(&json!(OVERLAY)));
+    files.remove(OVERLAY);
     files.insert(BUNDLE.into(), critx_wire::canonical_value_bytes(&bundle)?);
     Ok(())
 }
@@ -239,7 +239,7 @@ fn refuses_noncanonical_contracts_and_authority() -> Test {
 
 /// Verifies: AC-13-1
 #[test]
-fn changed_source_or_forged_target_defeats_freshness() -> Test {
+fn changed_source_or_stale_target_defeats_freshness() -> Test {
     for (complete, omitted, expected) in [
         (true, json!([]), Outcome::Pass),
         (false, json!([]), Outcome::Fail),
@@ -250,8 +250,8 @@ fn changed_source_or_forged_target_defeats_freshness() -> Test {
         let fields = graph.as_object_mut().ok_or("graph")?;
         fields.insert("complete".into(), json!(complete));
         fields.insert("omitted_sources".into(), omitted);
-        files.insert(GRAPH.into(), serde_json::to_vec(&graph)?);
-        rebind(&mut files, GRAPH, "/repo_graph", "critx.repo-graph/1")?;
+        files.insert(GRAPH.into(), critx_wire::canonical_value_bytes(&graph)?);
+        rebind(&mut files, GRAPH, "/repo_graph", "critx.repo-graph/2")?;
         let report = verify(&mut files)?;
         assert_eq!(row(&report, "add-bundle-bindings")?.outcome, Outcome::Pass);
         assert_eq!(row(&report, "add-repo-graph-freshness")?.outcome, expected);
@@ -267,29 +267,29 @@ fn changed_source_or_forged_target_defeats_freshness() -> Test {
     assert_eq!(row(&report, "add-bundle-bindings")?.outcome, Outcome::Pass);
     let freshness = row(&report, "add-repo-graph-freshness")?;
     assert_eq!(freshness.outcome, Outcome::Fail);
-    assert!(freshness.reason.contains("1 stale forged notes"));
+    assert!(freshness.reason.contains("BindingMismatch"));
     assert_eq!(row(&report, "add-trace-closure")?.outcome, Outcome::Pass);
     for (key, path, value, field, format) in [
         (
             GRAPH,
-            "/nodes/1/sha256",
+            "/nodes/1/source/sha256",
             json!("0".repeat(64)),
             "/repo_graph",
-            "critx.repo-graph/1",
+            "critx.repo-graph/2",
         ),
         (
-            FORGE,
+            OVERLAY,
             "/annotations/0/target_id",
             json!("absent"),
-            "/repo_graph_forge",
-            "critx.repo-graph-forge/1",
+            "/repo_graph_overlay",
+            "critx.repo-graph-overlay/1",
         ),
         (
-            FORGE,
+            OVERLAY,
             "/annotations/0/bound_sha256",
             json!("0".repeat(64)),
-            "/repo_graph_forge",
-            "critx.repo-graph-forge/1",
+            "/repo_graph_overlay",
+            "critx.repo-graph-overlay/1",
         ),
     ] {
         let mut files = fixture();
@@ -324,7 +324,10 @@ fn distinct_requirement_targets_defeat_inflated_counts() -> Test {
         .get_mut("nodes")
         .and_then(Value::as_array_mut)
         .ok_or("nodes")?
-        .push(json!({"id":"R2","kind":"requirement","label":"A second target"}));
+        .insert(
+            1,
+            json!({"id":"R2","kind":"requirement","label":"A second target","symbols":[]}),
+        );
     graph
         .get_mut("edges")
         .and_then(Value::as_array_mut)
@@ -333,8 +336,8 @@ fn distinct_requirement_targets_defeat_inflated_counts() -> Test {
             json!({"id":"e3","kind":"implements_requirement","from":"alarm","to":"R2"}),
             json!({"id":"e4","kind":"verifies_requirement","from":"alarm","to":"R1"}),
         ]);
-    files.insert(GRAPH.into(), serde_json::to_vec(&graph)?);
-    rebind(&mut files, GRAPH, "/repo_graph", "critx.repo-graph/1")?;
+    files.insert(GRAPH.into(), critx_wire::canonical_value_bytes(&graph)?);
+    rebind(&mut files, GRAPH, "/repo_graph", "critx.repo-graph/2")?;
     for field in ["requirements_total", "implemented_count", "verified_count"] {
         replace(
             &mut files,
@@ -355,15 +358,53 @@ fn distinct_requirement_targets_defeat_inflated_counts() -> Test {
         "/trace_summary/verified_count",
         json!(1),
     )?;
+    // Matching counts cannot close a graph with an uncovered requirement.
     assert_eq!(
         row(&verify(&mut files)?, "add-trace-closure")?.outcome,
-        Outcome::Pass
+        Outcome::Fail
     );
+    replace(
+        &mut files,
+        BUNDLE,
+        "/trace_summary/verified_count",
+        json!(2),
+    )?;
     replace(&mut files, BUNDLE, "/gates/3/status", json!("pass"))?;
     assert_eq!(
         row(&verify(&mut files)?, "add-trace-closure")?.outcome,
         Outcome::Fail
     );
+    Ok(())
+}
+
+/// Verifies: AC-13-1
+#[test]
+fn a_closed_graph_does_not_validate_false_declared_counts() -> Test {
+    for (field, count) in [
+        ("requirements_total", 2),
+        ("implemented_count", 0),
+        ("verified_count", 0),
+        ("stale_overlay_notes", 1),
+    ] {
+        let mut files = fixture();
+        // Keep the summary admissible and test its truth independently of gate status.
+        replace(&mut files, BUNDLE, "/gates/3/status", json!("unmet"))?;
+        replace(
+            &mut files,
+            BUNDLE,
+            &format!("/trace_summary/{field}"),
+            json!(count),
+        )?;
+        let report = verify(&mut files)?;
+        assert_eq!(
+            row(&report, "add-trace-closure")?.outcome,
+            Outcome::Fail,
+            "{field}"
+        );
+        if field == "stale_overlay_notes" {
+            assert_eq!(freshness(&report)?, Outcome::Fail);
+        }
+    }
     Ok(())
 }
 
@@ -393,6 +434,13 @@ fn hidden_open_challenge_and_substituted_solution_fail_in_cases_and_sets() -> Te
         let mut files = fixture();
         if set {
             use_set(&mut files)?;
+            let mut partial = files.clone();
+            let selected = selection(&mut partial)?;
+            partial.remove(CASE);
+            let report = evaluate(Purpose::Verify, &selected, &partial)?;
+            let argument = row(&report, "add-assurance-argument")?;
+            assert_eq!(argument.outcome, Outcome::Unknown);
+            assert!(argument.reason.contains("at least 0"));
         }
         assert!(verify(&mut files)?.complete());
         let mut tampered = files.clone();
@@ -456,6 +504,13 @@ fn gate_status_review_and_pin_checks_are_independent() -> Test {
     replace(&mut files, BUNDLE, "/gates/5/rule_id", json!("CX-ADD-Z"))?;
     assert_eq!(
         row(&verify(&mut files)?, "add-gates-complete")?.outcome,
+        Outcome::Fail
+    );
+    let mut invalid_lock = fixture();
+    invalid_lock.insert(LOCK.into(), b"{".to_vec());
+    rebind(&mut invalid_lock, LOCK, "/guidelines_lock", "bytes")?;
+    assert_eq!(
+        row(&verify(&mut invalid_lock)?, "add-policy-lock")?.outcome,
         Outcome::Fail
     );
     for (field, value) in [
@@ -529,6 +584,7 @@ fn missing_and_mismatched_originals_never_supply_unbound_bytes() -> Test {
     Ok(())
 }
 
+/// Verifies: AC-13-1
 #[test]
 fn sealed_nested_documents_spend_one_budget() -> Test {
     let mut files = fixture();
@@ -537,6 +593,17 @@ fn sealed_nested_documents_spend_one_budget() -> Test {
     let manifest = critx_wire::inventory_bytes(&[nested], &Limits::default())?;
     add_infra(&mut files, "checks/infra.json", &manifest)?;
     add_review(&mut files, &verdict("approve")?)?;
+    // Separate the two-pass review cost from the smaller physical delivery.
+    files
+        .get_mut("review.json")
+        .ok_or("review")?
+        .resize(32 * 1024, b' ');
+    rebind(
+        &mut files,
+        "review.json",
+        "/reviews/0",
+        "critx.critic-verdict/1",
+    )?;
     let selected = selection(&mut files)?;
     let inspect = |limits: &Limits| {
         let views = BindingViews {
@@ -548,26 +615,40 @@ fn sealed_nested_documents_spend_one_budget() -> Test {
     let mut limits = Limits::default();
     let mut remaining = limits.json.max_nodes;
     let mut total = 0;
+    let mut through_review = None;
     for key in [
         "inventory.json",
         BUNDLE,
-        BUNDLE, // Protocol admission and canonical JSON comparison
+        GRAPH,
+        OVERLAY,
         "checks/infra.json",
         "checks/infra.json", // Budget measurement and Wire inventory admission
+        LOCK,
         "review.json",
         "review.json", // Budget measurement and Protocol verdict admission
-        LOCK,
         CASE,
         "set.json",
-        GRAPH,
-        FORGE,
     ] {
         let body = bytes(&files, key)?;
         critx_wire::parse_bounded_json_with_budget(body, limits.json, &mut remaining)?;
         if key != "inventory.json" {
             total += body.len() as u64;
         }
+        if key == "review.json" {
+            through_review = Some((limits.json.max_nodes - remaining, total));
+        }
     }
+    let (review_nodes, review_bytes) = through_review.ok_or("review")?;
+    let mut short = limits;
+    short.json.max_nodes = review_nodes - 1;
+    assert!(
+        matches!(inspect(&short), Err(e) if e.code == Code::Limit && e.pointer == "/limits/json/max_nodes")
+    );
+    short = limits;
+    short.artifacts.max_total_bytes = review_bytes - 1;
+    assert!(
+        matches!(inspect(&short), Err(e) if e.code == Code::Limit && e.pointer == "/limits/artifacts/max_total_bytes" && e.key.as_ref().map(critx_cert::Key::as_str)==Some("review.json"))
+    );
     limits.json.max_nodes -= remaining;
     limits.artifacts.max_total_bytes = total;
     assert!(inspect(&limits)?.complete());
@@ -582,23 +663,42 @@ fn sealed_nested_documents_spend_one_budget() -> Test {
 /// Verifies: AC-13-1
 #[cfg(all(feature = "cli", feature = "mcp"))]
 #[test]
-fn cli_and_inline_mcp_match_the_library() -> Test {
+fn cli_inline_and_rooted_mcp_match_the_library() -> Test {
     use frontends::{command, server};
     let temp = support::Scratch::new("add");
     let root = temp.0.canonicalize()?;
-    let mut files = fixture();
-    for exit in [0, 1, 2] {
+    for (exit, mut files, raw_key) in [
+        (0, fixture(), None),
+        (1, fixture(), None),
+        (2, fixture(), None),
+        {
+            let (capture, key) = capture(|_| {})?;
+            (0, capture, Some(key))
+        },
+    ] {
         match exit {
             1 => defer(&mut files)?,
-            2 => replace(
-                &mut files,
-                BUNDLE,
-                "/authority_boundary/domain_acceptance",
-                json!(true),
-            )?,
+            2 => {
+                replace(
+                    &mut files,
+                    OVERLAY,
+                    "/annotations/0/citations/0/byte_offset",
+                    json!(u64::MAX),
+                )?;
+                rebind(
+                    &mut files,
+                    OVERLAY,
+                    "/repo_graph_overlay",
+                    "critx.repo-graph-overlay/1",
+                )?;
+            }
             _ => {}
         }
-        let selected = selection(&mut files)?;
+        let selected = if let Some(key) = raw_key {
+            transported(&mut files, &key)?
+        } else {
+            selection(&mut files)?
+        };
         let mut artifacts = vec![];
         for (key, body) in &files {
             let path = support::member_path(&root, key);
@@ -631,7 +731,27 @@ fn cli_and_inline_mcp_match_the_library() -> Test {
             let answer = answers.first().ok_or("MCP reply")?;
             assert_eq!(answer.is_error, exit == 2);
             assert_eq!(answer.record, output);
-            if exit != 2 {
+            let rooted = json!({"operation":op,"entry":BUNDLE,
+                "options":{"reader":FORMAT,"input":"inventory.json"}});
+            let answers = server(
+                &["--root", root.to_str().ok_or("root")?],
+                &[("critx_cert_evaluate", rooted)],
+            );
+            let answer = answers.first().ok_or("rooted MCP reply")?;
+            assert_eq!(answer.is_error, exit == 2);
+            assert_eq!(answer.record, output);
+            if exit == 2 {
+                let error = evaluate(purpose, &selected, &files)
+                    .err()
+                    .ok_or("expected refusal")?;
+                assert_eq!(error.code, Code::InvalidRelationship);
+                assert_eq!(error.pointer, "/annotations/0/citations/0/byte_offset");
+                assert_eq!(error.next, critx_wire::Action::FixInput);
+                assert_eq!(
+                    error.key.as_ref().map(critx_cert::Key::as_str),
+                    Some(OVERLAY)
+                );
+            } else {
                 let report = evaluate(purpose, &selected, &files)?;
                 assert_eq!(report.canonical_bytes()?, output);
                 assert_eq!(report.complete(), exit == 0);
@@ -642,7 +762,7 @@ fn cli_and_inline_mcp_match_the_library() -> Test {
 }
 
 #[test]
-fn freshness_needs_the_selected_forge_and_all_listed_source_bodies() -> Test {
+fn freshness_needs_the_selected_overlay_and_all_listed_source_bodies() -> Test {
     let mut files = fixture();
     let selected = selection(&mut files)?;
     files.remove(SOURCE);
@@ -657,20 +777,20 @@ fn freshness_needs_the_selected_forge_and_all_listed_source_bodies() -> Test {
         row(&mismatch, "add-repo-graph-freshness")?.outcome,
         Outcome::Fail
     );
-    files.remove(FORGE);
+    files.remove(OVERLAY);
     let changed = verify(&mut files)?;
     assert_eq!(
         row(&changed, "add-repo-graph-freshness")?.outcome,
         Outcome::Fail
     );
     let mut files = fixture();
-    omit_forge(&mut files)?;
+    omit_overlay(&mut files)?;
     assert!(verify(&mut files)?.complete());
     replace(&mut files, BUNDLE, "/gates/3/status", json!("unmet"))?;
     replace(
         &mut files,
         BUNDLE,
-        "/trace_summary/stale_forged_notes",
+        "/trace_summary/stale_overlay_notes",
         json!(1),
     )?;
     assert_eq!(
@@ -727,6 +847,13 @@ fn every_delivery_and_relative_infrastructure_member_is_checked() -> Test {
         );
         files.insert(member.into(), data.to_vec());
         let selected = selection(&mut files)?;
+        let mut partial = files.clone();
+        partial.remove(name);
+        let missing_inventory = evaluate(Purpose::Verify, &selected, &partial)?;
+        assert_eq!(
+            row(&missing_inventory, "add-bundle-bindings")?.outcome,
+            Outcome::Unknown
+        );
         files.remove(member);
         let absent = evaluate(Purpose::Verify, &selected, &files)?;
         assert_eq!(
@@ -794,88 +921,87 @@ fn trace_rejects_phantom_self_loop_and_wrong_kind_edges() -> Test {
     ] {
         let mut files = fixture();
         replace(&mut files, GRAPH, path, json!(value))?;
-        rebind(&mut files, GRAPH, "/repo_graph", "critx.repo-graph/1")?;
-        let report = verify(&mut files)?;
-        assert_eq!(
-            row(&report, "add-trace-closure")?.outcome,
-            Outcome::Fail,
-            "{path}={value}"
-        );
-        assert_eq!(
-            row(&report, "add-repo-graph-freshness")?.outcome,
-            Outcome::Pass
-        );
+        rebind(&mut files, GRAPH, "/repo_graph", "critx.repo-graph/2")?;
+        assert!(verify(&mut files).is_err(), "{path}={value}");
     }
     Ok(())
 }
 
 /// Verifies: AC-13-1
 #[test]
-fn embedded_notes_and_file_nodes_need_current_originals() -> Test {
-    for (path, value) in [
-        ("/nodes/1/byte_len", json!(48)),
-        ("/nodes/1/path", Value::Null),
-        ("/nodes/1/sha256", Value::Null),
+fn graph_and_overlay_are_closed_canonical_records() -> Test {
+    for (key, path, value, field, format) in [
         (
-            "/nodes/3/sha256",
-            json!(format!("sha256:{}", "A".repeat(64))),
+            GRAPH,
+            "/nodes/1/source",
+            Value::Null,
+            "/repo_graph",
+            "critx.repo-graph/2",
         ),
         (
-            "/nodes/3/sha256",
+            GRAPH,
+            "/nodes/3/source/sha256",
+            json!("1".repeat(64)),
+            "/repo_graph",
+            "critx.repo-graph/2",
+        ),
+        (
+            GRAPH,
+            "/format",
+            json!("critx.repo-graph/1"),
+            "/repo_graph",
+            "critx.repo-graph/2",
+        ),
+        (
+            OVERLAY,
+            "/workspace_id",
+            json!("other"),
+            "/repo_graph_overlay",
+            "critx.repo-graph-overlay/1",
+        ),
+        (
+            OVERLAY,
+            "/inputs/0/key",
+            json!("missing"),
+            "/repo_graph_overlay",
+            "critx.repo-graph-overlay/1",
+        ),
+        (
+            OVERLAY,
+            "/annotations/0/bound_sha256",
             json!(format!("sha256:{}", "1".repeat(64))),
+            "/repo_graph_overlay",
+            "critx.repo-graph-overlay/1",
         ),
-        ("/annotations/0/target_id", json!("boundary")),
-        ("/annotations/0/target_id", json!("absent")),
-        ("/annotations/0/current_sha256", json!("1".repeat(64))),
-        ("/annotations/0/bound_sha256", json!("1".repeat(64))),
-        ("/annotations/0/status", json!("target_missing")),
-        ("/annotations/0/status", json!("stale")),
-        ("/annotations/0/status", json!("unbound")),
-        ("/stats/stale_annotations", json!(1)),
     ] {
         let mut files = fixture();
-        omit_forge(&mut files)?;
-        replace(&mut files, GRAPH, path, value)?;
-        rebind(&mut files, GRAPH, "/repo_graph", "critx.repo-graph/1")?;
-        let report = verify(&mut files)?;
-        assert_eq!(
-            row(&report, "add-repo-graph-freshness")?.outcome,
-            Outcome::Fail,
+        replace(&mut files, key, path, value)?;
+        rebind(&mut files, key, field, format)?;
+        assert!(
+            matches!(evaluate(Purpose::Verify, &selection(&mut files)?, &files), Err(e) if e.key.as_ref().map(critx_cert::Key::as_str)==Some(key)),
             "{path}"
         );
     }
+    for (key, field, format) in [
+        (GRAPH, "/repo_graph", "critx.repo-graph/2"),
+        (OVERLAY, "/repo_graph_overlay", "critx.repo-graph-overlay/1"),
+    ] {
+        let mut files = fixture();
+        files.get_mut(key).ok_or("key")?.push(b'\n');
+        rebind(&mut files, key, field, format)?;
+        assert!(
+            matches!(evaluate(Purpose::Verify, &selection(&mut files)?, &files), Err(e) if e.pointer=="/canonical")
+        );
+    }
     let mut files = fixture();
-    let sha = critx_wire::sha256_digest(bytes(&files, SOURCE)?);
-    replace(&mut files, FORGE, "/annotations/0/bound_sha256", json!(sha))?;
-    rebind(
-        &mut files,
-        FORGE,
-        "/repo_graph_forge",
-        "critx.repo-graph-forge/1",
-    )?;
-    assert!(verify(&mut files)?.complete());
-    replace(
-        &mut files,
-        FORGE,
-        "/annotations/0/summary",
-        json!("different note"),
-    )?;
-    rebind(
-        &mut files,
-        FORGE,
-        "/repo_graph_forge",
-        "critx.repo-graph-forge/1",
-    )?;
-    assert_eq!(
-        row(&verify(&mut files)?, "add-repo-graph-freshness")?.outcome,
-        Outcome::Fail
+    let mut old = selection(&mut files)?;
+    old.subjects.first_mut().ok_or("bundle")?.format = "critx.add-bundle/1".into();
+    assert!(
+        matches!(evaluate(Purpose::Verify, &old, &files), Err(e) if e.code == Code::UnsupportedFormat)
     );
-    let mut files = fixture();
-    replace(&mut files, GRAPH, "/annotations", json!([]))?;
-    rebind(&mut files, GRAPH, "/repo_graph", "critx.repo-graph/1")?;
-    assert_eq!(
-        row(&verify(&mut files)?, "add-repo-graph-freshness")?.outcome,
-        Outcome::Fail
+    replace(&mut files, BUNDLE, "/format", json!("critx.add-bundle/1"))?;
+    assert!(
+        matches!(evaluate(Purpose::Verify, &selection(&mut files)?, &files),Err(e) if e.code==Code::UnsupportedFormat)
     );
     Ok(())
 }
@@ -975,6 +1101,17 @@ fn passing_gates_need_a_bounded_claim_and_a_real_challenge() -> Test {
             Some(&json!("review_backed"))
         );
         assert_eq!(approved.options.get("supplied_reviews"), Some(&json!(1)));
+        let selected = selection(&mut files)?;
+        files.remove("review.json");
+        let unavailable = evaluate(Purpose::Verify, &selected, &files)?;
+        assert_eq!(
+            row(&unavailable, "add-gates-complete")?.outcome,
+            Outcome::Unknown
+        );
+        assert_eq!(
+            row(&unavailable, "add-assurance-argument")?.outcome,
+            Outcome::Unknown
+        );
 
         let mut review: Value =
             serde_json::from_slice(include_bytes!("fixtures/review/review-r1.json"))?;
@@ -1099,12 +1236,76 @@ fn blocking_remarks_need_protocol_closure() -> Test {
             Outcome::Pass
         );
     }
+    linked_blockers(&mut files, &review)?;
+    let selected = selection(&mut files)?;
     files.remove("source.json");
+    let unavailable = evaluate(Purpose::Verify, &selected, &files)?;
+    assert_eq!(
+        row(&unavailable, "add-gates-complete")?.outcome,
+        Outcome::Unknown
+    );
     assert_eq!(
         row(&verify(&mut files)?, "add-gates-complete")?.outcome,
         Outcome::Unknown
     );
     Ok(())
+}
+
+// Two review origins can share the same source. Only an identical issue can
+// inherit the earlier rejection, even when both were raised by the same actor.
+fn linked_blockers(files: &mut Files, saved: &Value) -> Test {
+    let mut review = saved.clone();
+    let mut origin = review.pointer("/origins/0").ok_or("origin")?.clone();
+    *origin.get_mut("id").ok_or("id")? = json!("prior-review");
+    *origin.get_mut("run_id").ok_or("run")? = json!("run-2");
+    review
+        .get_mut("origins")
+        .and_then(Value::as_array_mut)
+        .ok_or("origins")?
+        .insert(0, origin);
+    let mut remark = review.pointer("/remarks/0").ok_or("remark")?.clone();
+    *remark.get_mut("id").ok_or("id")? = json!("follow-up");
+    *remark.get_mut("origin").ok_or("origin")? = json!("prior-review");
+    review
+        .get_mut("remarks")
+        .and_then(Value::as_array_mut)
+        .ok_or("remarks")?
+        .push(remark);
+    review
+        .get_mut("dispositions")
+        .and_then(Value::as_array_mut)
+        .ok_or("dispositions")?
+        .push(json!({
+            "id":"resolve", "actor":"reviewer", "remark":"follow-up",
+            "action":{"resolve":{"reason":"Same issue","support":{"disposition":"agree"}}}
+        }));
+    add_review(files, &review)?;
+    assert_eq!(
+        row(&verify(files)?, "add-gates-complete")?.outcome,
+        Outcome::Pass
+    );
+    for (key, value) in [
+        ("text", json!("A separate issue.")),
+        ("kind", json!("concern")),
+        ("criterion", json!("available")),
+        (
+            "anchor",
+            review.pointer("/units/1/anchor").ok_or("anchor")?.clone(),
+        ),
+    ] {
+        let mut changed = review.clone();
+        changed
+            .pointer_mut("/remarks/1")
+            .and_then(Value::as_object_mut)
+            .ok_or("remark")?
+            .insert(key.into(), value);
+        add_review(files, &changed)?;
+        let report = verify(files)?;
+        let gates = row(&report, "add-gates-complete")?;
+        assert_eq!(gates.outcome, Outcome::Fail, "{key}");
+        assert!(gates.reason.contains("1 blocked"), "{key}: {gates:?}");
+    }
+    add_review(files, saved)
 }
 
 #[test]
@@ -1127,47 +1328,76 @@ fn bundle_byte_cap_precedes_json_admission() -> Test {
 }
 
 #[test]
-fn unlisted_graph_source_alone_keeps_freshness_unknown() -> Test {
-    let mut files = fixture();
-    let mut bundle = doc(&files, BUNDLE)?;
+fn impact_evidence_must_include_every_original_even_when_a_body_is_missing() -> Test {
+    for key in [GRAPH, OVERLAY, SOURCE, CHECK] {
+        let mut files = fixture();
+        remove_impact_pin(&mut files, key)?;
+        let report = verify(&mut files)?;
+        assert_eq!(row(&report, "add-bundle-bindings")?.outcome, Outcome::Pass);
+        assert_eq!(
+            row(&report, "add-repo-graph-freshness")?.outcome,
+            Outcome::Fail
+        );
+        files.remove(SOURCE);
+        assert_eq!(
+            row(&verify(&mut files)?, "add-repo-graph-freshness")?.outcome,
+            Outcome::Fail
+        );
+    }
+    Ok(())
+}
+
+fn remove_impact_pin(files: &mut Files, key: &str) -> Test {
+    let mut bundle = doc(files, BUNDLE)?;
     bundle
         .pointer_mut("/gates/3/evidence")
         .and_then(Value::as_array_mut)
         .ok_or("impact")?
-        .retain(|entry| entry.get("key") != Some(&json!(SOURCE)));
+        .retain(|entry| entry.get("key") != Some(&json!(key)));
     files.insert(BUNDLE.into(), critx_wire::canonical_value_bytes(&bundle)?);
-    files.remove(SOURCE);
-    let report = verify(&mut files)?;
-    assert_eq!(row(&report, "add-bundle-bindings")?.outcome, Outcome::Pass);
-    assert_eq!(
-        row(&report, "add-repo-graph-freshness")?.outcome,
-        Outcome::Unknown
-    );
-    assert!(!report.complete());
     Ok(())
 }
 
+fn seal_overlay(files: &mut Files, overlay: &Value) -> Test {
+    files.insert(OVERLAY.into(), critx_wire::canonical_value_bytes(overlay)?);
+    rebind(
+        files,
+        OVERLAY,
+        "/repo_graph_overlay",
+        "critx.repo-graph-overlay/1",
+    )
+}
+
 #[test]
-fn unbound_notes_and_omitted_empty_arrays_follow_workflow() -> Test {
+fn unbound_notes_are_commentary_and_a_build_target_edit_stales_a_bound_note() -> Test {
     let mut files = fixture();
-    omit_forge(&mut files)?;
-    let mut graph = doc(&files, GRAPH)?;
-    let annotation = graph
+    let mut overlay = doc(&files, OVERLAY)?;
+    let note = overlay
         .pointer_mut("/annotations/0")
         .and_then(Value::as_object_mut)
-        .ok_or("annotation")?;
-    annotation.remove("bound_sha256");
-    annotation.insert("status".into(), json!("unbound"));
-    *graph
-        .pointer_mut("/stats/fresh_annotations")
-        .ok_or("fresh")? = json!(0);
-    files.insert(GRAPH.into(), serde_json::to_vec(&graph)?);
-    rebind(&mut files, GRAPH, "/repo_graph", "critx.repo-graph/1")?;
+        .ok_or("note")?;
+    note.remove("bound_sha256");
+    note.insert("target_id".into(), json!("target"));
+    seal_overlay(&mut files, &overlay)?;
     assert!(verify(&mut files)?.complete());
-    graph.as_object_mut().ok_or("graph")?.remove("annotations");
-    files.insert(GRAPH.into(), serde_json::to_vec(&graph)?);
-    rebind(&mut files, GRAPH, "/repo_graph", "critx.repo-graph/1")?;
+    let graph = doc(&files, GRAPH)?;
+    let hash = critx_wire::sha256_hex(&critx_wire::canonical_value_bytes(
+        graph.pointer("/targets/0").ok_or("target")?,
+    )?);
+    overlay
+        .pointer_mut("/annotations/0")
+        .and_then(Value::as_object_mut)
+        .ok_or("note")?
+        .insert("bound_sha256".into(), json!(hash));
+    seal_overlay(&mut files, &overlay)?;
     assert!(verify(&mut files)?.complete());
+    replace(&mut files, GRAPH, "/targets/0/profile", json!("release"))?;
+    rebind(&mut files, GRAPH, "/repo_graph", "critx.repo-graph/2")?;
+    let result = verify(&mut files)?;
+    let fresh = row(&result, "add-repo-graph-freshness")?;
+    assert_eq!(fresh.outcome, Outcome::Fail);
+    assert!(fresh.reason.contains("1 stale overlay notes, declared 0"));
+    assert_eq!(row(&result, "add-trace-closure")?.outcome, Outcome::Fail);
     Ok(())
 }
 
@@ -1184,5 +1414,438 @@ fn claim_first_depends_on_actual_support_in_the_root_case() -> Test {
         assert_eq!(gates.outcome, Outcome::Fail, "{gates:?}");
         assert!(gates.reason.contains("CLAIM-FIRST"));
     }
+    Ok(())
+}
+
+fn citations(files: &mut Files, spans: Value) -> Test {
+    let mut overlay = doc(files, OVERLAY)?;
+    *overlay
+        .pointer_mut("/annotations/0/citations")
+        .ok_or("citations")? = spans;
+    seal_overlay(files, &overlay)
+}
+
+const CHUNK: usize = 256 * 1024;
+
+/// Keep the raw pin in the inventory even when the carrier omits its body.
+fn capture(edit: impl FnOnce(&mut Value)) -> Test<(Files, String)> {
+    capture_bytes(|m| {
+        edit(m);
+        Ok(critx_wire::canonical_value_bytes(m)?)
+    })
+}
+
+fn capture_bytes(encode: impl FnOnce(&mut Value) -> Test<Vec<u8>>) -> Test<(Files, String)> {
+    let mut files = fixture();
+    let left = vec![b'a'; CHUNK];
+    let right = vec![b'b'; CHUNK];
+    let raw_bytes = [left.as_slice(), right.as_slice(), left.as_slice()].concat();
+    let a = critx_wire::sha256_hex(&left);
+    let b = critx_wire::sha256_hex(&right);
+    let mut manifest = json!({
+        "format":"critx.context.capture/1",
+        "origin":{"installation":"synthetic","subject":{"kind":"session","id":"example"}},
+        "bytes":raw_bytes.len(), "raw_sha256":critx_wire::sha256_hex(&raw_bytes), "messages":1,
+        "chunks":[{"id":a,"bytes":CHUNK},{"id":b,"bytes":CHUNK},{"id":a,"bytes":CHUNK}]
+    });
+    let body = encode(&mut manifest)?;
+    let prefix = format!("captures/{}", critx_wire::sha256_hex(&body));
+    let source = format!("{prefix}/raw");
+    files.insert(format!("{prefix}/manifest"), body);
+    files.insert(format!("{prefix}/chunks/{a}"), left);
+    files.insert(format!("{prefix}/chunks/{b}"), right);
+    files.insert(source.clone(), raw_bytes);
+    citations(
+        &mut files,
+        json!([
+            {"source_key":source,"byte_offset":CHUNK-2,"byte_len":4,"sha256":critx_wire::sha256_hex(b"aabb")},
+            {"source_key":source,"byte_offset":3*CHUNK-1,"byte_len":1,"sha256":critx_wire::sha256_hex(b"a")}
+        ]),
+    )?;
+    let mut bundle = doc(&files, BUNDLE)?;
+    let evidence = bundle
+        .pointer_mut("/gates/3/evidence")
+        .and_then(Value::as_array_mut)
+        .ok_or("impact")?;
+    evidence.extend(
+        files
+            .iter()
+            .filter(|(k, _)| k.starts_with("captures/"))
+            .map(|(key, body)| json!(raw(&binding(key, body, "bytes")))),
+    );
+    evidence.sort_by(|l, r| {
+        l.get("key")
+            .and_then(Value::as_str)
+            .cmp(&r.get("key").and_then(Value::as_str))
+    });
+    files.insert(BUNDLE.into(), critx_wire::canonical_value_bytes(&bundle)?);
+    Ok((files, source))
+}
+
+fn transported(files: &mut Files, source: &str) -> Test<Selection> {
+    let selected = selection(files)?;
+    files.remove(source).ok_or("raw stream")?;
+    Ok(selected)
+}
+
+fn freshness(report: &Examination) -> Test<Outcome> {
+    Ok(row(report, "add-repo-graph-freshness")?.outcome)
+}
+
+/// Verifies: AC-13-2
+#[test]
+fn captures_cross_chunk_boundaries_reuse_chunks_and_end_at_eof() -> Test {
+    let (mut files, source) = capture(|_| {})?;
+    let direct = verify(&mut files)?;
+    assert!(direct.complete());
+    let selected = transported(&mut files, &source)?;
+    let rebuilt = evaluate(Purpose::Verify, &selected, &files)?;
+    assert_eq!(rebuilt.canonical_bytes()?, direct.canonical_bytes()?);
+    let spans = rebuilt
+        .options
+        .get("graph_citations")
+        .and_then(Value::as_array)
+        .ok_or("spans")?;
+    assert_eq!(spans.len(), 2);
+    for span in spans {
+        assert_eq!(span.get("outcome"), Some(&json!("pass")));
+        assert_eq!(span.get("source_key"), Some(&json!(source)));
+    }
+    let missing: Vec<_> = files
+        .keys()
+        .filter(|k| k.starts_with("captures/"))
+        .cloned()
+        .collect();
+    for key in missing {
+        let mut partial = files.clone();
+        partial.remove(&key);
+        let report = evaluate(Purpose::Verify, &selected, &partial)?;
+        assert_eq!(freshness(&report)?, Outcome::Unknown);
+        assert_eq!(
+            row(&report, "add-bundle-bindings")?.outcome,
+            Outcome::Unknown
+        );
+        files.get_mut(&key).ok_or("transport")?.push(0);
+        let report = evaluate(Purpose::Verify, &selected, &files)?;
+        assert_eq!(freshness(&report)?, Outcome::Fail);
+        files.get_mut(&key).ok_or("transport")?.pop();
+    }
+    Ok(())
+}
+
+/// Verifies: AC-13-2
+#[test]
+fn resealed_capture_pins_cannot_replace_the_original() -> Test {
+    for suffix in ["/manifest", "/chunks/", "/raw"] {
+        let (mut files, source) = capture(|_| {})?;
+        let key = files
+            .keys()
+            .find(|k| k.contains(suffix))
+            .ok_or("member")?
+            .clone();
+        *files
+            .get_mut(&key)
+            .and_then(|b| b.first_mut())
+            .ok_or("byte")? = b'x';
+        rebind(&mut files, &key, "", "bytes")?;
+        let selected = transported(&mut files, &source)?;
+        let result = evaluate(Purpose::Verify, &selected, &files)?;
+        assert_eq!(freshness(&result)?, Outcome::Fail, "{suffix}");
+    }
+    for (path, value) in [
+        ("/raw_sha256", json!("0".repeat(64))),
+        ("/chunks/1/id", json!("0".repeat(64))),
+    ] {
+        let (mut files, source) = capture(|m| {
+            if let Some(field) = m.pointer_mut(path) {
+                *field = value;
+            }
+        })?;
+        let selected = transported(&mut files, &source)?;
+        assert_eq!(
+            freshness(&evaluate(Purpose::Verify, &selected, &files)?)?,
+            Outcome::Fail
+        );
+    }
+    let (mut files, source) = capture(|m| {
+        if let Some(chunks) = m.get_mut("chunks").and_then(Value::as_array_mut) {
+            chunks.swap(0, 1);
+        }
+    })?;
+    let selected = transported(&mut files, &source)?;
+    assert_eq!(
+        freshness(&evaluate(Purpose::Verify, &selected, &files)?)?,
+        Outcome::Fail
+    );
+    Ok(())
+}
+
+/// Verifies: AC-13-2
+#[test]
+fn capture_manifest_limits_and_shape_refuse_before_allocation() -> Test {
+    for (path, value, code) in [
+        ("/format", json!("other"), Code::UnsupportedFormat),
+        ("/origin", json!([]), Code::MalformedInput),
+        (
+            "/origin/subject",
+            json!(["session", "example"]),
+            Code::MalformedInput,
+        ),
+        ("/origin/subject/kind", json!("path"), Code::MalformedInput),
+        (
+            "/origin/installation",
+            json!("../session"),
+            Code::MalformedInput,
+        ),
+        ("/origin/subject/id", json!(""), Code::MalformedInput),
+        ("/messages", json!(0), Code::MalformedInput),
+        ("/messages", json!(10001), Code::Limit),
+        ("/chunks", json!([]), Code::MalformedInput),
+        ("/chunks/0", json!([]), Code::MalformedInput),
+        ("/chunks/0/id", json!("not-a-digest"), Code::MalformedInput),
+        ("/chunks/0/bytes", json!(0), Code::InvalidRelationship),
+        ("/chunks/0/bytes", json!(CHUNK + 1), Code::Limit),
+        ("/bytes", json!(3 * CHUNK - 1), Code::InvalidRelationship),
+        ("/bytes", json!(3 * CHUNK + 1), Code::InvalidRelationship),
+        ("/bytes", json!(64 * 1024 * 1024 + 1), Code::Limit),
+    ] {
+        let (mut files, source) = capture(|m| {
+            if let Some(field) = m.pointer_mut(path) {
+                *field = value;
+            }
+        })?;
+        let selected = transported(&mut files, &source)?;
+        let error = evaluate(Purpose::Verify, &selected, &files)
+            .err()
+            .ok_or("accepted manifest")?;
+        assert_eq!(error.code, code, "{path}");
+        assert!(error.key.is_some_and(|k| k.as_str().ends_with("/manifest")));
+    }
+    let (mut files, source) = capture(|m| {
+        if let Some(count) = m.get_mut("messages") {
+            *count = json!(10000);
+        }
+    })?;
+    let selected = transported(&mut files, &source)?;
+    assert!(evaluate(Purpose::Verify, &selected, &files)?.complete());
+    Ok(())
+}
+
+/// Verifies: AC-13-2
+#[test]
+fn direct_spans_require_a_full_pin_a_unique_interval_and_the_exact_slice() -> Test {
+    let mut files = fixture();
+    let original = bytes(&files, CHECK)?.to_vec();
+    let valid = json!({"source_key":CHECK,"byte_offset":0,"byte_len":original.len(),
+        "sha256":critx_wire::sha256_hex(&original)});
+    citations(&mut files, json!([valid]))?;
+    assert!(verify(&mut files)?.complete());
+    let mut changed = valid.clone();
+    *changed.get_mut("sha256").ok_or("digest")? = json!("f".repeat(64));
+    citations(&mut files, json!([changed]))?;
+    let report = verify(&mut files)?;
+    assert_eq!(freshness(&report)?, Outcome::Fail);
+    assert_eq!(
+        report
+            .options
+            .get("graph_citations")
+            .and_then(|s| s.pointer("/0/outcome")),
+        Some(&json!("fail"))
+    );
+    for spans in [
+        json!([valid, changed]),
+        json!([valid, valid]),
+        json!([{"source_key":CHECK,"byte_offset":0,"byte_len":0,"sha256":"0".repeat(64)}]),
+        json!([{"source_key":CHECK,"byte_offset":u64::MAX,"byte_len":1,"sha256":"0".repeat(64)}]),
+        json!([{"source_key":CHECK,"byte_offset":original.len(),"byte_len":1,"sha256":"0".repeat(64)}]),
+        json!([{"source_key":CHECK,"byte_offset":0,"byte_len":16385,"sha256":"0".repeat(64)}]),
+    ] {
+        citations(&mut files, spans)?;
+        assert!(verify(&mut files).is_err());
+    }
+    let mut files = fixture();
+    let selected = selection(&mut files)?;
+    *files
+        .get_mut(CHECK)
+        .and_then(|b| b.first_mut())
+        .ok_or("byte")? = b'X';
+    assert_eq!(
+        freshness(&evaluate(Purpose::Verify, &selected, &files)?)?,
+        Outcome::Fail
+    );
+    Ok(())
+}
+
+/// Verifies: AC-13-2
+#[test]
+fn transport_pins_and_manifest_bytes_are_independently_bounded() -> Test {
+    for size in [131_071, 131_072, 131_073] {
+        let (mut files, raw_key) = capture_bytes(|m| {
+            let mut body = critx_wire::canonical_value_bytes(m)?;
+            body.resize(size, b' ');
+            Ok(body)
+        })?;
+        let selected = transported(&mut files, &raw_key)?;
+        let result = evaluate(Purpose::Verify, &selected, &files);
+        if size <= 131_072 {
+            assert!(result?.complete());
+        } else {
+            assert!(
+                matches!(result,Err(e) if e.code == Code::Limit && e.pointer == "/limits/add/max_manifest_bytes")
+            );
+        }
+    }
+    let (mut files, source) = capture_bytes(|_| Ok(br#"{"bytes":1,"bytes":2}"#.to_vec()))?;
+    let selected = transported(&mut files, &source)?;
+    assert!(matches!(evaluate(Purpose::Verify,&selected,&files), Err(e) if e.key.is_some()));
+    let (mut files, source) = capture(|_| {})?;
+    let keys: Vec<_> = files
+        .keys()
+        .filter(|k| k.starts_with("captures/") && **k != source)
+        .cloned()
+        .collect();
+    for key in &keys {
+        let mut partial = files.clone();
+        remove_impact_pin(&mut partial, key)?;
+        let selected = transported(&mut partial, &source)?;
+        assert_eq!(
+            freshness(&evaluate(Purpose::Verify, &selected, &partial)?)?,
+            Outcome::Fail
+        );
+    }
+    for key in &keys {
+        files.remove(key);
+        remove_impact_pin(&mut files, key)?;
+    }
+    // A direct, fully inventoried capture needs no transport reconstruction.
+    assert!(verify(&mut files)?.complete());
+    let selected = transported(&mut files, &source)?;
+    assert_eq!(
+        freshness(&evaluate(Purpose::Verify, &selected, &files)?)?,
+        Outcome::Unknown
+    );
+    Ok(())
+}
+
+#[test]
+fn missing_graph_or_overlay_is_unknown_but_cannot_mask_a_contradiction() -> Test {
+    for key in [GRAPH, OVERLAY] {
+        let mut files = fixture();
+        let selected = selection(&mut files)?;
+        files.remove(key);
+        let report = evaluate(Purpose::Verify, &selected, &files)?;
+        assert_eq!(freshness(&report)?, Outcome::Unknown);
+        assert_eq!(row(&report, "add-trace-closure")?.outcome, Outcome::Unknown);
+        files.insert(SOURCE.into(), vec![0]);
+        assert_eq!(
+            freshness(&evaluate(Purpose::Verify, &selected, &files)?)?,
+            Outcome::Fail
+        );
+        files.insert(key.into(), vec![0]);
+        let report = evaluate(Purpose::Verify, &selected, &files)?;
+        assert_eq!(row(&report, "add-trace-closure")?.outcome, Outcome::Fail);
+    }
+    Ok(())
+}
+
+/// Verifies: AC-13-2
+#[test]
+fn citation_work_is_shared_across_annotations_and_exactly_bounded() -> Test {
+    let mut files = fixture();
+    let mut overlay = doc(&files, OVERLAY)?;
+    let template = overlay.pointer("/annotations/0").ok_or("note")?.clone();
+    let mut annotations = Vec::new();
+    let original = vec![b'a'; 16384 + 4096];
+    let hash = critx_wire::sha256_hex(original.get(..16384).ok_or("length")?);
+    let mut offset = 0;
+    for i in 0..257 {
+        let mut note = template.clone();
+        *note.get_mut("id").ok_or("id")? = json!(format!("note-{i:03}"));
+        let mut spans = Vec::new();
+        for _ in 0..if i == 256 { 1 } else { 16 } {
+            spans.push(json!({"source_key":"evidence","byte_offset":offset,"byte_len":16384,"sha256":hash}));
+            offset += 1;
+        }
+        *note.get_mut("citations").ok_or("spans")? = json!(spans);
+        annotations.push(note);
+    }
+    let mut bundle = doc(&files, BUNDLE)?;
+    bundle
+        .pointer_mut("/gates/3/evidence")
+        .and_then(Value::as_array_mut)
+        .ok_or("impact")?
+        .insert(1, json!(raw(&binding("evidence", &original, "bytes"))));
+    files.insert("evidence".into(), original);
+    files.insert(BUNDLE.into(), critx_wire::canonical_value_bytes(&bundle)?);
+    *overlay.get_mut("annotations").ok_or("annotations")? = Value::Array(annotations);
+    seal_overlay(&mut files, &overlay)?;
+    assert!(
+        matches!(evaluate(Purpose::Verify,&selection(&mut files)?,&files),Err(e) if e.code==Code::Limit && e.pointer=="/limits/span/max_range_work")
+    );
+    overlay
+        .get_mut("annotations")
+        .and_then(Value::as_array_mut)
+        .ok_or("notes")?
+        .pop();
+    seal_overlay(&mut files, &overlay)?;
+    assert!(verify(&mut files)?.complete());
+    Ok(())
+}
+
+/// Verifies: AC-13-2
+#[test]
+fn transport_cannot_hide_conflicts_or_supply_unlisted_evidence() -> Test {
+    let (files, source) = capture(|_| {})?;
+    let manifest = files
+        .keys()
+        .find(|k| k.ends_with("/manifest"))
+        .ok_or("manifest")?;
+    let mut partial = files.clone();
+    partial.remove(manifest);
+    let selected = transported(&mut partial, &source)?;
+    assert_eq!(
+        freshness(&evaluate(Purpose::Verify, &selected, &partial)?)?,
+        Outcome::Unknown
+    );
+    // A conflicting transport pin still matters when the raw body is present.
+    let mut direct = files.clone();
+    direct.get_mut(manifest).ok_or("manifest")?.push(b' ');
+    rebind(&mut direct, manifest, "", "bytes")?;
+    assert_eq!(freshness(&verify(&mut direct)?)?, Outcome::Fail);
+
+    let mut partial = files;
+    let selected = transported(&mut partial, &source)?;
+    partial.remove(SOURCE);
+    let report = evaluate(Purpose::Verify, &selected, &partial)?;
+    assert_eq!(freshness(&report)?, Outcome::Unknown);
+    assert_eq!(
+        report
+            .options
+            .get("graph_citations")
+            .and_then(|v| v.pointer("/0/outcome")),
+        Some(&json!("pass"))
+    );
+    Ok(())
+}
+
+/// Verifies: AC-13-2
+#[test]
+fn ordinary_keys_ending_in_raw_are_direct_originals() -> Test {
+    let mut files = fixture();
+    let key = "checks/raw";
+    let pin = raw(&binding(key, b"sample", "bytes"));
+    files.insert(key.into(), b"sample".to_vec());
+    let mut bundle = doc(&files, BUNDLE)?;
+    bundle
+        .pointer_mut("/gates/3/evidence")
+        .and_then(Value::as_array_mut)
+        .ok_or("evidence")?
+        .insert(1, json!(pin));
+    files.insert(BUNDLE.into(), critx_wire::canonical_value_bytes(&bundle)?);
+    citations(
+        &mut files,
+        json!([{"source_key":key,"byte_offset":1,"byte_len":5,"sha256":critx_wire::sha256_hex(b"ample")}]),
+    )?;
+    assert!(verify(&mut files)?.complete());
     Ok(())
 }
