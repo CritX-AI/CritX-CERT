@@ -1,8 +1,8 @@
 //! Examine one Assurance-Driven Design handoff against the selected delivery.
 //! Implements: AC-13-1. Only inventory matches can supply an original.
 use crate::{
-    ArtifactSet, Bytes, Code, ExamResult, Examination, GsnSelection, Key, Limits, Outcome, Purpose,
-    RecordRef, Refusal, Selection, assurance_case, assurance_set,
+    ArtifactSet, BindingViews, Bytes, Code, ExamResult, Examination, GsnSelection, Key, Limits,
+    Outcome, Purpose, RecordRef, Refusal, Selection, ViewId, assurance_case, assurance_set,
     examine::{invalid, reason},
     kernels::{combine, reconcile},
     raw,
@@ -291,51 +291,71 @@ impl<'a> Originals<'a> {
     fn review(
         &mut self,
         reference: &RecordRef,
+        scope: &ReviewScope<'_>,
         witnesses: &ArtifactSet<'_>,
     ) -> ExamResult<Judgment> {
         let body = self.protocol_body(&raw(reference))?;
         if reference.format == review::FORMAT {
             let saved = review::decode(body, &self.limits)?;
-            if saved
-                .remarks
-                .iter()
-                .any(|m| m.severity == review::Severity::Blocking)
-                && !self.blockers_closed(&saved, witnesses)?
-            {
-                return Ok(Judgment::Blocked);
-            }
-            // A saved review has unit judgments, no overall verdict. A visit,
-            // waiver or an empty list supplies no positive challenge evidence.
-            return Ok(
-                if !saved.judgements.is_empty()
-                    && saved
-                        .judgements
-                        .iter()
-                        .all(|j| j.verdict == review::Verdict::Clean)
-                {
-                    Judgment::Approval
-                } else {
-                    Judgment::NoApproval
-                },
-            );
+            return self.saved_review(&saved, scope, witnesses);
         }
         let Record::CriticVerdict(verdict) =
             critx_protocol::decode(&reference.format, body, &self.limits)?
         else {
             return Err(invalid("/reviews"));
         };
-        Ok(if verdict.verdict == Verdict::Approve {
-            Judgment::Approval
-        } else {
-            Judgment::Objection
-        })
+        if verdict.verdict != Verdict::Approve {
+            return Ok(Judgment::Objection);
+        }
+        // The verdict cannot introduce its own subject. Its plan must already
+        // be an original in the handoff, independently of the review list.
+        let plan = raw(&verdict.plan);
+        if scope.gates.get(&plan.key).copied() != Some(&plan) {
+            return Ok(Judgment::NoApproval);
+        }
+        // ADD is flat. Let Protocol check the exact plan, work, completed
+        // critic run, input inventory and recorded answer in that delivery.
+        for pin in [&plan, &raw(&verdict.critic_run)] {
+            self.protocol_body(pin)?;
+        }
+        // Each critic builds three independent indices over the flat inventory.
+        *self.nodes = self
+            .nodes
+            .checked_sub(scope.matched.len().saturating_mul(3))
+            .ok_or_else(|| Refusal::new(Code::Limit, None, "/reviews"))?;
+        let mut available = scope.matched.clone();
+        for &(key, bytes) in critx_protocol::BUILTIN_PROFILES {
+            if !self.members.contains_key(&Key::parse(key)?) {
+                available.push(crate::SealedArtifact { key, bytes });
+            }
+        }
+        let mut views = BindingViews::default();
+        for view in [
+            ViewId::Delivery,
+            ViewId::Baseline(plan.key.clone()),
+            ViewId::Attempt(verdict.critic_run.key.clone()),
+        ] {
+            views
+                .sets
+                .insert(view, ArtifactSet::new(&available, scope.limits.artifacts)?);
+        }
+        let mut limits = self.limits;
+        limits.json.max_nodes = *self.nodes;
+        critx_protocol::validate(
+            &reference.format,
+            (ViewId::Delivery, &reference.key),
+            &views,
+            &limits,
+        )?;
+        Ok(Judgment::Approval)
     }
 
-    fn blockers_closed(
+    fn saved_review(
         &mut self,
         saved: &review::Review,
+        scope: &ReviewScope<'_>,
         witnesses: &ArtifactSet<'_>,
-    ) -> ExamResult<bool> {
+    ) -> ExamResult<Judgment> {
         // Acceptance acknowledges a finding. Only the protocol's disposition
         // traversal and checked edit witnesses can establish closure.
         let candidates: std::collections::BTreeSet<_> = saved
@@ -357,7 +377,33 @@ impl<'a> Originals<'a> {
             .clone()
             .any(|m| !candidates.contains(m.id.as_str()))
         {
-            return Ok(false);
+            return Ok(Judgment::Blocked);
+        }
+        // Select only units anchored to a current handoff original. This
+        // checks the cited unit, without inferring a required population.
+        let subjects: BTreeMap<_, _> = saved
+            .subjects
+            .iter()
+            .filter(|s| scope.subjects.get(&s.original.key) == Some(&s.original))
+            .map(|s| (&s.path, &s.original))
+            .collect();
+        let selected = review::Requirements {
+            units: saved
+                .units
+                .iter()
+                .filter(|u| subjects.get(&u.subject).copied() == Some(&u.anchor.revision))
+                .cloned()
+                .map(Into::into)
+                .collect(),
+        };
+        let clean = !saved.judgements.is_empty()
+            && saved
+                .judgements
+                .iter()
+                .all(|j| j.verdict == review::Verdict::Clean);
+        let has_blockers = blocking.clone().next().is_some();
+        if !has_blockers && (!clean || selected.units.is_empty()) {
+            return Ok(Judgment::NoApproval);
         }
         // The coverage reader parses each distinct origin inventory once.
         let mut sources = std::collections::BTreeSet::new();
@@ -367,9 +413,28 @@ impl<'a> Originals<'a> {
             }
         }
         let budget = usize::try_from(self.limits.artifacts.max_total_bytes).unwrap_or(usize::MAX);
-        let coverage =
-            review::check_with_budget(saved, witnesses, &review::Requirements::default(), budget)?;
-        let closed = review::closed_remarks(&coverage, |a, b| {
+        let coverage = review::check_with_budget(saved, witnesses, &selected, budget)?;
+        if has_blockers && !Self::blockers_closed(saved, &coverage) {
+            return Ok(Judgment::Blocked);
+        }
+        if !clean || coverage.current.is_empty() {
+            return Ok(Judgment::NoApproval);
+        }
+        // Protocol checks the actor and origin inventory for each current
+        // judgment. Bind any cited delegation records in the same delivery.
+        let origins: BTreeMap<_, _> = saved.origins.iter().map(|o| (o.id.as_str(), o)).collect();
+        for (_, origin) in coverage.current.keys() {
+            if let Some(agent) = origins.get(origin).and_then(|o| o.agent.as_ref()) {
+                for pin in agent.run.iter().chain(&agent.route_receipt) {
+                    self.body(&raw(pin))?;
+                }
+            }
+        }
+        Ok(Judgment::Approval)
+    }
+
+    fn blockers_closed(saved: &review::Review, coverage: &review::Coverage<'_>) -> bool {
+        let closed = review::closed_remarks(coverage, |a, b| {
             a.text == b.text
                 && a.kind == b.kind
                 && a.criterion == b.criterion
@@ -380,40 +445,42 @@ impl<'a> Originals<'a> {
         for d in &saved.dispositions {
             by_remark.entry(d.remark.as_str()).or_insert(d);
         }
-        Ok(blocking.into_iter().all(|m| {
-            if !closed.contains(m.id.as_str()) {
-                return false;
-            }
-            let rejection = by_remark
-                .get(m.id.as_str())
-                .copied()
-                .and_then(|d| roots.get(d.id.as_str()).copied())
-                .filter(|d| matches!(d.action, review::Action::Reject { .. }));
-            rejection.is_none_or(|d| {
-                saved
-                    .origins
-                    .iter()
-                    .any(|o| o.id == m.origin && o.actor == d.actor)
+        saved
+            .remarks
+            .iter()
+            .filter(|m| m.severity == review::Severity::Blocking)
+            .all(|m| {
+                if !closed.contains(m.id.as_str()) {
+                    return false;
+                }
+                let rejection = by_remark
+                    .get(m.id.as_str())
+                    .copied()
+                    .and_then(|d| roots.get(d.id.as_str()).copied())
+                    .filter(|d| matches!(d.action, review::Action::Reject { .. }));
+                rejection.is_none_or(|d| {
+                    saved
+                        .origins
+                        .iter()
+                        .any(|o| o.id == m.origin && o.actor == d.actor)
+                })
             })
-        }))
     }
 
-    fn reviews(&mut self, bundle: &AddBundle, limits: &Limits) -> ExamResult<Reviews> {
+    fn reviews(
+        &mut self,
+        bundle: &AddBundle,
+        graph: Option<&RepoGraph>,
+        limits: &Limits,
+    ) -> ExamResult<Reviews> {
         let mut reviews = Reviews::default();
-        let mut matched = Vec::new();
-        if bundle.reviews.iter().any(|r| r.format == review::FORMAT) {
-            for (pin, status) in self.members.values() {
-                if *status == BodyStatus::Match {
-                    matched.push(crate::SealedArtifact {
-                        key: pin.key.as_str(),
-                        bytes: self.set.get(&pin.key)?,
-                    });
-                }
-            }
+        if bundle.reviews.is_empty() {
+            return Ok(reviews);
         }
-        let witnesses = ArtifactSet::new(&matched, limits.artifacts)?;
+        let scope = ReviewScope::new(self, bundle, graph, limits)?;
+        let witnesses = ArtifactSet::new(&scope.matched, limits.artifacts)?;
         for reference in &bundle.reviews {
-            match self.review(reference, &witnesses) {
+            match self.review(reference, &scope, &witnesses) {
                 Ok(Judgment::Approval) => reviews.approved += 1,
                 Ok(Judgment::Objection) => reviews.objections += 1,
                 Ok(Judgment::Blocked) => reviews.blocked += 1,
@@ -468,6 +535,56 @@ impl<'a> Originals<'a> {
                 report,
             )
         }
+    }
+}
+
+struct ReviewScope<'a> {
+    subjects: BTreeMap<Key, Bytes>,
+    gates: BTreeMap<&'a Key, &'a Bytes>,
+    matched: Vec<crate::SealedArtifact<'a>>,
+    limits: &'a Limits,
+}
+
+impl<'a> ReviewScope<'a> {
+    fn new(
+        originals: &Originals<'a>,
+        bundle: &'a AddBundle,
+        graph: Option<&RepoGraph>,
+        limits: &'a Limits,
+    ) -> ExamResult<Self> {
+        let gates: BTreeMap<_, _> = bundle
+            .gates
+            .iter()
+            .flat_map(|g| &g.evidence)
+            .map(|b| (&b.key, b))
+            .collect();
+        let sources = graph
+            .into_iter()
+            .flat_map(|g| &g.nodes)
+            .filter_map(|n| n.source.as_ref())
+            .filter(|b| gates.get(&b.key).copied() == Some(*b));
+        let case = raw(&bundle.assurance_case);
+        let subjects = [&case, &bundle.guidelines_lock]
+            .into_iter()
+            .chain(sources)
+            .filter(|pin| status(originals.members, pin) == BodyStatus::Match)
+            .map(|b| (b.key.clone(), b.clone()))
+            .collect();
+        let mut matched = Vec::new();
+        for (pin, status) in originals.members.values() {
+            if *status == BodyStatus::Match {
+                matched.push(crate::SealedArtifact {
+                    key: pin.key.as_str(),
+                    bytes: originals.set.get(&pin.key)?,
+                });
+            }
+        }
+        Ok(Self {
+            subjects,
+            gates,
+            matched,
+            limits,
+        })
     }
 }
 
@@ -613,7 +730,15 @@ pub(crate) fn examine(
     };
     let (freshness, trace) =
         impact.check(&originals, &bundle, graph.as_ref(), overlay.as_ref(), out)?;
-    finish(subject, &bundle, originals, limits, freshness, trace, out)
+    finish(
+        subject,
+        &bundle,
+        originals,
+        limits,
+        (freshness, trace),
+        graph.as_ref(),
+        out,
+    )
 }
 
 fn finish(
@@ -621,8 +746,8 @@ fn finish(
     bundle: &AddBundle,
     mut originals: Originals<'_>,
     limits: &Limits,
-    freshness: Check,
-    trace: Check,
+    (freshness, trace): (Check, Check),
+    graph: Option<&RepoGraph>,
     out: &mut Examination,
 ) -> ExamResult<()> {
     let members = originals.members;
@@ -659,7 +784,7 @@ fn finish(
         Check::result(originals.policy(bundle), limits)?,
         std::slice::from_ref(&bundle.guidelines_lock),
     );
-    let reviews = originals.reviews(bundle, limits)?;
+    let reviews = originals.reviews(bundle, graph, limits)?;
     let mut report = Examination::new(Purpose::Analyze);
     let facts = originals.argument(bundle, &mut report);
     let observed = facts.as_ref().ok().copied().flatten();

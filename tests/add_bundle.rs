@@ -1051,6 +1051,52 @@ fn verdict(choice: &str) -> Test<Value> {
     Ok(record)
 }
 
+fn clean_review(files: &mut Files, key: &str) -> Test<Value> {
+    let mut review: Value =
+        serde_json::from_slice(include_bytes!("fixtures/review/review-r1.json"))?;
+    let pin = Bytes::of(support::key(key), bytes(files, key)?);
+    let source = critx_wire::inventory_bytes(std::slice::from_ref(&pin), &Limits::default())?;
+    let inventory = binding("source.json", &source, critx_wire::INVENTORY_FORMAT);
+    files.insert("source.json".into(), source);
+    for field in [
+        "dispositions",
+        "remarks",
+        "comments",
+        "observations",
+        "waivers",
+    ] {
+        *review.get_mut(field).ok_or("review")? = json!([]);
+    }
+    *review.pointer_mut("/origins/0/source").ok_or("origin")? = json!(inventory);
+    *review.pointer_mut("/scope/subjects").ok_or("scope")? = json!([key]);
+    *review.get_mut("subjects").ok_or("subjects")? = json!([{"path":key,"original":pin}]);
+    *review.get_mut("units").ok_or("units")? = json!([{
+        "id":"file","subject":key,"consequential":true,"item_sha256":pin.sha256,
+        "anchor":{"document":key,"revision":pin,"target":{"kind":"span","span":{"start":0,"end":pin.byte_len}}}
+    }]);
+    *review.get_mut("judgements").ok_or("judgements")? = json!([{
+        "unit":"file","origin":"draft-review","revision":pin,"item_sha256":pin.sha256,
+        "verdict":"clean","remarks":[]
+    }]);
+    Ok(review)
+}
+
+fn without_challenge(set: bool) -> Test<Files> {
+    let mut files = fixture();
+    edit_argument(&mut files, set, |case| {
+        case.get_mut("nodes")
+            .and_then(Value::as_array_mut)
+            .ok_or("nodes")?
+            .retain(|n| n.get("id") != Some(&json!("CSn1")));
+        case.get_mut("links")
+            .and_then(Value::as_array_mut)
+            .ok_or("links")?
+            .retain(|link| link.get("kind") != Some(&json!("challenges")));
+        Ok(())
+    })?;
+    Ok(files)
+}
+
 /// Verifies: AC-13-1
 #[test]
 fn passing_gates_need_a_bounded_claim_and_a_real_challenge() -> Test {
@@ -1086,32 +1132,32 @@ fn passing_gates_need_a_bounded_claim_and_a_real_challenge() -> Test {
             assert_eq!(gates.outcome, Outcome::Fail);
             assert!(gates.reason.contains("CLAIM-FIRST"));
         }
-
-        let mut files = fixture();
-        edit_argument(&mut files, set, |case| {
-            case.get_mut("nodes")
-                .and_then(Value::as_array_mut)
-                .ok_or("nodes")?
-                .retain(|n| n.get("id") != Some(&json!("CSn1")));
-            case.get_mut("links")
-                .and_then(Value::as_array_mut)
-                .ok_or("links")?
-                .retain(|link| link.get("kind") != Some(&json!("challenges")));
-            Ok(())
-        })?;
+        let mut files = without_challenge(set)?;
         let report = verify(&mut files)?;
         let gates = row(&report, "add-gates-complete")?;
         assert_eq!(gates.outcome, Outcome::Fail);
         assert!(gates.reason.contains("CHALLENGE"));
         assert_eq!(report.options.get("challenge_basis"), Some(&json!("none")));
+    }
+    Ok(())
+}
+
+/// Verifies: AC-13-1
+#[test]
+fn a_review_can_replace_a_gsn_challenge_only_for_a_bound_subject() -> Test {
+    for set in [false, true] {
+        let mut files = without_challenge(set)?;
         add_review(&mut files, &verdict("approve")?)?;
-        let approved = verify(&mut files)?;
-        assert!(approved.complete());
+        let unrelated = verify(&mut files)?;
         assert_eq!(
-            approved.options.get("challenge_basis"),
-            Some(&json!("review_backed"))
+            row(&unrelated, "add-gates-complete")?.outcome,
+            Outcome::Fail
         );
-        assert_eq!(approved.options.get("supplied_reviews"), Some(&json!(1)));
+        assert_eq!(
+            unrelated.options.get("challenge_basis"),
+            Some(&json!("none"))
+        );
+        assert_eq!(unrelated.options.get("supplied_reviews"), Some(&json!(1)));
         let selected = selection(&mut files)?;
         files.remove("review.json");
         let unavailable = evaluate(Purpose::Verify, &selected, &files)?;
@@ -1124,19 +1170,34 @@ fn passing_gates_need_a_bounded_claim_and_a_real_challenge() -> Test {
             Outcome::Unknown
         );
 
-        let mut review: Value =
-            serde_json::from_slice(include_bytes!("fixtures/review/review-r1.json"))?;
-        for key in ["dispositions", "remarks"] {
-            *review.get_mut(key).ok_or("review")? = json!([]);
-        }
-        *review
-            .pointer_mut("/judgements/0/verdict")
-            .ok_or("verdict")? = json!("clean");
-        *review
-            .pointer_mut("/judgements/0/remarks")
-            .ok_or("remarks")? = json!([]);
+        // A complete review of identical bytes at a different key is unrelated.
+        files.insert("repo/draft.md".into(), bytes(&files, SOURCE)?.to_vec());
+        let unrelated = clean_review(&mut files, "repo/draft.md")?;
+        add_review(&mut files, &unrelated)?;
+        let report = verify(&mut files)?;
+        assert_eq!(row(&report, "add-gates-complete")?.outcome, Outcome::Fail);
+        assert_eq!(report.options.get("challenge_basis"), Some(&json!("none")));
+
+        let mut review = clean_review(&mut files, SOURCE)?;
         add_review(&mut files, &review)?;
-        assert!(verify(&mut files)?.complete());
+        let approved = verify(&mut files)?;
+        assert!(
+            approved.complete(),
+            "{:?}",
+            row(&approved, "add-gates-complete")?.reason
+        );
+        assert_eq!(
+            approved.options.get("challenge_basis"),
+            Some(&json!("review_backed"))
+        );
+        let original = files.remove("source.json").ok_or("source")?;
+        let missing = verify(&mut files)?;
+        assert_eq!(
+            row(&missing, "add-gates-complete")?.outcome,
+            Outcome::Unknown
+        );
+        assert_eq!(missing.options.get("challenge_basis"), Some(&json!("none")));
+        files.insert("source.json".into(), original);
         *review.get_mut("judgements").ok_or("judgements")? = json!([]);
         add_review(&mut files, &review)?;
         assert_eq!(
@@ -1144,6 +1205,51 @@ fn passing_gates_need_a_bounded_claim_and_a_real_challenge() -> Test {
             Outcome::Fail
         );
     }
+    Ok(())
+}
+
+/// Verifies: AC-13-1
+#[test]
+fn critic_approval_needs_a_handoff_plan_and_its_recorded_run() -> Test {
+    let mut files = fixture();
+    let lifecycle = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/lifecycle");
+    for name in [
+        "plan.json",
+        "plan-r1.json",
+        "tool.toml",
+        "policy.json",
+        "family-map.json",
+        "guidelines.lock",
+        "critic-inputs.json",
+        "critic-run.json",
+        "native.json",
+        "answer.json",
+    ] {
+        files.insert(name.into(), std::fs::read(lifecycle.join(name))?);
+    }
+    files.insert("repo/src/lib.rs".into(), b"A".to_vec());
+    add_review(&mut files, &verdict("approve")?)?;
+    assert_eq!(
+        verify(&mut files)?.options.get("challenge_basis"),
+        Some(&json!("gsn_only"))
+    );
+    let pin = Bytes::of(support::key("plan.json"), bytes(&files, "plan.json")?);
+    replace(&mut files, BUNDLE, "/gates/0/evidence", json!([pin]))?;
+    let approved = verify(&mut files)?;
+    assert_eq!(
+        approved.options.get("challenge_basis"),
+        Some(&json!("review_backed")),
+        "{:?}",
+        row(&approved, "add-gates-complete")?.reason
+    );
+    assert!(approved.complete());
+    files.remove("critic-run.json");
+    let missing = verify(&mut files)?;
+    assert_eq!(
+        missing.options.get("challenge_basis"),
+        Some(&json!("gsn_only"))
+    );
+    assert!(!missing.complete());
     Ok(())
 }
 
