@@ -112,6 +112,8 @@ def check_case(args: argparse.Namespace) -> None:
         case_doc = json.loads(resolved_case.read_bytes().decode("utf-8"))
     except (UnicodeDecodeError, ValueError, RecursionError) as exc:
         fail(f"{case_key}: invalid UTF-8 JSON: {exc}")
+    if not isinstance(case_doc, dict):
+        fail(f"{case_key}: expected JSON object")
 
     expected = collect_case_bindings(case_doc, case_key)
     verified: dict[str, tuple[Path, int, str]] = {}

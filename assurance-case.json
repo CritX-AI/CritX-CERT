@@ -625,7 +625,7 @@
       "kind": "solution",
       "evidence": {
         "path": "ci/cert_gate.py",
-        "sha256": "sha256:e913c355f04639154ec857668b0eefee449ef1004a9e0e1a3370b0dea16948a5",
+        "sha256": "sha256:d4148fe8eae39ea27fdd9e05d1c29f2060826b25767115157f9a11ce7280343c",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
