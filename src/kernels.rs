@@ -140,6 +140,91 @@ pub(crate) fn logical_not(value: Result<bool, &'static str>) -> Result<bool, &'s
 mod kani_harnesses {
     use super::{LogicalAccumulator, Mode, admit, logical_not};
 
+    use super::{MAX_CHUNK_BYTES, chunk_matches, chunk_range, combine, reconcile};
+    use critx_wire::BodyStatus::{BindingMismatch, Match, MissingBody};
+
+    #[kani::proof]
+    #[kani::unwind(1)]
+    fn add_contradictions_dominate_absence() {
+        let changed: bool = kani::any();
+        let missing: bool = kani::any();
+        let overlay_missing: bool = kani::any();
+        let incomplete: bool = kani::any();
+        let counts_differ: bool = kani::any();
+        let stale: u64 = kani::any();
+        let declared: u64 = kani::any();
+        let pins = combine(
+            if changed { BindingMismatch } else { Match },
+            if missing { MissingBody } else { Match },
+        );
+        let result = reconcile(
+            pins,
+            (!overlay_missing).then_some(stale),
+            declared,
+            incomplete || counts_differ,
+        );
+        let fails = changed
+            || incomplete
+            || counts_differ
+            || (!overlay_missing && (stale > 0 || stale != declared));
+        assert_eq!(result == BindingMismatch, fails);
+        assert_eq!(
+            result == MissingBody,
+            !fails && (missing || overlay_missing)
+        );
+        assert_eq!(result == Match, !fails && !missing && !overlay_missing);
+        kani::cover!(result == Match);
+        kani::cover!(result == MissingBody);
+        kani::cover!(result == BindingMismatch && missing);
+    }
+
+    #[kani::proof]
+    #[kani::unwind(1)]
+    fn capture_offsets_and_chunk_pins() {
+        let start: usize = kani::any();
+        let len: usize = kani::any();
+        let total: usize = kani::any();
+        let actual: usize = kani::any();
+        let intact: bool = kani::any();
+        let range = chunk_range(start, len, total);
+        assert_eq!(
+            range.is_some(),
+            start <= total && len > 0 && len <= MAX_CHUNK_BYTES && len <= total - start
+        );
+        if let Some(r) = range {
+            assert_eq!(r.start, start);
+            assert_eq!(r.end - start, len);
+            assert_eq!(r.end == total, len == total - start);
+        }
+        let accepted = chunk_matches(len, actual, intact);
+        assert_eq!(accepted, intact && actual == len);
+        kani::cover!(accepted && len == MAX_CHUNK_BYTES);
+        kani::cover!(!accepted && actual == len);
+        kani::cover!(start.checked_add(len).is_none());
+    }
+
+    #[kani::proof]
+    #[kani::unwind(1)]
+    fn crossing_span_preserves_each_byte() {
+        // Two nonempty chunks split at any interior boundary of a four-byte stream.
+        // A symbolic index quantifies over every byte of every crossing span.
+        let original: [u8; 4] = kani::any();
+        let split: usize = kani::any();
+        let start: usize = kani::any();
+        let end: usize = kani::any();
+        let at: usize = kani::any();
+        kani::assume(start < split && split < end && end <= 4 && start <= at && at < end);
+        let first = chunk_range(0, split, 4).unwrap();
+        let second = chunk_range(first.end, 4 - split, 4).unwrap();
+        assert_eq!(second.end, 4);
+        let mut raw = [0; 4];
+        raw[first].copy_from_slice(&original[..split]);
+        raw[second].copy_from_slice(&original[split..]);
+        assert_eq!(raw[start..end][at - start], original[at]);
+        kani::cover!(at < split);
+        kani::cover!(at >= split && end == 4);
+    }
+
     #[kani::proof]
     fn report_admission_retains_integrity_and_native_gates() {
         let integrity_ok: bool = kani::any();

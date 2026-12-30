@@ -19,7 +19,7 @@ fn recorded_proof_sources_match_this_checkout() {
         (
             "| `kernels::",
             include_bytes!("../src/kernels.rs").as_slice(),
-            5,
+            8,
         ),
         (
             "| `promotion::",

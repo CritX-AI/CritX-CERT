@@ -83,4 +83,48 @@ theorem any_error_dominates (before after : List Eval) :
 theorem not_preserves_error : notResult .error = .error := by
   rfl
 
+inductive Finding where
+  | pass
+  | unknown
+  | fail
+  deriving DecidableEq, Repr
+
+/-- Combine the observed pins and citations before checking the graph summary. -/
+def join : Finding → Finding → Finding
+  | .fail, _ | _, .fail => .fail
+  | .unknown, _ | _, .unknown => .unknown
+  | .pass, .pass => .pass
+
+def impact (pins citations : Finding) (stale declared : Nat) (closed : Bool) : Finding :=
+  if stale = 0 ∧ stale = declared ∧ closed then join pins citations else .fail
+
+theorem impact_pass_iff (p c : Finding) (s d : Nat) (closed : Bool) :
+    impact p c s d closed = .pass ↔
+      p = .pass ∧ c = .pass ∧ s = 0 ∧ s = d ∧ closed = true := by
+  unfold impact
+  cases p <;> cases c <;> simp [join] <;> split <;> simp_all
+
+theorem impact_fail_dominates (p c : Finding) (s d : Nat) (closed : Bool)
+    (h : p = .fail ∨ c = .fail) : impact p c s d closed = .fail := by
+  cases p <;> cases c <;> simp_all [impact, join]
+
+theorem impact_missing_cannot_pass (p c : Finding) (s d : Nat) (closed : Bool)
+    (h : p = .unknown ∨ c = .unknown) : impact p c s d closed ≠ .pass := by
+  intro ok
+  obtain ⟨rfl, rfl, _⟩ := (impact_pass_iff p c s d closed).mp ok
+  simp at h
+
+theorem impact_stale_fails (p c : Finding) (s d : Nat) (closed : Bool) (h : 0 < s) :
+    impact p c s d closed = .fail := by
+  simp [impact, Nat.ne_of_gt h]
+
+theorem impact_missing_citation :
+    impact .pass .unknown 0 0 true = .unknown := by rfl
+
+#print axioms impact_pass_iff
+#print axioms impact_fail_dominates
+#print axioms impact_missing_cannot_pass
+#print axioms impact_stale_fails
+#print axioms impact_missing_citation
+
 end CritX.Cert
