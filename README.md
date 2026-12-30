@@ -11,7 +11,11 @@ For a supplier handoff, check the original files against the inventory, then fol
 
 [CritX Foundation](https://critx.ai/foundation/) supplies the byte bindings in `critx.inventory/1`, the Assurance-Driven Design handoff in `critx.add-bundle/2` and the step declarations in `critx.verification-recipe/1`. Its [Wire and Protocol readers](https://github.com/CritX-AI/CritX-Foundation) enforce the record formats and input limits.
 
-CERT 0.3.0 uses Foundation 0.4.0 to resolve the observed repository graph and optional architectural overlay. For an [ADD handoff](https://critx.ai/cert/reference/#add-bundle), CERT checks the cited sources and byte ranges against the supplied inventory, including captures transported as ordered chunks. Keep earlier sealed handoffs with their original reader.
+CERT 0.3.0 uses Foundation 0.4.0 to resolve the observed repository graph (`critx.repo-graph/2`) and optional architectural overlay (`critx.repo-graph-overlay/1`). The repository brief (`critx.repo-brief/1`) gives reviewers a portable summary. For an [ADD handoff](https://critx.ai/cert/reference/#add-bundle), CERT checks the cited sources and byte ranges against the supplied inventory, including captures transported as ordered chunks. Keep earlier sealed handoffs with their original reader.
+
+CERT checks environment floors separately from scaled channel budgets in [target measurements](https://critx.ai/cert/repeat-verification/#target-observations) (`critx.target-measurement/1`). For `critx.instrumentation-equivalence/1`, it compares behavior across paired uninstrumented and instrumented traces and checks probe overhead against any declared timing budget.
+
+CERT verifies [ReGen 2.2 transformation records](https://critx.ai/cert/transformation-receipts/) (`regen.transformation-metrics/2`, `regen.element-trace/2`, `regen.roundtrip/2`) and deployment reviews (`critx.workload-review/2`, `critx.rollout-review/1`) against the supplied originals. [Compliance readers](https://critx.ai/cert/reference/#evidence-records) cover JUnit and Open Test Reporting results, SARIF findings, CycloneDX 1.5 and 1.6 software bills of materials, and source coverage. The [optional `db-snapshots` reader](https://critx.ai/cert/features/) checks exported database snapshots offline.
 
 Read the documentation at [critx.ai/cert](https://critx.ai/cert/) or [build from source](#get-the-source-libraries).
 
@@ -220,6 +224,12 @@ CERT exits with code `1`. The report records a failure and a passing retry for `
 
 ## Requirements and assurance
 
-Compare the [requirements](docs/requirements.md) with CERT’s [assurance case](assurance-case.json). A passing examination grants no certification, domain acceptance or authority to act.
+Compare the [requirements](docs/requirements.md) with CERT’s [assurance case](assurance-case.json). No examination or proof grants certification, domain acceptance or authority to act.
+
+For CERT 0.3.0, [Kani 0.68.0 verified 29 bounded harnesses](proofs/results.md) and found reachability witnesses for all 45 `kani::cover!` properties. The run covered 14 harnesses in [`src/attest.rs`](src/attest.rs), 8 in [`src/kernels.rs`](src/kernels.rs) and 7 in [`src/promotion.rs`](src/promotion.rs). Three kernel harnesses check ADD v2 outcome precedence, chunk ranges and bindings, and byte preservation for spans crossing a chunk boundary. Each result applies only to the harness’s assertions, input domain and unwind bound. [`tests/proof_digests.rs`](tests/proof_digests.rs) compares the recorded source digests and cover counts with this checkout.
+
+The [Lean 4.33.0 model](proofs/lean/CertKernels.lean) covers mode-specific report admission, fail-closed logical error propagation and ADD graph-impact outcome precedence. The Rust admission predicate compiles only for tests and Kani. The Lean model has no mechanical link to the Rust implementation.
+
+[CI](.github/workflows/ci.yml) tests six Cargo feature configurations. The [Clippy lint ratchet](ci/lint-sites.py) rejects new or stale lint sites across the same configurations. [`fuzz/run.py`](fuzz/run.py) drives the libFuzzer reader harnesses. [Parity tests](tests/parity.rs) compare canonical CLI and MCP output byte for byte.
 
 See the [security policy](SECURITY.md), [Sustainable Use License 1.0](LICENSE) and [notices](NOTICE.md).
