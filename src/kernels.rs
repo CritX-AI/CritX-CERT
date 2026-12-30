@@ -242,6 +242,7 @@ mod kani_harnesses {
             ),
             integrity_ok && native_ok
         );
+        kani::cover!(integrity_ok && native_ok && !policy_coverage_ok && !criteria_ok);
     }
 
     #[kani::proof]
@@ -260,6 +261,7 @@ mod kani_harnesses {
             ),
             integrity_ok
         );
+        kani::cover!(integrity_ok && !native_ok && !policy_coverage_ok && !criteria_ok);
     }
 
     #[kani::proof]
@@ -278,6 +280,7 @@ mod kani_harnesses {
             ),
             integrity_ok && native_ok && policy_coverage_ok && criteria_ok
         );
+        kani::cover!(integrity_ok && native_ok && policy_coverage_ok && criteria_ok);
     }
 
     #[kani::proof]
@@ -292,16 +295,17 @@ mod kani_harnesses {
         before.observe(Err("hidden logical error"));
         before.observe(Ok(child));
         assert!(before.finish().is_err());
+        kani::cover!(all && !child);
+        kani::cover!(!all && child);
     }
 
     #[kani::proof]
     // Includes byte-wise equality of the 20-byte error label; checks stay enabled.
     #[kani::unwind(22)]
     fn not_preserves_errors() {
-        assert_eq!(
-            logical_not(Err("hidden logical error")),
-            Err("hidden logical error")
-        );
+        let result = logical_not(Err("hidden logical error"));
+        kani::cover!(result.is_err());
+        assert_eq!(result, Err("hidden logical error"));
     }
 }
 

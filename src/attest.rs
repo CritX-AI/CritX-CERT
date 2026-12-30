@@ -368,6 +368,7 @@ mod proofs {
             && (!asked.verified || signed.verified)
             && pinned(pins, signed.signer, asked.role, asked.person)
             && !separated;
+        kani::cover!(every_part);
         assert!(counts(pins, &rule, as_of, &attestation) == every_part);
         assert!(covers(&attestation, &asked.subject) == names);
         assert!(in_force(&attestation, as_of) == in_time);
@@ -399,12 +400,14 @@ mod proofs {
             index += 1;
         }
         if only_original && (derivative.digest != original.digest || derivative.id != original.id) {
+            kani::cover!(signed.subject_length > 0 && derivative.id == original.id);
             assert!(!covers(&attestation, &derivative));
         }
         let asked = any_asked();
         let (pins, pin_length) = any_pins();
         let as_of: u64 = kani::any();
         if !covers(&attestation, &asked.subject) {
+            kani::cover!(signed.subject_length > 0);
             assert!(!counts(
                 &pins[..pin_length],
                 &asked.view(),
@@ -428,6 +431,7 @@ mod proofs {
             kani::assume(pins[index].signer != signed.signer);
             index += 1;
         }
+        kani::cover!(pin_length == PINS && signed.subject_length > 0);
         assert!(!counts(
             &pins[..pin_length],
             &asked.view(),
@@ -451,6 +455,8 @@ mod proofs {
             None => false,
         };
         if expired || as_of < signed.not_before {
+            kani::cover!(expired && as_of >= signed.not_before);
+            kani::cover!(!expired && as_of < signed.not_before);
             assert!(!counts(
                 &pins[..pin_length],
                 &asked.view(),
@@ -471,6 +477,7 @@ mod proofs {
         let (pins, pin_length) = any_pins();
         let as_of: u64 = kani::any();
         kani::assume(asked.verified && !signed.verified);
+        kani::cover!(signed.subject_length > 0 && pin_length > 0);
         assert!(!counts(
             &pins[..pin_length],
             &asked.view(),
@@ -495,6 +502,9 @@ mod proofs {
             kani::assume(pins[index].signer != signed.signer || !pins[index].person);
             index += 1;
         }
+        kani::cover!(
+            pin_length > 0 && pins[0].signer == signed.signer && pins[0].role == asked.role
+        );
         assert!(!counts(
             &pins[..pin_length],
             &asked.view(),
@@ -514,6 +524,7 @@ mod proofs {
         let (pins, pin_length) = any_pins();
         let as_of: u64 = kani::any();
         kani::assume(signed.action != asked.action);
+        kani::cover!(signed.action.is_some() && asked.action.is_some());
         assert!(!counts(
             &pins[..pin_length],
             &asked.view(),
@@ -536,6 +547,7 @@ mod proofs {
         let named: u32 = kani::any();
         kani::assume(asked.result == Some(named));
         kani::assume(signed.result != Some(named));
+        kani::cover!(signed.result.is_some());
         assert!(!counts(
             &pins[..pin_length],
             &asked.view(),
@@ -558,6 +570,10 @@ mod proofs {
         let pin: usize = kani::any();
         kani::assume(apart < asked.apart_length && pin < pin_length);
         kani::assume(pins[pin].signer == signed.signer && pins[pin].role == asked.apart[apart]);
+        kani::cover!(
+            pins[pin].role != asked.role
+                && pinned(&pins[..pin_length], signed.signer, asked.role, asked.person)
+        );
         assert!(!counts(
             &pins[..pin_length],
             &asked.view(),
@@ -668,6 +684,8 @@ mod proofs {
         let all = views(&world);
         let rule = world.asked.view();
         if world.asked.min_signers == 0 || world.length == 0 {
+            kani::cover!(world.asked.min_signers == 0 && world.length > 0);
+            kani::cover!(world.asked.min_signers > 0 && world.length == 0);
             assert!(!met(&world.pins, &rule, world.as_of, &all[..world.length]));
         }
     }
@@ -715,6 +733,7 @@ mod proofs {
         assert!(
             is_met == (world.asked.min_signers > 0 && world.asked.min_signers as usize <= distinct)
         );
+        kani::cover!(is_met && distinct >= 2);
         if is_met {
             assert!(distinct >= 1);
         }
@@ -734,6 +753,7 @@ mod proofs {
         let listed = &all[..world.length];
         assert!(signers(&world.pins, &rule, world.as_of, listed) <= 1);
         if world.asked.min_signers >= 2 {
+            kani::cover!(world.length == A);
             assert!(!met(&world.pins, &rule, world.as_of, listed));
         }
     }
@@ -761,6 +781,7 @@ mod proofs {
             || met(pins, &rule, as_of, &without[1])
             || met(pins, &rule, as_of, &without[2])
         {
+            kani::cover!(whole_met);
             assert!(whole_met);
         }
         // From one attestation to two, at either end.
@@ -768,6 +789,7 @@ mod proofs {
         assert!(signers(pins, &rule, as_of, &all[..1]) <= pair);
         assert!(signers(pins, &rule, as_of, &all[1..2]) <= pair);
         if met(pins, &rule, as_of, &all[..1]) || met(pins, &rule, as_of, &all[1..2]) {
+            kani::cover!(pair > 0);
             assert!(met(pins, &rule, as_of, &all[..2]));
         }
     }
@@ -786,6 +808,7 @@ mod proofs {
         let as_of: u64 = kani::any();
         let first_met = met(&pins, &rules[0], as_of, &listed);
         let second_met = met(&pins, &rules[1], as_of, &listed);
+        kani::cover!(first_met && !second_met);
         assert!(all_met(&pins, &rules, as_of, &listed) == (first_met && second_met));
         assert!(all_met(&pins, &rules[..1], as_of, &listed) == first_met);
         assert!(all_met(&pins, &rules[..0], as_of, &listed));

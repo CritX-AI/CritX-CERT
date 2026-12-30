@@ -212,6 +212,7 @@ mod proofs {
         let assessment: Assessment = kani::any();
         match assess_existing(&case, &assessment) {
             Some(sidecar) => {
+                kani::cover!(case.length > 0);
                 assert!(assessment.passed);
                 assert!(case.uses(assessment.item));
                 assert!(sidecar.item == assessment.item);
@@ -232,6 +233,8 @@ mod proofs {
         kani::assume(count <= A);
         let assessment: Assessment = kani::any();
         let item: Item = kani::any();
+        kani::cover!(case.revision == u32::MAX && case.length < N && count == 1);
+        kani::cover!(case.revision < u32::MAX && case.length == N && count > 0);
         if case.revision == u32::MAX {
             assert!(fold(&case, &additions[..count]).is_none());
             assert!(strict_import(&case, &assessment, item).is_none());
@@ -255,6 +258,7 @@ mod proofs {
         kani::assume(length <= 3);
         let result = admit_mappings(&keys[..length]);
         if length == 0 {
+            kani::cover!(!result);
             assert!(!result);
         }
         let left: usize = kani::any();
@@ -265,6 +269,7 @@ mod proofs {
             if keys[left].work == keys[right].work
                 && keys[left].contract_revision == keys[right].contract_revision
             {
+                kani::cover!(keys[left] != keys[right]);
                 assert!(keys[left].contract_sha == keys[right].contract_sha);
                 assert!(keys[left].contract_reference == keys[right].contract_reference);
             }
@@ -273,6 +278,7 @@ mod proofs {
             && keys[left].contract_revision == keys[right].contract_revision
             && keys[left].contract_sha != keys[right].contract_sha
         {
+            kani::cover!(!result);
             assert!(!result);
         }
     }
@@ -298,6 +304,7 @@ mod proofs {
         let count: usize = kani::any();
         kani::assume(count <= A);
         if let Some(next) = fold(&case, &additions[..count]) {
+            kani::cover!(case.length > 0 && count == A);
             assert_eq!(next.length, case.length + count);
             assert_eq!(next.revision, case.revision + 1);
             let old: usize = kani::any();
@@ -329,6 +336,7 @@ mod proofs {
         let probe: usize = kani::any();
         kani::assume(probe < count);
         kani::assume(additions[probe].basis == Basis::TerminalClosure);
+        kani::cover!(case.length == 0 && count == 1 && case.revision < u32::MAX);
         assert!(fold(&case, &additions[..count]).is_none());
     }
 
@@ -349,12 +357,14 @@ mod proofs {
                 assert!(next.items[case.length] == item);
                 let old: usize = kani::any();
                 kani::assume(old < case.length);
+                kani::cover!(old == 0);
                 assert!(next.items[old] == case.items[old]);
                 assert!(case.items[old].id != item.id);
             }
             None => {}
         }
         if !assessment.passed {
+            kani::cover!(case.length < N && assessment.item == item.id);
             assert!(strict_import(&case, &assessment, item).is_none());
         }
     }
@@ -383,6 +393,8 @@ mod proofs {
             if let Some(last) = last {
                 let old: usize = kani::any();
                 if old < case.length {
+                    kani::cover!(first_is_fold);
+                    kani::cover!(!first_is_fold);
                     assert!(last.items[old] == case.items[old]);
                     assert!(last.items[old].basis == case.items[old].basis);
                 }
@@ -393,6 +405,7 @@ mod proofs {
                     && position < last.length
                     && last.items[position].basis == Basis::TerminalClosure
                 {
+                    kani::cover!(case.length == 0);
                     assert!(last.items[position] == item);
                     assert!(assessment.passed);
                 }
