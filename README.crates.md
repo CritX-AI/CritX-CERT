@@ -115,8 +115,10 @@ PY
 
 Use `--format json` to retain the `critx.examination/1` record in CI.
 
-| Exit | Meaning                                                                                            |
-| ---- | -------------------------------------------------------------------------------------------------- |
-| `0`  | All required obligations passed.                                                                   |
-| `1`  | At least one required obligation failed, stayed unknown, or went unchecked. Inspect the evidence.  |
-| `2`  | CERT refused the input, found a usage error or could not deliver the output. Check the diagnostic. |
+| Exit | Meaning |
+| --- | --- |
+| `0` | All required obligations passed. |
+| `1` | At least one required obligation failed, stayed unknown, or went unchecked. Inspect the evidence. |
+| `2` | CERT refused the input, found a usage error, or could not write the output. If stderr reports an output delivery failure, discard partial output and check the destination. Otherwise, follow the refusal record's next action. |
+
+No examination, report, policy match, or formal proof authenticates an author, certifies a system, grants domain acceptance, or confers release authority (`AoU-5`).
