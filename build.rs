@@ -10,18 +10,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "regen-build",
         "regen-db",
     ] {
-        let version = lock
+        let name = format!("name = \"{id}\"");
+        let mut packages = lock
             .split("[[package]]")
-            .find_map(|entry| {
-                let mut lines = entry.trim_start().lines();
-                (lines.next()? == format!("name = \"{id}\"")).then(|| {
-                    lines
-                        .next()?
-                        .strip_prefix("version = \"")?
-                        .strip_suffix('"')
-                })?
-            })
+            .map(|entry| entry.trim_start().lines())
+            .filter(|lines| lines.clone().next() == Some(name.as_str()));
+        let version = packages
+            .next()
+            .and_then(|mut lines| lines.nth(1))
+            .and_then(|line| line.strip_prefix("version = \"")?.strip_suffix('"'))
             .ok_or_else(|| format!("missing reader {id} in Cargo.lock"))?;
+        if packages.next().is_some() {
+            return Err(format!("duplicate reader {id} in Cargo.lock").into());
+        }
         println!("cargo:rustc-env={id}-version={version}");
     }
     let features: Vec<_> = [

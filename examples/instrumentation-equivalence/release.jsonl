@@ -1,0 +1,6 @@
+{"decision":"accept","elapsed_us":11,"exit_code":0,"fault_latched":false,"final_state":"acquiring","outputs":{"forward_frame":1},"stimulus_id":"nominal"}
+{"decision":"accept","elapsed_us":12,"exit_code":0,"fault_latched":false,"final_state":"acquiring","outputs":{"forward_frame":1},"stimulus_id":"age-limit"}
+{"decision":"reject","elapsed_us":15,"exit_code":0,"fault_latched":true,"final_state":"aborted","outputs":{"forward_frame":0},"stimulus_id":"stale"}
+{"decision":"reject","elapsed_us":13,"exit_code":0,"fault_latched":true,"final_state":"aborted","outputs":{"forward_frame":0},"stimulus_id":"future"}
+{"decision":"reject","elapsed_us":14,"exit_code":0,"fault_latched":true,"final_state":"aborted","outputs":{"forward_frame":0},"stimulus_id":"wrong-epoch"}
+{"decision":"reject","elapsed_us":10,"exit_code":0,"fault_latched":true,"final_state":"aborted","outputs":{"forward_frame":0},"stimulus_id":"after-abort"}

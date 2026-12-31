@@ -90,8 +90,7 @@ impl<'v, 'a> Attempt<'v, 'a> {
             .into());
         }
         if sel.reader.id != id
-            || sel.reader.version != env!("CARGO_PKG_VERSION")
-            || sel.reader.build != concat!("critx-cert@", env!("CARGO_PKG_VERSION"))
+            || !crate::capabilities::is_compatible_reader(&sel.reader.version, &sel.reader.build)
         {
             return Err(invalid("/selection/reader").into());
         }
@@ -475,19 +474,23 @@ impl RunCheck<'_, '_> {
             {
                 return Err(invalid("/selection/policy"));
             }
+            let argv_matches = entry
+                .get("argv")
+                .and_then(toml::Value::as_array)
+                .is_some_and(|argv| matches_catalog_argv(argv, &receipt.argv, run, sel));
             if preset == "required-tests-passed" {
+                if entry.get("argv").is_some() && !argv_matches {
+                    return Err(Refusal::new(
+                        Code::InvalidRelationship,
+                        Some(record.key.clone()),
+                        "/tool_receipt/argv",
+                    ));
+                }
                 self.test_discovery(&entry, definition, cache, out)?;
             }
             whole_input = entry.get("completion").and_then(toml::Value::as_str)
                 == Some("whole-input")
-                && entry
-                    .get("argv")
-                    .and_then(toml::Value::as_array)
-                    .is_some_and(|argv| {
-                        argv.iter()
-                            .map(toml::Value::as_str)
-                            .eq(receipt.argv.iter().map(|s| Some(s.as_str())))
-                    })
+                && argv_matches
                 && run.outcome == p::Outcome::Completed
                 && receipt.inputs == sel.inputs
                 && receipt.omissions.is_empty()
@@ -501,6 +504,35 @@ impl RunCheck<'_, '_> {
             .or_insert_with(|| json!({})).as_object_mut().ok_or_else(|| invalid("/options/report_selections"))?.insert(record.key.to_string(), json!({"definition":definition,"policy":reference(policy,"critx-cert-policy/1"),"reader":sel.reader,"parameters":sel.parameters}));
         }
         Ok(Some(whole_input))
+    }
+    fn read_output(
+        &self,
+        b: &Bytes,
+        id: &str,
+        cache: &mut analysis::SupportCache,
+        out: &mut Examination,
+    ) -> ExamResult<Option<tool_report::Observations>> {
+        let Self { a, limits, .. } = self;
+        if tool_report::READERS.contains(&id) {
+            if tool_report::builtin(id).is_some() {
+                out.reader("regen-formats");
+            }
+            a.observe(b, id, limits)
+                .map(Some)
+                .map_err(|e| e.record(out))
+        } else {
+            if crate::measurement::READERS.contains(&id) {
+                out.reader("regen-core");
+            }
+            cache
+                .native(
+                    &reference(b, id),
+                    &ViewId::Attempt(a.r.key.clone()),
+                    a.outputs,
+                    limits,
+                )
+                .map(|()| None)
+        }
     }
     fn outputs(
         &self,
@@ -549,24 +581,7 @@ impl RunCheck<'_, '_> {
                     );
                     continue;
                 };
-                let report = tool_report::READERS.contains(&id.as_str());
-                let result = if report {
-                    a.observe(b, id, limits)
-                        .map(Some)
-                        .map_err(|e| e.record(out))
-                } else {
-                    if crate::measurement::READERS.contains(&id.as_str()) {
-                        out.reader("regen-core");
-                    }
-                    cache
-                        .native(
-                            &reference(b, id),
-                            &ViewId::Attempt(record.key.clone()),
-                            a.outputs,
-                            limits,
-                        )
-                        .map(|()| None)
-                };
+                let result = self.read_output(b, id, cache, out);
                 let obs = match result {
                     Ok(obs) => obs,
                     Err(e) if e.code != Code::Limit => {
@@ -776,7 +791,7 @@ impl RunCheck<'_, '_> {
         let distinct = analysis::attempt_id(old) != analysis::attempt_id(run);
         compare("distinct-attempt", Some(distinct));
         let inputs = old_a.entries == a.entries
-            && old.selection == run.selection
+            && compatible_selections(old.selection.as_ref(), run.selection.as_ref())
             && old.target == run.target
             && old.activity == run.activity
             && old.role == run.role
@@ -838,9 +853,7 @@ impl RunCheck<'_, '_> {
             for (key, id) in keys {
                 let both = old_a.output(role, key).zip(a.output(role, key));
                 let ok = if let Some((x, y)) = both {
-                    if relation == "member-outcomes"
-                        && matches!(id.as_str(), "junit" | "nextest-junit")
-                    {
+                    if relation == "member-outcomes" && tool_report::test_reader(id) {
                         if let Some(entry) = [old_a, a]
                             .iter()
                             .find(|attempt| !attempt.catalog_bound)
@@ -919,6 +932,103 @@ fn stage_attempt(run: &p::Run) -> Option<&str> {
         .strip_suffix(run.stage_id.as_deref()?)?
         .strip_suffix('-')
         .filter(|s| !s.is_empty())
+}
+
+fn compatible_selections(old: Option<&p::Selection>, current: Option<&p::Selection>) -> bool {
+    let (Some(left), Some(right)) = (old, current) else {
+        return old == current;
+    };
+    if left.reader.id != right.reader.id
+        || !crate::capabilities::is_compatible_reader(&left.reader.version, &left.reader.build)
+        || !crate::capabilities::is_compatible_reader(&right.reader.version, &right.reader.build)
+    {
+        return false;
+    }
+    let mut aligned = left.clone();
+    aligned.reader.clone_from(&right.reader);
+    aligned == *right
+}
+
+fn matches_catalog_argv(
+    pattern: &[toml::Value],
+    actual: &[String],
+    run: &p::Run,
+    sel: &p::Selection,
+) -> bool {
+    let mut rest = actual;
+    for item in pattern {
+        let Some(tok) = item.as_str() else {
+            return false;
+        };
+        if matches!(tok, "{common}" | "{cli-common}") {
+            let Some(after) = consume_common_argv(rest, tok == "{common}", run, sel) else {
+                return false;
+            };
+            rest = after;
+        } else {
+            let Some((head, tail)) = rest.split_first() else {
+                return false;
+            };
+            if head != tok {
+                return false;
+            }
+            rest = tail;
+        }
+    }
+    rest.is_empty()
+}
+
+fn consume_common_argv<'a>(
+    mut rest: &'a [String],
+    allow_packages: bool,
+    run: &p::Run,
+    sel: &p::Selection,
+) -> Option<&'a [String]> {
+    if let Some((first, tail)) = rest.split_first()
+        && first == "--config"
+    {
+        let (overlay, after_overlay) = tail.split_first()?;
+        if overlay != "<host-overlay>" {
+            return None;
+        }
+        rest = after_overlay;
+    }
+    for expected in ["--locked", "--offline", "--target", run.target.as_str()] {
+        let (head, tail) = rest.split_first()?;
+        if head != expected {
+            return None;
+        }
+        rest = tail;
+    }
+    if allow_packages {
+        while let Some((flag, tail)) = rest.split_first()
+            && flag == "-p"
+        {
+            let (pkg, after_pkg) = tail.split_first()?;
+            if pkg.is_empty() || pkg.starts_with('-') {
+                return None;
+            }
+            rest = after_pkg;
+        }
+    }
+    if let Some((flag, tail)) = rest.split_first()
+        && flag == "--no-default-features"
+    {
+        rest = tail;
+    }
+    if !sel.features.is_empty() {
+        let joined = sel.features.join(",");
+        let (flag, tail) = rest.split_first()?;
+        if flag != "--features" {
+            return None;
+        }
+        let (feats, after_feats) = tail.split_first()?;
+        if feats != &joined {
+            return None;
+        }
+        rest = after_feats;
+    }
+    Some(rest)
 }
 
 fn members(

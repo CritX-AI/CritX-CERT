@@ -22,6 +22,7 @@ pub struct Options {
     pub packet_openings: Option<String>,
     pub packet_withheld: Vec<String>,
     pub input: Option<String>,
+    /// Use critx.add-bundle/2 with an input inventory for offline ADD verification.
     pub reader: Option<String>,
     /// With analyze and input, check one complete /2 case. Optional gsn adds a trace.
     pub assurance_case_check: bool,
@@ -85,13 +86,13 @@ mod root;
 pub(crate) use root::Root;
 
 #[derive(Default)]
-struct Held {
+pub(crate) struct Held {
     bodies: BTreeMap<Key, Vec<u8>>,
-    entries: std::rc::Rc<BTreeMap<Key, Bytes>>,
-    inventory: Option<RecordRef>,
+    pub(crate) entries: std::rc::Rc<BTreeMap<Key, Bytes>>,
+    pub(crate) inventory: Option<RecordRef>,
 }
 impl Held {
-    fn set(&self, l: &Limits, profiles: bool) -> ExamResult<ArtifactSet<'_>> {
+    pub(crate) fn set(&self, l: &Limits, profiles: bool) -> ExamResult<ArtifactSet<'_>> {
         let mut v: Vec<_> = self
             .bodies
             .iter()
@@ -109,7 +110,7 @@ impl Held {
         }
         Ok(ArtifactSet::new(&v, l.artifacts)?)
     }
-    fn binding(&self, k: &str, id: &str) -> ExamResult<RecordRef> {
+    pub(crate) fn binding(&self, k: &str, id: &str) -> ExamResult<RecordRef> {
         let k = Key::parse(k)?;
         if let Some(b) = self.entries.get(&k) {
             return Ok(reference(b, id));
@@ -342,6 +343,55 @@ fn load(
     }
     Ok(h)
 }
+// Load only the caller's explicit key outside the inventory. The shared
+// decoder checks whether the declaration pins this inventory and can be detached.
+pub(crate) fn declaration_files(
+    src: Option<&dyn Source>,
+    locator: &str,
+    entry: &str,
+    max_bytes: usize,
+    limits: &Limits,
+    left: &mut u64,
+    cache: &mut analysis::SupportCache,
+) -> ExamResult<Held> {
+    let mut files = load(src, locator, true, None, limits, left, cache)?;
+    let key = Key::parse(entry)?;
+    key.check_destination()?;
+    if !files.entries.contains_key(&key) {
+        let max = limits
+            .artifacts
+            .max_file_bytes
+            .min(*left)
+            .min(max_bytes as u64);
+        let body = if let Some(source) = src {
+            source.read(&format!("{}{entry}", split(locator).0), max)?
+        } else {
+            #[cfg(feature = "cli")]
+            {
+                let dir = Path::new(locator)
+                    .parent()
+                    .filter(|p| !p.as_os_str().is_empty())
+                    .unwrap_or(Path::new("."));
+                Root::open(dir)
+                    .map_err(|_io| examine::invalid("/path"))?
+                    .read(entry, max)?
+            }
+            #[cfg(not(feature = "cli"))]
+            {
+                return Err(examine::invalid("/path"));
+            }
+        }
+        .ok_or_else(|| Refusal::new(Code::MissingArtifact, Some(key.clone()), "/entry"))?;
+        *left = left
+            .checked_sub(body.len() as u64)
+            .ok_or_else(|| Refusal::new(Code::Limit, None, "/limits/artifacts/max_total_bytes"))?;
+        if files.bodies.insert(key, body).is_some() {
+            return Err(examine::invalid("/entry"));
+        }
+    }
+    Ok(files)
+}
+
 #[expect(
     clippy::too_many_lines,
     reason = "baseline site (ci/lint-sites.toml): resolves the transport options to a closed set of bytes and views before examination."
@@ -377,19 +427,66 @@ pub fn evaluate(
             return Err(selection.incompatible("/plan"));
         }
     }
+    if reader.is_some_and(|id| crate::add_bundle::selected(purpose, id)) && options.input.is_none()
+    {
+        return Err(examine::invalid("/inventory"));
+    }
     let limits = Limits::default();
     let mut left = limits.artifacts.max_total_bytes;
     let inv = purpose == Purpose::Audit || options.input.is_some();
     let mut cache = analysis::SupportCache::new(&limits);
-    let input_files = load(
-        src,
-        options.input.as_deref().unwrap_or(entry),
-        inv,
-        options.snapshot_binding.as_deref(),
-        &limits,
-        &mut left,
-        &mut cache,
-    )?;
+    let declaration = reader.and_then(|id| crate::declaration::limit(purpose, id));
+    if reader == Some(critx_protocol::verification::VERIFICATION_RECIPE_FORMAT)
+        && declaration.is_none()
+    {
+        return Err(examine::invalid("/reader"));
+    }
+    let mut input_files = if let Some(max_bytes) = declaration {
+        if options.snapshot_binding.is_some() {
+            return Err(examine::invalid("/reader"));
+        }
+        declaration_files(
+            src,
+            options
+                .input
+                .as_deref()
+                .ok_or_else(|| examine::invalid("/input"))?,
+            entry,
+            max_bytes,
+            &limits,
+            &mut left,
+            &mut cache,
+        )?
+    } else {
+        load(
+            src,
+            options.input.as_deref().unwrap_or(entry),
+            inv,
+            options.snapshot_binding.as_deref(),
+            &limits,
+            &mut left,
+            &mut cache,
+        )?
+    };
+    // Without an inventory only explicitly named discovery originals may
+    // accompany a standalone test report. Keep each locator's portable key.
+    if !inv && purpose == Purpose::Test {
+        for locator in &options.discovery {
+            let key = Key::parse(locator)?;
+            if input_files.bodies.len() >= limits.artifacts.max_files {
+                return Err(Refusal::new(Code::Limit, Some(key), "/files"));
+            }
+            let extra = load(src, locator, false, None, &limits, &mut left, &mut cache)?;
+            let body = extra
+                .bodies
+                .into_values()
+                .next()
+                .ok_or_else(|| examine::invalid("/discovery"))?;
+            if input_files.bodies.insert(key, body).is_some() {
+                return Err(examine::invalid("/discovery"));
+            }
+        }
+    }
     let mut held = BTreeMap::new();
     if !options.views.is_empty()
         && !matches!(
@@ -436,7 +533,12 @@ pub fn evaluate(
         held.insert(v, view);
     }
     // An installed profile is not a supplied GSN original or citation.
-    let profiles = gsn.is_none() && reader != Some(crate::assurance_set::FORMAT);
+    let profiles = declaration.is_none()
+        && gsn.is_none()
+        && !matches!(
+            reader,
+            Some(crate::assurance_set::FORMAT | crate::add_bundle::FORMAT)
+        );
     let views = BindingViews {
         sets: std::iter::once(Ok((ViewId::Delivery, input_files.set(&limits, profiles)?)))
             .chain(
@@ -450,7 +552,10 @@ pub fn evaluate(
     let mut s = Selection {
         inventory: input_files.inventory.clone(),
         gsn,
-        preset: options.preset.clone(),
+        preset: options.preset.clone().or_else(|| {
+            (purpose == Purpose::Test && reader.is_some_and(crate::tool_report::test_reader))
+                .then(|| "required-tests-passed".to_owned())
+        }),
         lint_context: options.lint_context.as_ref().map(bytes).transpose()?,
         mapping: options.mapping.as_ref().map(bytes).transpose()?,
         discovery: options

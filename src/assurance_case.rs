@@ -241,6 +241,7 @@ struct Node<'a> {
     kind: &'a str,
     status: &'a str,
     undeveloped: bool,
+    uninstantiated: bool,
     defeated: bool,
     /// A Goal's claim kind.
     claim: Option<&'a str>,
@@ -369,9 +370,25 @@ pub fn examine<'b>(
     bytes_of: &dyn Fn(&str) -> Option<&'b [u8]>,
 ) -> Examination {
     let document = crate::parse_strict_json(raw).ok();
-    examine_document(case_key, document.as_ref(), &|key| {
-        bytes_of(key).map(crate::sha256_text)
+    // Resolve every citation, even when keys repeat. The borrowed originals
+    // live through this call; only the very same immutable slice shares a hash.
+    let mut digests = BTreeMap::new();
+    examine_document(case_key, document.as_ref(), None, &mut |key| {
+        let bytes = bytes_of(key)?;
+        let digest = digests
+            .entry((bytes.as_ptr(), bytes.len()))
+            .or_insert_with(|| crate::sha256_text(bytes));
+        Some(digest.clone())
     })
+}
+
+/// Facts for the enclosing case graph, derived while the admitted relationships
+/// and the main argument are available. They do not change the public case record.
+#[derive(Clone, Copy, Default)]
+pub(crate) struct Argument {
+    pub bounded: bool,
+    pub challenges: usize,
+    pub unresolved: usize,
 }
 
 /// The set reader parses each original once under a shared JSON budget and
@@ -383,7 +400,8 @@ pub fn examine<'b>(
 pub(crate) fn examine_document(
     case_key: &str,
     document: Option<&Value>,
-    digest_of: &dyn Fn(&str) -> Option<String>,
+    linked: Option<&mut Argument>,
+    digest_of: &mut dyn FnMut(&str) -> Option<String>,
 ) -> Examination {
     struct Link<'a> {
         id: &'a str,
@@ -397,9 +415,8 @@ pub(crate) fn examine_document(
     // alike (GSN 1:6.3.6-1:6.3.8, 2:11.2.4): an element supports when it is not
     // defeated and not openly challenged; a Goal or Strategy also when it is
     // argued (developed, every supporting and contextual link and element
-    // standing); a Solution when its bytes match. Away Goals, Modules and
-    // contextual elements stand unless defeated or openly challenged; an Away
-    // Goal is argued in its own module. A cycle met on the way does not support.
+    // standing); a Solution when its bytes match. Only the set graph
+    // can resolve external support. A cycle cannot support its own premise.
     struct Eval<'g, 'a> {
         elements: &'g BTreeMap<&'a str, Node<'a>>,
         children: &'g BTreeMap<&'a str, Vec<(&'a str, &'a str)>>,
@@ -411,6 +428,9 @@ pub(crate) fn examine_document(
         matched: &'g BTreeSet<&'a str>,
         /// Read the argument as if nothing were defeated, to count what a defeat leaves unsupported.
         ignore_defeat: bool,
+        graph_follows: bool,
+        kinds: &'g BTreeSet<(&'a str, &'a str)>,
+        confidence: &'g BTreeMap<&'a str, Vec<&'a str>>,
         /// `None` while being evaluated.
         supported: BTreeMap<&'a str, Option<bool>>,
         argued: BTreeMap<&'a str, Option<bool>>,
@@ -511,10 +531,23 @@ pub(crate) fn examine_document(
                 self.supported.insert(id, Some(false));
                 return false;
             };
-            let value = (self.ignore_defeat || !self.effective(id))
+            let confidence = self.confidence;
+            // The set graph checks status and instantiation alongside
+            // external dependencies and reports the specific open element.
+            let value = (self.graph_follows
+                || (!node.uninstantiated
+                    && (node.status == "supported" || (self.ignore_defeat && self.effective(id)))))
+                && (self.ignore_defeat || !self.effective(id))
                 && !self.openly_challenged(id)
+                && (self.graph_follows
+                    || confidence
+                        .get(id)
+                        .into_iter()
+                        .flatten()
+                        .all(|root| self.supported_of(root)))
                 && match node.kind {
                     "solution" => self.matched.contains(id),
+                    "away_goal" | "module" => self.graph_follows,
                     "goal" | "strategy" => self.argued_of(id),
                     _ => true,
                 };
@@ -531,8 +564,16 @@ pub(crate) fn examine_document(
             }
             self.argued.insert(id, None);
             let (children, contexts) = (self.children, self.contexts);
-            let value = self.elements.get(id).is_some_and(|node| !node.undeveloped)
-                && children.get(id).is_some_and(|below| !below.is_empty())
+            let value = self.elements.get(id).is_some_and(|node| {
+                !node.undeveloped
+                    && (self.graph_follows
+                        || match node.claim {
+                            Some(kind @ ("formal" | "observed")) => {
+                                self.kinds.contains(&(id, kind))
+                            }
+                            _ => true,
+                        })
+            }) && children.get(id).is_some_and(|below| !below.is_empty())
                 && children
                     .get(id)
                     .into_iter()
@@ -561,7 +602,7 @@ pub(crate) fn examine_document(
         external_references: Vec::new(),
         claim_points: Vec::new(),
         counts: BTreeMap::new(),
-        semantics: "argument structure, Solution byte bindings, undeveloped Goals, challenges and defeat of the supplied case; truth or sufficiency of the argument, Domain Acceptance and authority are not established",
+        semantics: "argument structure, Solution byte bindings, undeveloped Goals, challenges and defeat of the supplied case; truth or sufficiency of the argument, domain acceptance and authority are not established",
     };
     let defect = |out: &mut Examination, code, element: &str, detail| {
         out.defects.push(Defect {
@@ -621,7 +662,7 @@ pub(crate) fn examine_document(
             &mut out,
             "authority_claimed",
             "authority_boundary",
-            "a case establishes neither Domain Acceptance nor external authority",
+            "a case establishes neither domain acceptance nor external authority",
         );
     }
     if !closed(
@@ -769,7 +810,9 @@ pub(crate) fn examine_document(
             "undeveloped",
             "uninstantiated",
         ];
-        let (Some(kind), Some(status), (Some(undeveloped), Some(_))) = (kind, status, flags) else {
+        let (Some(kind), Some(status), (Some(undeveloped), Some(uninstantiated))) =
+            (kind, status, flags)
+        else {
             defect(
                 &mut out,
                 "node",
@@ -1020,6 +1063,7 @@ pub(crate) fn examine_document(
                     kind,
                     status,
                     undeveloped,
+                    uninstantiated,
                     defeated: defeated.unwrap_or(false),
                     claim: claim.filter(|_| goal),
                     evidence: node
@@ -1431,9 +1475,9 @@ pub(crate) fn examine_document(
         .filter(|(_, count)| **count == 0)
         .map(|(id, _)| *id)
         .collect();
-    let mut removed = 0;
+    let mut order = Vec::new();
     while let Some(id) = ready.pop() {
-        removed += 1;
+        order.push(id);
         for (_, child) in children.get(id).into_iter().flatten() {
             if let Some(count) = indegree.get_mut(child) {
                 *count -= 1;
@@ -1443,7 +1487,23 @@ pub(crate) fn examine_document(
             }
         }
     }
-    let acyclic = removed == elements.len();
+    let acyclic = order.len() == elements.len();
+    // Carry evidence kinds along support only, never along context or
+    // confidence edges. Mixed strategies need at least one matching leaf.
+    let mut kinds = BTreeSet::new();
+    for id in order.into_iter().rev() {
+        for kind in ["observed", "formal"] {
+            if elements.get(id).is_some_and(|n| n.evidence == Some(kind))
+                || children
+                    .get(id)
+                    .into_iter()
+                    .flatten()
+                    .any(|(_, child)| kinds.contains(&(*child, kind)))
+            {
+                kinds.insert((id, kind));
+            }
+        }
+    }
     if !acyclic {
         defect(
             &mut out,
@@ -1553,7 +1613,7 @@ pub(crate) fn examine_document(
     let mut matched: BTreeSet<&str> = BTreeSet::new();
     for (solution, path, declared) in evidence {
         let key = resolve(case_key, path);
-        let observed = key.as_deref().and_then(digest_of);
+        let observed = key.as_deref().and_then(&mut *digest_of);
         let status = match (&key, &observed) {
             (None, _) => "path_outside_closure",
             (Some(_), None) => "absent",
@@ -1575,7 +1635,7 @@ pub(crate) fn examine_document(
     // Each Context's cited files, sealed the same way; `solution` names the citing Context.
     for (context, path, declared) in cited {
         let key = resolve(case_key, path);
-        let observed = key.as_deref().and_then(digest_of);
+        let observed = key.as_deref().and_then(&mut *digest_of);
         let status = match (&key, &observed) {
             (None, _) => "path_outside_closure",
             (Some(_), None) => "absent",
@@ -1596,7 +1656,20 @@ pub(crate) fn examine_document(
     for challenge in &challenge_links {
         against.entry(challenge.to).or_default().push(*challenge);
     }
+    let mut confidence: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
+    for point in &out.claim_points {
+        if let (Some((&subject, _)), Some((&root, _))) = (
+            elements.get_key_value(point.subject.as_str()),
+            elements.get_key_value(point.confidence.as_str()),
+        ) {
+            confidence.entry(subject).or_default().push(root);
+        }
+    }
+    let graph_follows = linked.is_some();
     let mut eval = Eval {
+        graph_follows,
+        kinds: &kinds,
+        confidence: &confidence,
         elements: &elements,
         children: &children,
         contexts: &contexts,
@@ -1677,6 +1750,20 @@ pub(crate) fn examine_document(
                 reason,
             });
         }
+        if !graph_follows {
+            let roots: BTreeSet<_> = confidence.values().flatten().copied().collect();
+            for id in roots {
+                if !main.contains(id)
+                    && elements.get(id).is_some_and(|n| !n.undeveloped)
+                    && !eval.supported_of(id)
+                {
+                    out.unsupported_goals.push(Unsupported {
+                        goal: id.to_owned(),
+                        reason: "confidence_incomplete",
+                    });
+                }
+            }
+        }
         // An undeveloped counter-goal (or any undeveloped Goal of a
         // counter-argument) is an undeveloped Goal like any other: it leaves
         // completeness not satisfied, whatever its challenge's status.
@@ -1711,6 +1798,33 @@ pub(crate) fn examine_document(
             goal: root_goal.to_owned(),
             reason: "cycle",
         });
+    }
+    if let Some(argument) = linked {
+        // A rebuttal of a challenge is a resolution. A defeat of a support
+        // or context relationship in the main argument is still outstanding.
+        let is_main = |id: &str| {
+            main.contains(id)
+                || admitted
+                    .get(id)
+                    .is_some_and(|link| link.kind != "challenges" && main.contains(link.from))
+        };
+        argument.challenges = out.challenges.len();
+        argument.unresolved = out
+            .challenges
+            .iter()
+            .filter(|challenge| {
+                challenge.status == "open"
+                    || (challenge.status == "defeating" && is_main(&challenge.to))
+            })
+            .count();
+        // The enclosing graph checks the root's actual support, including
+        // status, instantiation, confidence and cross-case dependencies.
+        let has = |kind| {
+            elements
+                .iter()
+                .any(|(id, node)| main.contains(id) && node.kind == kind)
+        };
+        argument.bounded = has("context") && has("assumption");
     }
     let count = |kind: &str| elements.values().filter(|node| node.kind == kind).count();
     for kind in KINDS {

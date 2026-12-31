@@ -1,0 +1,68 @@
+{
+  "format": "critx.target-measurement/1",
+  "id": "scanner-restart-embedded_target",
+  "revision": 1,
+  "environment": "sil_simulation",
+  "required_environment": "embedded_target",
+  "inventory": {
+    "format": "critx.inventory/1",
+    "key": "inventory.json",
+    "byte_len": 377,
+    "sha256": "66424f046bef963a3de53d94cf56990a23454b45a7497ed44b91cc00731a149f"
+  },
+  "provenance": {
+    "target_id": "scanner-gate-sil",
+    "artifact": {
+      "key": "gate.img",
+      "byte_len": 66,
+      "sha256": "ee9bee6def9c5cdb8d7273ccdd4eefc89f4077859170e9be7c4f56c89e695e24"
+    },
+    "stimulus": {
+      "key": "restart.json",
+      "byte_len": 132,
+      "sha256": "ef483c6c6970b954bd9f12d794957036d1ba35769940cf1ffe41a5ec54f13b87"
+    },
+    "clock_domain": "monotonic_us"
+  },
+  "samples": {
+    "source": {
+      "key": "frames.csv",
+      "byte_len": 224,
+      "sha256": "f40d67a0372e6e6397812234830861585a062ebd239f65c722d2cecf6663783b"
+    },
+    "stream_format": "telemetry_csv",
+    "sequence_column": "sequence",
+    "timestamp_column": "timestamp_us"
+  },
+  "channels": [
+    {
+      "id": "clock-skew",
+      "column": "skew_us",
+      "unit": "us",
+      "scale": 100,
+      "min_samples": 6,
+      "min_value": -400,
+      "max_value": 400,
+      "requirement_ids": [
+        "CLOCK-01"
+      ]
+    },
+    {
+      "id": "frame-age",
+      "column": "age_us",
+      "unit": "us",
+      "scale": 1,
+      "min_samples": 6,
+      "min_value": 0,
+      "max_value": 2000,
+      "requirement_ids": [
+        "MED-SW-001"
+      ]
+    }
+  ],
+  "authority": {
+    "target_qualified": false,
+    "certified": false,
+    "authorized": false
+  }
+}

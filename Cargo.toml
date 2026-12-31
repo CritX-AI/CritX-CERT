@@ -1,15 +1,15 @@
 [package]
 name = "critx-cert"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2024"
 rust-version = "1.98.1"
 license = "SUL-1.0"
 publish = ["crates-io"]
 default-run = "critx-cert"
 description = "CritX CERT: supplied-evidence examination with explicit native provider composition"
-repository = "https://github.com/CritX-AI/critx-cert"
-homepage = "https://critx.ai/cert"
-documentation = "https://critx.ai/cert"
+repository = "https://github.com/CritX-AI/CritX-CERT"
+homepage = "https://critx.ai/cert/"
+documentation = "https://critx.ai/cert/reference/"
 readme = "README.crates.md"
 keywords = ["assurance", "audit", "workflow", "evidence", "critx"]
 categories = ["command-line-utilities", "development-tools"]
@@ -43,14 +43,14 @@ db-snapshots = ["dep:regen-db"]
 transformation-receipts = ["dep:regen-build","dep:regen-db"]
 
 [dependencies]
-critx-wire = { version = "=0.3.0", default-features = false }
-critx-protocol = { version = "=0.3.0", default-features = false, features = ["review"] }
-regen-formats = { version = "=2.1.1", default-features = false, features = ["json", "jsonl", "toml", "yaml", "report-map"] }
+critx-wire = { version = "=0.4.0", default-features = false }
+critx-protocol = { version = "=0.4.0", default-features = false, features = ["review"] }
+regen-formats = { version = "=2.2.0", default-features = false, features = ["json", "jsonl", "toml", "yaml", "xml", "report-map"] }
 quick-xml = { version = "=0.41.0", default-features = false }
 toml = { version = "=1.1.8", default-features = false, features = ["parse", "serde", "std"] }
-regen-core = { version = "=2.1.1", default-features = false }
-regen-db = { version = "=2.1.1", default-features = false, optional = true }
-regen-build = { version = "=2.1.1", default-features = false, features = ["json"], optional = true }
+regen-core = { version = "=2.2.0", default-features = false }
+regen-db = { version = "=2.2.0", default-features = false, optional = true }
+regen-build = { version = "=2.2.0", default-features = false, features = ["json"], optional = true }
 serde = { version = "1.0.219", features = ["derive"] }
 serde_json = { version = "1.0.142", features = ["raw_value"] }
 sha2 = { version = "0.10.9", optional = true }

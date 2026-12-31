@@ -16,23 +16,34 @@ mod examine;
 pub use examine::{Selection, examine};
 mod gsn;
 pub use gsn::GsnSelection;
+pub mod add_bundle;
 mod analysis;
 pub mod assurance_case;
 pub mod assurance_set;
 mod attest;
 pub mod carrier;
+mod coverage;
+mod declaration;
 mod durable;
 mod guidelines;
+mod instrumentation_equivalence;
 mod junit;
+mod kernels;
 mod lints;
 mod measurement;
+mod otr;
 pub mod packet;
 mod policy;
 pub mod promotion;
 mod report_policy;
+mod requirement_trace;
 mod run_compare;
+mod sbom;
 mod signers;
+mod target_measurement;
 pub mod tool_report;
+mod verification_recipe;
+mod workload;
 use policy::parse_strict_json;
 pub use policy::{CertError, POLICY_SCHEMA};
 #[cfg(feature = "archive")]
@@ -46,6 +57,8 @@ mod frontend;
 pub mod mcp;
 #[cfg(any(feature = "cli", feature = "mcp"))]
 mod output;
+#[cfg(feature = "cli")]
+mod repeat;
 #[cfg(feature = "review-graph")]
 pub mod review;
 fn sha256_text(bytes: &[u8]) -> String {

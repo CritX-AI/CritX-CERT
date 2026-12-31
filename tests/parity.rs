@@ -22,6 +22,137 @@ mod support;
 use frontends::*;
 use serde_json::json;
 use std::path::Path;
+
+#[test]
+fn initialized_server_and_cli_agree_on_identity_and_operations() {
+    let cwd = Path::new(ROOT);
+    let (status, bytes) = command(cwd, &["capabilities"]);
+    assert_eq!(status, 0);
+    let cap: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+    let info = server_info();
+    assert_eq!(info["name"], "critx-cert");
+    assert_eq!(info["name"], cap["name"]);
+    assert_eq!(info["version"], env!("CARGO_PKG_VERSION"));
+    assert_eq!(info["version"], cap["version"]);
+    assert_eq!(
+        cap["cli_only_exclusions"],
+        json!([{
+            "command":"repeat", "rule":"CX-PLAT-NOSHELL",
+            "reason":"opt-in producer execution requires CLI --allow-exec and --tool selections; MCP remains strictly producer-free"
+        }])
+    );
+
+    let tools = tools_list(&[]);
+    assert!(tools.contains("critx_cert_evaluate") && tools.contains("critx_cert_capabilities"));
+    assert!(!tools.contains("critx_cert_repeat"));
+    let (status, help) = command(cwd, &["--help"]);
+    assert_eq!(status, 0);
+    let help = std::str::from_utf8(&help).unwrap();
+    let commands = help
+        .split_once("Commands:")
+        .unwrap()
+        .1
+        .split_once("Options:")
+        .unwrap()
+        .0;
+    let mut seen = std::collections::BTreeSet::new();
+    for line in commands
+        .lines()
+        .filter(|s| s.starts_with("  ") && !s.starts_with("   "))
+    {
+        let name = line.split_whitespace().next().unwrap();
+        if name == "help" {
+            continue;
+        }
+        seen.insert(name);
+        let exposed = name == "capabilities"
+            || (cap["assurance_case_check"]["command"] == name
+                && cap["assurance_case_check"]["mcp"]["operation"] == "analyze"
+                && cap["assurance_case_check"]["mcp"]["options"]["assurance_case_check"] == true)
+            || (cap["purposes"].get(name).is_some()
+                && serde_json::from_value::<critx_cert::Purpose>(json!(name)).is_ok());
+        let excluded = cap["cli_only_exclusions"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|e| e["command"] == name);
+        assert_ne!(exposed, excluded, "{name}");
+    }
+    assert!(
+        seen.contains("repeat") && seen.contains("verify") && seen.contains("assurance-case-check")
+    );
+    let refused = server(
+        &[],
+        &[(
+            "critx_cert_evaluate",
+            json!({"operation":"repeat","entry":"recipe"}),
+        )],
+    );
+    assert!(refused[0].is_error);
+}
+
+#[test]
+fn product_case_revision_and_counts_match_the_catalog_and_guide() {
+    use serde_json::Value;
+    let case: Value = serde_json::from_str(include_str!("../assurance-case.json")).unwrap();
+    let revision = case["case"]["revision"]["number"].as_u64().unwrap();
+    let nodes = case["nodes"].as_array().unwrap();
+    let links = case["links"].as_array().unwrap();
+    let counters = nodes
+        .iter()
+        .filter(|n| {
+            n["kind"] == "goal"
+                && links
+                    .iter()
+                    .any(|link| link["kind"] == "challenges" && link["from"] == n["id"])
+        })
+        .count();
+    let solutions = nodes.iter().filter(|n| n["kind"] == "solution").count();
+    let originals: std::collections::BTreeSet<_> = nodes
+        .iter()
+        .filter_map(|n| n["evidence"]["path"].as_str())
+        .collect();
+    let citations: Vec<_> = nodes
+        .iter()
+        .filter_map(|n| n["cites"].as_array())
+        .flatten()
+        .collect();
+    let total = originals
+        .iter()
+        .copied()
+        .chain(citations.iter().map(|c| c["path"].as_str().unwrap()))
+        .collect::<std::collections::BTreeSet<_>>()
+        .len();
+    let catalog: Value =
+        serde_json::from_str(include_str!("../docs/artifact-catalog.json")).unwrap();
+    let entry = catalog["artifacts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|e| e["id"] == "cert-product-case")
+        .unwrap();
+    let guide = include_str!("../docs/content/en/pages/product-case.md");
+    let summary =
+        format!("Revision {revision} contains {counters} counter-goals and {solutions} solutions.");
+    assert!(entry["summary"].as_str().unwrap().starts_with(&summary));
+    assert!(
+        entry["summary"]
+            .as_str()
+            .unwrap()
+            .contains(&format!("bind {total} distinct originals."))
+    );
+    assert!(guide.contains(&format!("description = \"Inspect revision {revision} of ")));
+    let heading = format!("## What revision {revision} covers");
+    assert!(guide.lines().any(|line| line == heading));
+    assert!(guide.contains(&summary));
+    assert!(guide.contains(&format!(
+        "{} distinct evidence files and {} context citations",
+        originals.len(),
+        citations.len()
+    )));
+    assert!(guide.contains(&format!("its {total} cited originals")));
+}
+
 #[test]
 fn command_and_server_return_exact_canonical_bytes() {
     let cwd = Path::new(ROOT);
@@ -348,7 +479,7 @@ fn transformation_products_require_the_selected_schema_in_both_transports() {
                 .as_array()
                 .unwrap()
                 .iter()
-                .any(|r| r["build"] == "regen-core@2.1.1")
+                .any(|r| r["build"] == "regen-core@2.2.0")
         );
         assert_eq!(
             exam["obligations"][0]["outcome"],
@@ -379,8 +510,8 @@ fn assert_review_readers(exam: &serde_json::Value) {
     assert_eq!(
         exam["readers"],
         json!([
-            {"id":"critx-wire","version":"0.3.0","build":"critx-wire@0.3.0"},
-            {"id":"critx-protocol","version":"0.3.0","build":"critx-protocol@0.3.0"}
+            {"id":"critx-wire","version":"0.4.0","build":"critx-wire@0.4.0"},
+            {"id":"critx-protocol","version":"0.4.0","build":"critx-protocol@0.4.0"}
         ])
     );
 }
@@ -1211,6 +1342,229 @@ fn qualified_members_are_identical_inline_and_rooted() {
         assert!(
             rows.iter()
                 .any(|r| r["target"] == target && r["outcome"] == status && r["reason"] == why)
+        );
+    }
+}
+
+#[test]
+fn catalog_and_flagship_docs_bind_to_producer_free_examiner() {
+    let repo = Path::new(ROOT);
+    let catalog_bytes = std::fs::read(repo.join("docs/artifact-catalog.json")).unwrap();
+    let catalog: serde_json::Value = serde_json::from_slice(&catalog_bytes).unwrap();
+    assert_eq!(catalog["format"], "critx-doc-artifacts/1");
+    for entry in catalog["artifacts"].as_array().unwrap() {
+        let rel = entry["source"].as_str().unwrap();
+        let bytes = std::fs::read(repo.join(rel)).unwrap();
+        assert!(!bytes.is_empty(), "{rel}");
+        if entry.get("schema").and_then(serde_json::Value::as_str)
+            == Some("cert-examination-schema")
+            && entry.get("kind").and_then(serde_json::Value::as_str) != Some("schema")
+        {
+            critx_cert::Examination::decode(&bytes, &critx_cert::Limits::default()).unwrap();
+        }
+    }
+
+    let valid_subcommands = [
+        "audit",
+        "report",
+        "assess",
+        "analyze",
+        "validate",
+        "verify",
+        "test",
+        "assurance-case-check",
+        "capabilities",
+        "--help",
+        "--version",
+    ];
+    for id in [
+        "satellite",
+        "automotive",
+        "medical",
+        "amr",
+        "isolette",
+        "cfs-monitor",
+        "fprime-health",
+        "score-delivery",
+    ] {
+        let page = std::fs::read_to_string(
+            repo.join("docs/content/en/pages/examples")
+                .join(format!("{id}.md")),
+        )
+        .unwrap();
+        assert!(page.contains(&format!("flagship = \"{id}\"")), "{id}");
+        assert!(page.contains(&format!(":::project-chain id={id}")), "{id}");
+        assert!(page.contains(":::project-note kind=measurement"), "{id}");
+        let mut diagrams = 0usize;
+        for block in page.split("```regen-diagram\n").skip(1) {
+            diagrams += 1;
+            let raw = block.split("\n```").next().unwrap();
+            let book: serde_json::Value = serde_json::from_str(raw).unwrap();
+            assert_eq!(book["format"], "regen.diagram/1", "{id}");
+            for view in book["views"].as_array().unwrap() {
+                assert!(view["nodes"].as_array().unwrap().len() <= 10, "{id}");
+            }
+        }
+        assert!(diagrams >= 1, "{id}");
+        for line in page.lines() {
+            if let Some(rest) = line.trim().strip_prefix("critx-cert ")
+                && let Some(verb) = rest.split_whitespace().next()
+            {
+                assert!(valid_subcommands.contains(&verb), "{id}: {verb}");
+            }
+        }
+    }
+
+    // Copy only inventoried GSN /2 and compliance originals into an isolated scratch
+    // directory outside any Git workspace, and run CLI + MCP with cleared environment.
+    let isolated = support::Scratch::new("producer-free-doc-check");
+    let iso_src = repo.join("examples/isolette-assurance");
+    let iso_dst = isolated.0.join("isolette");
+    std::fs::create_dir_all(&iso_dst).unwrap();
+    let inv_bytes = std::fs::read(iso_src.join("inventory.json")).unwrap();
+    std::fs::write(iso_dst.join("inventory.json"), &inv_bytes).unwrap();
+    let inv: serde_json::Value = serde_json::from_slice(&inv_bytes).unwrap();
+    for entry in inv["entries"].as_array().unwrap() {
+        let key = entry["key"].as_str().unwrap();
+        let target = iso_dst.join(key);
+        if let Some(parent) = target.parent() {
+            std::fs::create_dir_all(parent).unwrap();
+        }
+        std::fs::write(&target, std::fs::read(iso_src.join(key)).unwrap()).unwrap();
+    }
+    let comp_dst = isolated.0.join("compliance");
+    std::fs::create_dir_all(&comp_dst).unwrap();
+    let mut comp_entries = Vec::new();
+    for name in [
+        "events-otr-1.xml",
+        "sbom-cyclonedx-1.6.json",
+        "workload-review-v2.json",
+    ] {
+        let data = std::fs::read(repo.join("tests/fixtures/compliance").join(name)).unwrap();
+        let hex = critx_wire::sha256_digest(&data)
+            .as_str()
+            .trim_start_matches("sha256:")
+            .to_owned();
+        std::fs::write(comp_dst.join(name), &data).unwrap();
+        comp_entries.push(json!({"key": name, "byte_len": data.len(), "sha256": hex}));
+    }
+    std::fs::write(
+        comp_dst.join("inventory.json"),
+        serde_json::to_vec(&json!({"format": "critx.inventory/1", "entries": comp_entries}))
+            .unwrap(),
+    )
+    .unwrap();
+
+    let (gate_code, gate_cli) = command(
+        &iso_dst,
+        &[
+            "assurance-case-check",
+            "case.json",
+            "--input",
+            "inventory.json",
+        ],
+    );
+    assert_eq!(gate_code, 1);
+    let gate_mcp = server(
+        &["--root", iso_dst.to_str().unwrap()],
+        &[(
+            "critx_cert_evaluate",
+            json!({"operation":"analyze","entry":"case.json","options":{"input":"inventory.json","assurance_case_check":true}}),
+        )],
+    )
+    .remove(0);
+    assert!(!gate_mcp.is_error);
+    assert_eq!(gate_cli, gate_mcp.record);
+
+    let (assess_code, assess_cli) = command(
+        &iso_dst,
+        &[
+            "assess",
+            "case.json",
+            "--input",
+            "inventory.json",
+            "--policy",
+            "policy.json",
+        ],
+    );
+    assert_eq!(assess_code, 1);
+    // The saved assessment identifies the all-features build. Only the
+    // checker's feature list varies in the portable CLI/MCP matrix.
+    let saved = std::fs::read_to_string(iso_src.join("assess.json")).unwrap();
+    let recorded =
+        r#""checker":"critx-cert@0.3.0+archive,db-snapshots,review-graph,transformation-receipts""#;
+    assert_eq!(saved.matches(recorded).count(), 1);
+    let checker = format!(
+        r#""checker":"critx-cert@0.3.0{}""#,
+        env!("CERT_READER_FEATURES")
+    );
+    assert_eq!(assess_cli, saved.replace(recorded, &checker).as_bytes());
+
+    for (op, entry, reader) in [
+        ("test", "events-otr-1.xml", "otr@1"),
+        ("verify", "sbom-cyclonedx-1.6.json", "cyclonedx@1.6"),
+        (
+            "report",
+            "workload-review-v2.json",
+            "critx.workload-review/2",
+        ),
+    ] {
+        let (code, cli_bytes) = command(
+            &comp_dst,
+            &[op, entry, "--input", "inventory.json", "--reader", reader],
+        );
+        assert_eq!(code, 0, "{entry}");
+        let mcp_res = server(
+            &["--root", comp_dst.to_str().unwrap()],
+            &[(
+                "critx_cert_evaluate",
+                json!({"operation": op, "entry": entry, "options": {"input": "inventory.json", "reader": reader}}),
+            )],
+        )
+        .remove(0);
+        assert!(!mcp_res.is_error, "{entry}");
+        assert_eq!(cli_bytes, mcp_res.record, "{entry}");
+    }
+}
+
+/// Verifies: AC-14-5, AC-14-6
+#[test]
+fn detached_observations_match_cli_and_mcp() {
+    for (name, entry, criterion, outcome) in [
+        (
+            "target-measurement",
+            "target-required.json",
+            "measurement-environment",
+            "unknown",
+        ),
+        (
+            "instrumentation-equivalence",
+            "probe-effect.json",
+            "equivalence-behavior",
+            "fail",
+        ),
+    ] {
+        let dir = Path::new(ROOT).join("examples").join(name);
+        let mut files = support::example_files(&dir);
+        files.insert(entry.to_owned(), std::fs::read(dir.join(entry)).unwrap());
+        let reader = format!("critx.{name}/1");
+        let (result, _) = compare(
+            name,
+            "verify",
+            entry,
+            files,
+            &[("--input", "inventory.json"), ("--reader", &reader)],
+            json!({"input":"inventory.json","reader":reader}),
+            1,
+        );
+        assert!(
+            result["obligations"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|r| r["criterion"] == criterion
+                    && r["outcome"] == outcome
+                    && r["required"] == true)
         );
     }
 }

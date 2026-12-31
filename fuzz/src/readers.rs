@@ -1,3 +1,4 @@
+pub mod add_bundle;
 pub mod archive;
 pub mod assurance_case;
 pub mod database_manifest;

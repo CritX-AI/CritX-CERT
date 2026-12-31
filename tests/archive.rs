@@ -77,20 +77,34 @@ fn archive_end_markers_cover_the_entire_supplied_container() {
 
 #[test]
 fn member_prefix_conflicts_are_not_two_independent_files() {
+    for (paths, refused) in [
+        (["a", "a-b", "a/c"], "a~1c"),
+        (["a/c", "a-b", "a"], "a"),
+        (["item", "item.more", "item/nested"], "item~1nested"),
+    ] {
+        let error = critx_cert::archive::inspect_archive(&tar_paths(paths)).unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            format!(
+                "invalid CERT archive at /archive/members/{refused}/duplicate_or_conflicting_key"
+            )
+        );
+    }
+    assert!(critx_cert::archive::inspect_archive(&tar_paths(["a", "a-b", "a.c"])).is_ok());
+}
+
+fn tar_paths(paths: impl IntoIterator<Item = impl AsRef<str>>) -> Vec<u8> {
     let mut builder = tar::Builder::new(Vec::new());
-    for path in ["item", "item/nested"] {
+    for path in paths {
         let mut header = tar::Header::new_gnu();
         header.set_size(1);
         header.set_mode(0o600);
         header.set_cksum();
-        builder.append_data(&mut header, path, &b"x"[..]).unwrap();
+        builder
+            .append_data(&mut header, path.as_ref(), &b"x"[..])
+            .unwrap();
     }
-    assert_eq!(
-        critx_cert::archive::inspect_archive(&builder.into_inner().unwrap())
-            .unwrap_err()
-            .to_string(),
-        "invalid CERT archive at /archive/members/item~1nested/duplicate_or_conflicting_key"
-    );
+    builder.into_inner().unwrap()
 }
 
 mod support;
@@ -120,4 +134,58 @@ fn archive_member_needs_an_expected_binding() {
             .unwrap();
         assert_eq!((row.outcome, row.required), (result, expected.is_some()));
     }
+}
+
+fn verify_archive(bytes: Vec<u8>) -> critx_cert::ExamResult<critx_cert::Examination> {
+    use support::*;
+    let mut files = Files::from([
+        ("a.tar".into(), bytes),
+        ("A".into(), b"x".to_vec()),
+        ("B".into(), b"x".to_vec()),
+    ]);
+    let selection = critx_cert::Selection {
+        subjects: vec![binding("a.tar", &files["a.tar"], "archive")],
+        inventory: Some(seal(&mut files)),
+        ..Default::default()
+    };
+    evaluate(critx_cert::Purpose::Verify, &selection, &files)
+}
+
+#[test]
+fn every_expected_member_must_be_present_even_in_an_empty_archive() {
+    assert!(verify_archive(tar_paths(["B", "A"])).unwrap().complete());
+    for (tar, absent) in [
+        (tar_paths(["A"]), vec!["B"]),
+        (vec![0; 1024], vec!["A", "B"]),
+    ] {
+        let exam = verify_archive(tar).unwrap();
+        assert!(!exam.complete());
+        let missing: Vec<_> = exam
+            .obligations
+            .iter()
+            .filter(|row| {
+                row.criterion == "member"
+                    && row.required
+                    && row.outcome == critx_cert::Outcome::Fail
+                    && row.reason == "missing_member"
+            })
+            .map(|row| row.target.as_str())
+            .collect();
+        assert_eq!(missing, absent);
+    }
+}
+
+#[test]
+fn member_ceiling_is_distinct_from_a_malformed_header() {
+    let tar = tar_paths((0..257).map(|i| format!("entry{i}")));
+    let refusal = verify_archive(tar).unwrap_err();
+    assert_eq!(refusal.code, critx_cert::Code::Limit);
+    assert_eq!(
+        refusal.pointer,
+        "/archive/members/entry256/member_limit_256"
+    );
+    assert_eq!(
+        verify_archive(vec![1; 1024]).unwrap_err().code,
+        critx_cert::Code::MalformedInput
+    );
 }

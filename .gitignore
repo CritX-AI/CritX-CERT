@@ -1,6 +1,32 @@
 /target/
+**/target/
 /proofs/kani/.cargo/
-# Device-local agent host configuration is never source.
+# Device-local agent host configuration and OS metadata are never source.
+.DS_Store
+**/.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~
+.idea/
+.vscode/
+.env
+.env.*
+*.local.toml
+*.local.json
+*.profraw
+*.lcov
+.critx/
 .omp/
+/.claude/
+/.codex/
+/.gemini/
+/.vibe/
+/.agents/
+/.herdr/
+/.impeccable/config.local.json
+/.impeccable/hook.cache.json
+/.impeccable/hook.pending.json
+/.impeccable/live/
 **/__pycache__/
 *.py[cod]

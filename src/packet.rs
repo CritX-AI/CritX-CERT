@@ -71,8 +71,8 @@ pub fn analyze(
     };
     disclosure_rows(record, &packet, &facts, selected, out);
     occurrence_rows(record, &packet, &facts, &opened, &advisory, pins, out)?;
-    let signed = attestation_rows(record, &packet, &facts, pins, out)?;
-    glossary_rows(record, &facts, selection, out);
+    let signed = attestation_rows(record, &packet, &facts, pins, limits, out)?;
+    glossary_rows(record, &facts, selection, limits, out);
     rule_rows(record, &packet, &facts, selection, pins, &signed, out);
     content_rows(record, &packet, facts, readers, out)
 }
@@ -228,6 +228,7 @@ fn attestation_rows<'a>(
     packet: &w::Packet,
     facts: &'a w::PacketFacts<'_>,
     pins: Option<&w::TrustPins>,
+    limits: &Limits,
     out: &mut Examination,
 ) -> ExamResult<Vec<signers::Signed<'a>>> {
     let mut signed = Vec::new();
@@ -252,7 +253,7 @@ fn attestation_rows<'a>(
             let v = facts
                 .attestations
                 .get(i)
-                .map(|s| signers::attestation_verified(s, a, pins));
+                .map(|s| signers::attestation_verified(s, a, pins, limits.json));
             let verified = v == Some(signers::Verdict::Pass);
             out.row(
                 "signature-receipt",
@@ -286,6 +287,7 @@ fn glossary_rows(
     record: &RecordRef,
     facts: &w::PacketFacts<'_>,
     selection: &Selection,
+    limits: &Limits,
     out: &mut Examination,
 ) {
     if let Some(profile) = &facts.profile {
@@ -294,7 +296,8 @@ fn glossary_rows(
             let entries = facts
                 .glossary
                 .and_then(|i| facts.files.get(i)?.bytes())
-                .and_then(|b| carrier::glossary_entries(b).ok());
+                .and_then(|b| critx_wire::parse_bounded_json(b, limits.json).ok())
+                .and_then(|v| carrier::glossary_entries(&v).ok());
             for term in terms {
                 let ok = entries.as_ref().is_some_and(|e| e.contains(term));
                 out.row(

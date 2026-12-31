@@ -125,7 +125,8 @@ fn isolette_proof_does_not_close_system_or_clinical_goals() {
     );
 }
 
-/// The example closed: its undeveloped Goal gets a bound Solution.
+/// The example closed as a standalone case: its undeveloped Goal gets a bound
+/// Solution and the unresolved external module references are removed.
 fn complete() -> Case {
     let mut case = Case::example();
     case.0.insert(
@@ -134,16 +135,26 @@ fn complete() -> Case {
     );
     let digest = critx_wire::sha256_digest(&case.0["evidence/restart-drill.txt"]).to_string();
     case.edit(|value| {
-        for node in value["nodes"].as_array_mut().unwrap() {
+        value["case"]["modules"] = json!([]);
+        let nodes = value["nodes"].as_array_mut().unwrap();
+        nodes.retain(|node| !matches!(node["id"].as_str(), Some("AG-platform" | "M-platform")));
+        for node in nodes.iter_mut() {
             if node["id"] == "G-restart" {
                 node["undeveloped"] = json!(false);
                 node["status"] = json!("supported");
             }
         }
-        value["nodes"].as_array_mut().unwrap().push(json!({"id": "Sn-drill", "kind": "solution", "statement": "Restart drill.",
+        nodes.push(json!({"id": "Sn-drill", "kind": "solution", "statement": "Restart drill.",
             "status": "supported", "undeveloped": false, "uninstantiated": false,
             "evidence": {"path": "evidence/restart-drill.txt", "sha256": digest, "kind": "observed", "dimension": "observed_execution", "class": "technical_check", "property": "The index build resumes after an interruption."}}));
-        value["links"].as_array_mut().unwrap().push(json!({"id": "L-drill", "kind": "supported_by", "from": "G-restart", "to": "Sn-drill"}));
+        let links = value["links"].as_array_mut().unwrap();
+        links.retain(|link| !matches!(link["id"].as_str(), Some("L-11" | "L-12")));
+        links.push(json!({
+            "id": "L-drill",
+            "kind": "supported_by",
+            "from": "G-restart",
+            "to": "Sn-drill"
+        }));
     });
     case
 }
@@ -358,12 +369,136 @@ fn element(id: &str, kind: &str) -> Value {
     node
 }
 
+fn supported_element(id: &str, kind: &str) -> Value {
+    let mut node = element(id, kind);
+    node["status"] = json!("supported");
+    node
+}
+
 fn case_of(nodes: Vec<Value>, links: Vec<Value>) -> Value {
     json!({"format": "critx.assurance-case/1",
         "case": {"id": "conformance", "title": "Conformance", "subject": "Synthetic", "root_goal": "G0",
             "revision": {"number": 1, "predecessor_sha256": null}, "modules": [{"id": "m", "title": "M"}]},
         "nodes": nodes, "links": links,
         "authority_boundary": {"domain_acceptance": false, "external_authority": false}})
+}
+
+fn shared_evidence() -> Value {
+    case_of(
+        vec![
+            supported_element("G0", "goal"),
+            supported_element("S1", "solution"),
+            supported_element("S2", "solution"),
+        ],
+        vec![
+            json!({"id":"L1","kind":"supported_by","from":"G0","to":"S1"}),
+            json!({"id":"L2","kind":"supported_by","from":"G0","to":"S2"}),
+        ],
+    )
+}
+
+#[test]
+fn standalone_and_policy_require_the_selected_case_revision() {
+    use assurance_case::{FORMAT, FORMAT_V1};
+    for (selected, other) in [(FORMAT_V1, FORMAT), (FORMAT, FORMAT_V1)] {
+        let mut doc = shared_evidence();
+        doc["format"] = json!(selected);
+        if selected == FORMAT {
+            for i in [1, 2] {
+                doc["nodes"][i]["evidence"]["class"] = json!("design_record");
+            }
+        }
+        let mut files = Files::from([
+            ("case.json".into(), serde_json::to_vec(&doc).unwrap()),
+            ("evidence.txt".into(), b"evidence\n".to_vec()),
+            ("policy.json".into(), POLICY.to_vec()),
+        ]);
+        let mut s = Selection {
+            inventory: Some(seal(&mut files)),
+            subjects: vec![binding("case.json", &files["case.json"], selected)],
+            ..Default::default()
+        };
+        assert!(evaluate(Purpose::Analyze, &s, &files).unwrap().complete());
+        s.subjects[0].format = other.into();
+        let refusal = evaluate(Purpose::Analyze, &s, &files).unwrap_err();
+        assert_eq!(refusal.code, critx_cert::Code::MalformedInput);
+        assert_eq!(refusal.pointer, "/format");
+        assert_eq!(refusal.key, Some(key("case.json")));
+
+        s.policy = Some(binding("policy.json", POLICY, "critx-cert-policy/1"));
+        let rejected = evaluate(Purpose::Assess, &s, &files).unwrap();
+        for id in [
+            "case-valid",
+            "structure",
+            "evidence-binding",
+            "completeness",
+        ] {
+            assert_eq!(criterion(&rejected, id), Outcome::Fail);
+        }
+        s.subjects[0].format = selected.into();
+        assert!(evaluate(Purpose::Assess, &s, &files).unwrap().complete());
+    }
+}
+
+#[test]
+fn shared_original_requires_a_matching_inventory_and_each_declared_digest() {
+    let mut doc = shared_evidence();
+    let mut files = Files::from([
+        ("case.json".into(), serde_json::to_vec(&doc).unwrap()),
+        ("evidence.txt".into(), b"evidence\n".to_vec()),
+    ]);
+    let select = |files: &mut Files| Selection {
+        inventory: Some(seal(files)),
+        subjects: vec![binding(
+            "case.json",
+            &files["case.json"],
+            assurance_case::FORMAT_V1,
+        )],
+        ..Default::default()
+    };
+    let s = select(&mut files);
+    let pass = evaluate(Purpose::Analyze, &s, &files).unwrap();
+    assert!(pass.complete());
+    let original = files.remove("evidence.txt").unwrap();
+    let missing = evaluate(Purpose::Analyze, &s, &files).unwrap();
+    assert_eq!(criterion(&missing, "evidence-binding"), Outcome::Fail);
+    files.insert("evidence.txt".into(), b"evidence!".to_vec());
+    let changed = evaluate(Purpose::Analyze, &s, &files).unwrap();
+    assert_eq!(criterion(&changed, "evidence-binding"), Outcome::Fail);
+    files.remove("evidence.txt");
+    let unlisted = select(&mut files);
+    files.insert("evidence.txt".into(), original);
+    let extra = evaluate(Purpose::Analyze, &unlisted, &files).unwrap();
+    assert_eq!(criterion(&extra, "evidence-binding"), Outcome::Fail);
+
+    doc["nodes"][2]["evidence"]["sha256"] = json!(critx_wire::sha256_digest(b"old").to_string());
+    files.insert("case.json".into(), serde_json::to_vec(&doc).unwrap());
+    let stale = evaluate(Purpose::Analyze, &select(&mut files), &files).unwrap();
+    assert_eq!(criterion(&stale, "evidence-binding"), Outcome::Fail);
+    assert_eq!(criterion(&stale, "completeness"), Outcome::Fail);
+    assert_eq!(criterion(&stale, "unsupported-goal"), Outcome::Unknown);
+}
+
+#[test]
+fn overlapping_originals_with_the_same_start_have_distinct_digests() {
+    let mut doc = shared_evidence();
+    doc["nodes"][2]["evidence"]["path"] = json!("prefix.txt");
+    let raw = serde_json::to_vec(&doc).unwrap();
+    let bytes = b"evidence\n";
+    let prefix = &bytes[..4];
+    let result = assurance_case::examine("case.json", &raw, &|key| match key {
+        "evidence.txt" => Some(bytes),
+        "prefix.txt" => Some(prefix),
+        _ => None,
+    });
+    let rows = &result.bindings;
+    assert_eq!(rows[0].status, "matched");
+    assert_eq!(rows[1].status, "digest_mismatch");
+    assert_eq!(
+        rows[1].observed_sha256,
+        Some(critx_wire::sha256_digest(prefix).to_string())
+    );
+    assert!(!result.complete());
 }
 
 fn examine(case: &Value) -> assurance_case::Examination {
@@ -545,7 +680,7 @@ fn relationships_and_challenges_can_be_challenged_and_defeat_needs_a_challenge_i
     let mut challenged_link =
         json!({"id": "CL1", "kind": "challenges", "from": "CSn1", "to": "L-sn"});
     challenged_link["defeated"] = json!(true);
-    let case = case_of(
+    let mut case = case_of(
         vec![
             element("G0", "goal"),
             element("Sn1", "solution"),
@@ -558,6 +693,9 @@ fn relationships_and_challenges_can_be_challenged_and_defeat_needs_a_challenge_i
             json!({"id": "CL2", "kind": "challenges", "from": "CCSn1", "to": "CL1"}),
         ],
     );
+    for node in case["nodes"].as_array_mut().unwrap() {
+        node["status"] = json!("supported");
+    }
     let examination = examine(&case);
     assert!(examination.defects.is_empty(), "{:?}", examination.defects);
     let status: Vec<(&str, &str, &str)> = examination
@@ -1004,7 +1142,10 @@ fn a_counter_argument_is_judged_by_the_same_support_rule_as_the_main_argument() 
         (
             "argued counter-goal",
             true,
-            vec![goal("CG1", false, false), element("SnC", "solution")],
+            vec![
+                goal("CG1", false, false),
+                supported_element("SnC", "solution"),
+            ],
             vec![cl.clone(), support("SnC")],
             "defeating",
         ),
@@ -1277,7 +1418,7 @@ fn supported_counter_goal_defeated_only_by_an_open_challenge_keeps_its_challenge
         false,
         vec![
             counter_goal("CG1", false, true),
-            element("SnC", "solution"),
+            supported_element("SnC", "solution"),
             counter_goal("CG2", false, false),
         ],
         vec![
@@ -1312,14 +1453,14 @@ fn elements_left_without_support_follow_the_definition() {
     };
     let examination = examine(&case_of(
         vec![
-            element("G0", "goal"),
+            supported_element("G0", "goal"),
             mark(element("C1", "context")),
-            element("S1", "strategy"),
-            element("G1", "goal"),
-            element("G2", "goal"),
+            supported_element("S1", "strategy"),
+            supported_element("G1", "goal"),
+            supported_element("G2", "goal"),
             mark(element("Sn1", "solution")),
-            element("Sn2", "solution"),
-            element("CSn", "solution"),
+            supported_element("Sn2", "solution"),
+            supported_element("CSn", "solution"),
             counter_goal("CG3", false, false),
         ],
         vec![
@@ -1414,4 +1555,32 @@ fn unqualified_counter_goal_is_never_defeated() {
     assert!(examination.defects.is_empty(), "{:?}", examination.defects);
     assert_eq!(status_of(&examination, "CL"), "open");
     assert!(examination.defeated.elements.is_empty() && examination.defeated.links.is_empty());
+}
+
+#[test]
+fn single_case_credit_requires_instantiation_status_and_transitive_evidence() {
+    for (field, value) in [
+        ("uninstantiated", json!(true)),
+        ("status", json!("planned")),
+    ] {
+        let mut c = complete();
+        c.edit(|v| v["nodes"][2][field] = value);
+        let e = c.analyze();
+        assert!(e.binding_ok() && !e.complete());
+    }
+    let mut c = complete();
+    c.edit(|v| v["nodes"][0]["claim_kind"] = json!("formal"));
+    let e = c.analyze();
+    assert!(e.binding_ok() && !e.complete());
+    for kind in ["module", "away_goal"] {
+        let mut case = case_of(
+            vec![element("G0", "goal"), element("A", kind)],
+            vec![json!({"id":"L","kind":"supported_by","from":"G0","to":"A"})],
+        );
+        for node in case["nodes"].as_array_mut().unwrap() {
+            node["status"] = json!("supported");
+        }
+        let e = examine(&case);
+        assert!(e.binding_ok() && !e.complete());
+    }
 }

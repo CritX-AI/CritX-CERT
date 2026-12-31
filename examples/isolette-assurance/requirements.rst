@@ -24,11 +24,11 @@ Thermostat decisions
    :rationale: A sample that has only returned to the limit need not indicate recovery.
 
    In Normal, keep the previous alarm command when the sample equals either limit.
-   Temperatures are whole degrees Fahrenheit in signed 32-bit integers, as
-   in the model. The handbook's half-degree band then contains only the
-   limit itself. An active alarm clears one degree inside the interval;
-   it does not latch. The proofs use the model's placeholder bounds,
-   -128 to 134 degrees, wider than an incubator sensor's operating range.
+   This exercise represents temperature as whole degrees Celsius in signed
+   32-bit integers. The lower alarm limit is 35 to 39 °C and the upper limit
+   is 36 to 40 °C. The lower limit may equal the upper limit. An active alarm
+   clears only at a reading strictly inside the interval. The dispatch proofs
+   bound samples and ordered heater targets to −20 through 60 °C.
 
 .. req:: Clear after recovery
    :id: REQ_MA_4

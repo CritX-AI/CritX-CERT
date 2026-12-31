@@ -11,6 +11,15 @@
       "boundary": "Shape, not acceptance."
     },
     {
+      "id": "cert-test-discovery-schema",
+      "label": "Test discovery schema",
+      "family": "cert",
+      "kind": "schema",
+      "source": "schemas/test-discovery.schema.json",
+      "summary": "Declare suites and test cases independently of the JUnit results.",
+      "boundary": "CERT also checks unique suite and case identities. An enumerated case still needs an execution result."
+    },
+    {
       "id": "cert-examination-example",
       "label": "Empty audit",
       "family": "cert",
@@ -36,8 +45,35 @@
       "family": "cert",
       "kind": "model",
       "source": "assurance-case.json",
-      "summary": "Inspect the goals, open work and source bindings for the examiner.",
-      "boundary": "Design evidence alone cannot establish behavior on a target."
+      "summary": "Revision 31 contains 11 counter-goals and 52 solutions. The solutions and context citations bind 108 distinct originals.",
+      "boundary": "Repository records describe the tested design. Accountable engineers decide whether the evidence is sufficient for a target deployment."
+    },
+    {
+      "id": "cert-add-bundle",
+      "label": "ADD handoff",
+      "family": "cert",
+      "kind": "source",
+      "source": "examples/add-bundle/bundle.json",
+      "summary": "Compare gate evidence and declared trace counts with the supplied originals.",
+      "boundary": "The synthetic handoff records structural links. Test execution requires separate evidence."
+    },
+    {
+      "id": "cert-add-repo-graph",
+      "label": "Observed repository graph",
+      "family": "cert",
+      "kind": "source",
+      "source": "examples/add-bundle/repo-graph.json",
+      "summary": "Follow the implementation and verification edges to the same requirement.",
+      "boundary": "The synthetic handoff records structural links. Test execution requires separate evidence."
+    },
+    {
+      "id": "cert-add-overlay",
+      "label": "Architectural overlay",
+      "family": "cert",
+      "kind": "source",
+      "source": "examples/add-bundle/overlay.json",
+      "summary": "Inspect a target binding, a declared fixture tree and an exact byte citation.",
+      "boundary": "The synthetic handoff records structural links. Test execution requires separate evidence."
     },
     {
       "id": "isolette-case",
@@ -83,7 +119,7 @@
       "family": "cert",
       "kind": "source",
       "source": "examples/isolette-assurance/evidence/counterexample.txt",
-      "summary": "The alarm cleared at 102 °F.",
+      "summary": "The alarm cleared at 40 °C.",
       "boundary": "Earlier edition only."
     },
     {
@@ -158,6 +194,69 @@
       "source": "examples/score-exchange/provenance.json",
       "summary": "Pinned Eclipse requirements, API excerpts and notices.",
       "boundary": "The adapter is a separate example."
+    },
+    {
+      "id": "cert-workload-review-v2",
+      "label": "Workload review receipt (v2)",
+      "family": "cert",
+      "kind": "example",
+      "source": "tests/fixtures/compliance/workload-review-v2.json",
+      "summary": "Projection-only deployment receipt with dispositions, secret screening, and conflict checks.",
+      "boundary": "Projection review checks static declaration parity; it grants neither deployment authority nor runtime equivalence."
+    },
+    {
+      "id": "cert-cyclonedx-sbom",
+      "label": "CycloneDX 1.6 SBOM example",
+      "family": "cert",
+      "kind": "example",
+      "source": "tests/fixtures/compliance/sbom-cyclonedx-1.6.json",
+      "summary": "Complete CycloneDX 1.6 JSON SBOM with unique component refs, resolved dependency edges, and SHA-256 digests.",
+      "boundary": "Structural SBOM verification checks graph closure, digest syntax, and declared completeness; it does not audit upstream provenance."
+    },
+    {
+      "id": "cert-otr-events",
+      "label": "Open Test Reporting history",
+      "family": "cert",
+      "kind": "source",
+      "source": "tests/fixtures/compliance/events-otr-1.xml",
+      "summary": "Closed Open Test Reporting XML history pairing every started test with one finished result.",
+      "boundary": "Event closure verifies the recorded tree and leaf outcomes without rerunning the suite or authenticating the runner."
+    },
+    {
+      "id": "cert-target-measurement",
+      "label": "Frame timing in simulation",
+      "family": "cert",
+      "kind": "example",
+      "source": "examples/target-measurement/target-measurement.json",
+      "summary": "Check clock skew and frame age across six samples around a middleware restart.",
+      "boundary": "The declared software simulation meets the requested simulation level."
+    },
+    {
+      "id": "cert-target-required",
+      "label": "Missing target observation",
+      "family": "cert",
+      "kind": "example",
+      "source": "examples/target-measurement/target-required.json",
+      "summary": "Keep the sample bindings and require an embedded target. Both channel budgets pass.",
+      "boundary": "The required environment remains unknown."
+    },
+    {
+      "id": "cert-instrumentation-equivalence",
+      "label": "Coverage probes on the acquisition gate",
+      "family": "cert",
+      "kind": "example",
+      "source": "examples/instrumentation-equivalence/instrumentation-equivalence.json",
+      "summary": "Compare the control decisions, state, fault latch and elapsed time of two builds over six stimuli.",
+      "boundary": "Synthetic trace agreement covers only this corpus and timing budget."
+    },
+    {
+      "id": "cert-probe-effect",
+      "label": "Fault latch changed by a probe",
+      "family": "cert",
+      "kind": "example",
+      "source": "examples/instrumentation-equivalence/probe-effect.json",
+      "summary": "The instrumented trace changes the fault latch on the wrong-epoch stimulus.",
+      "boundary": "Complete coverage and passing timing cannot establish functional agreement."
     }
   ]
 }

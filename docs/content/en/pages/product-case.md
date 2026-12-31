@@ -1,50 +1,61 @@
 +++
-title = "The CERT assurance case"
-description = "Inspect the examiner’s own argument, check the exact files behind its solutions and identify the missing execution evidence."
+title = "CERT assurance case"
+description = "Inspect revision 31 of CERT’s assurance case and the evidence for offline examination, independent repetition, target measurements and probe effects."
 template = "page.html"
 slug = "product-case"
 nav = "product-case"
 parent_url = "/cert/"
 parent_title = "CERT"
 crumb = "CERT assurance case"
+assurance = ["critx-cert:G1", "critx-cert:S1", "critx-cert:G20", "critx-cert:CG10", "assurance:DocCert"]
 +++
 
-Assess the examiner against a fault it must detect in your project. For a test report reader, one such fault is crediting two passes for the same target when a different target has no result.
-
-The [original product case](/cert/artifacts/cert-product-case.json) is `assurance-case.json` at the root of the CERT repository. It concerns the examiner itself. The [release index](/cert/examine/) and [alarm case](/cert/integrations/#isolette) are examples of other arguments CERT can read.
-
-## Follow one citation
-
-1. [Explore the case](/cert/artifacts/explore/cert-product-case/). Find `Sn4` and compare its path and SHA-256 with the [synthetic examination](/cert/artifacts/explore/cert-check-targets/). If the digests differ, identify the matching revision before reading the example.
-2. Compare the two `AC-1` obligations in the [original fixture](/cert/artifacts/cert-check-targets.json). A cites `report.json`. B has no evidence. Both refer to the same frozen check.
-3. In `tests/examination.rs`, find `duplicate_success_cannot_cover_another_required_member_or_changed_inputs`. Inspect what happens to the expected support when the test duplicates A’s row. This is a test specification. To credit its execution, obtain the result for the [selected build and target](/cert/testing/).
-
-## Challenge the expected population
-
-`XPopulation` challenges assumption `A1`. Suppose discovery and the report share a filter that skips B. Every reported result could match, yet the plan could still require B. Compare the planned targets with the discovery records before you use either to judge completeness.
-
-Use the [CERT CLI](/cert/getting-started/) with the case, the cited originals at their recorded keys and an independently retained [inventory](term:inventory). From the inventory directory, follow that objection into the claims that rely on the assumption:
+CERT’s [product argument](/cert/artifacts/cert-product-case.json) links each examiner claim to the implementation and tests that support it. Run the full gate from the source checkout after building the CLI in the default target directory.
 
 ```sh
-critx-cert analyze assurance-case.json --input inventory.json --reader critx.assurance-case/2 --gsn A1 --format text
+python3 -B ci/cert_gate.py case --repo . --cert target/debug/critx-cert
 ```
 
-Compare `A1` with `G4`. Rejecting two passes for A in place of B helps only if the examiner knows that B is required. Focus changes which relationships you inspect. CERT still examines the whole case without running the tests. Expect exit `1` while required goals remain open. A refusal instead names an input to correct.
+The gate checks the case and cited files against size and digest limits, stages the originals and evaluates the full argument. The release workflow runs the gate against the tagged checkout before publication and again with the installed CLI. It resolves registry checksums, packages the crate and publishes from a separate staging directory. This preserves the lockfile cited by the case.
 
-## Try it in a checkout
+## What revision 31 covers
 
-To bind a local copy, use [Workflow’s case commands](https://critx.ai/workflow/assurance-driven-development/#case-commands). Start at the root of a fresh CERT checkout. Review the paths and use a new output file:
+Revision 31 contains 11 counter-goals and 52 solutions. The case binds 42 distinct evidence files and 66 context citations. Start at `G1` for the claim and `S1` for the conditions for credit. Follow `G24` to distinguish host repetition from target measurements. `G25` covers the binding checks shared by both observation readers.
+
+For an ADD delivery, follow `G14` to `G13`. The challenge `CG-ADD1` asks whether a matching inventory can hide a changed source or citation. `Sn14` checks the graph and overlay against each original. `Sn42` covers reconstruction when the delivery carries chunks. A missing chunk leaves the citation unknown. A conflicting digest fails the check even if the outer inventory matches. `Sn15` links to the adversarial tests and `C5` states the proof limits.
+
+For a missing test, follow `G16` to `CG6`. The reconciliation logic in `Sn7` compares discovery with reported cases. The counterexample in `Sn22` shows how a passing summary can hide an omission. In a recipe result, `population_checked: true` confirms that reconciliation ran. Inspect `missing_result` rows and step obligations for coverage. A test absent from both discovery and reporting still requires a separate check against the plan.
+
+For a decision, follow `G4` to `Sn5` for target coverage and `G11` to `Sn43` for the normative basis. `CG14` tests whether a renamed or missing lock or a citation without a matching original can preserve a recorded pass.
+
+The run recorded in `proofs/results.md` reached all 45 cover properties across 29 bounded Kani harnesses on Linux x86_64. `C5` binds the three production sources and the run record. The verification readers, process controls and MCP frame checks rely on design inspection and example tests at V2. See [verification and formal bounds](/cert/testing/) for the exercised conditions.
+
+| Examiner claim | Fault the checks address |
+| --- | --- |
+| Archive and report closure | A missing tar member, omitted binary, unreviewed finding or incomplete report can disappear when the reader counts only observed entries. |
+| Target and view isolation | Duplicate results for one target cannot cover another. A delivery file cannot replace a missing baseline at the same path. |
+| Receipt and policy checks | An overall success can conceal a failed provider check, stale policy or weaker profile. |
+| Offline handoffs | A package can bind its manifest while omitting cited evidence or carrying unresolved challenges. |
+| Recorded verification and [independent repetition](/cert/repeat-verification/) | A successful summary can conceal an unresolved property. A stale output can mimic a fresh result unless CERT isolates and checks the repeated step. |
+| Transport and release checks | MCP bounds request frames before decoding. The release workflow checks the full argument and cited originals. |
+| [Target measurements and probe effects](/cert/repeat-verification/#target-observations) | A sample budget can pass in simulation while the required device remains unobserved. Probes can alter control state within a timing budget. |
+
+## Inspect the counterevidence
+
+`CG11` tests V4 witness ownership and class. A harness name in a property ID cannot override an explicit owner. `CG12` tests whether a model checker can supply a theorem missing from the primary proof. The agreement must also use the same implementation, configuration and bounds. `CG13` changes the proof bound during repetition. A timestamp change alone preserves parity.
+
+`CG15` tests whether an unrelated review can replace a GSN challenge. `Sn15` compares a clean review of the handoff source with a clean review of the same bytes under another key. Only the bound source earns challenge credit.
+
+The measurement challenge `CG10` tests the inference behind `G20`. The [simulation declaration](/cert/artifacts/cert-target-measurement.json) binds a stream within both channel budgets. [Requiring a device for the same stream](/cert/artifacts/cert-target-required.json) leaves the environment row `Unknown`. The trace in the [probe-effect example](/cert/artifacts/cert-probe-effect.json) keeps the deadline and changes one fault latch. The example verifier requires a behavior failure on that stimulus and a passing timing row. A generic refusal would fail the regression check.
+
+## Verify CERT's product case offline
+
+1. [Open the product case in the catalog explorer](/cert/artifacts/explore/cert-product-case/) and locate the `Sn22` binding for `tests/verification.rs`.
+2. From the CERT checkout, bind `assurance-case.json` and its 108 cited originals in a [local `critx.inventory/1` manifest](/cert/inputs/#local-inventory), then run the standalone case check and focused trace.
 
 ```sh
-critx-workflow gsn inventory assurance-case.json --output inventory.json
+critx-cert assurance-case-check assurance-case.json --input inventory.json --gsn G17 --format text
+critx-cert analyze assurance-case.json --input inventory.json --reader critx.assurance-case/2 --gsn S1 --format text
 ```
 
-Compare the entries with the original case and its five solution files. If a digest differs, recover the matching revision. This inventory describes your copy. It cannot establish that the sender supplied every required file.
-
-Run the [whole-case check](/cert/assurance-cases/#case-check) without selecting an individual claim. Expect exit `1` for the open argument. Use the focused analysis above to investigate the population assumption.
-
-```sh
-critx-cert assurance-case-check assurance-case.json --input inventory.json --format text
-```
-
-Even when all five files match, `G5` and `G6` still need native observations and an independent evaluation for the intended use. Keep the [technical findings](/cert/integration/) with the case revision before [judging suitability](/cert/assumptions/).
+Expect exit `0` for both commands, with `structure`, `evidence-binding`, and `completeness` satisfied. Compare these repository verification records with [Verification and formal bounds](/cert/testing/) when qualifying a target deployment.

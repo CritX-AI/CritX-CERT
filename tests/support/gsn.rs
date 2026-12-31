@@ -306,8 +306,11 @@ fn a_supported_premise_does_not_establish_a_formal_goal_through_a_strategy() {
     assert!(!checked.complete());
     selected.gsn = None;
     let local = evaluate(Purpose::Analyze, &selected, &files).unwrap();
-    assert_eq!(row(&local, "completeness", SINGLE).outcome, Outcome::Pass);
-    assert!(local.complete());
+    assert_eq!(
+        row(&local, "completeness", SINGLE).outcome,
+        Outcome::Unknown
+    );
+    assert!(!local.complete());
 }
 
 #[test]

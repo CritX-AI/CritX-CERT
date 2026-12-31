@@ -5,6 +5,9 @@ use crate::{
 };
 use serde::Deserialize;
 use std::collections::{BTreeMap, BTreeSet};
+
+mod attribute;
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Context {
@@ -73,7 +76,7 @@ pub(super) fn compare(
     }
     let scope = if let Some((run, sel, whole)) = invocation {
         if run.target != c.target
-            || sel.features.iter().collect::<BTreeSet<_>>() != c.features.iter().collect()
+            || sel.features.iter().cloned().collect::<BTreeSet<_>>() != c.features
         {
             return Err(invalid("/lint_context/selection"));
         }
@@ -136,32 +139,22 @@ fn suppressions(
                 .ok_or_else(|| invalid("/classes/id"))
         })
         .collect::<ExamResult<_>>()?;
+    let mut left = l.json.max_bytes;
     for s in &c.suppressions {
         let slice = set
             .bind_bytes(&s.source)?
             .get(s.start..s.end)
             .and_then(|s| std::str::from_utf8(s).ok())
             .ok_or_else(|| invalid("/suppressions/range"))?;
-        if !slice.starts_with("#[expect(") || !slice.ends_with(")]") {
-            return Err(invalid("/suppressions/range"));
-        }
+        left = left.checked_sub(slice.len()).ok_or_else(|| {
+            Refusal::new(Code::Limit, Some(s.source.key.clone()), "/suppressions")
+        })?;
+        let reason = attribute::reason(slice).ok_or_else(|| invalid("/suppressions/range"))?;
         let classified = s.class.as_deref().is_some_and(|id| {
             classes.contains(id)
-                && slice
-                    .split(',')
-                    .skip(1)
-                    .find_map(|arg| {
-                        arg.trim_start()
-                            .strip_prefix("reason")?
-                            .trim_start()
-                            .strip_prefix('=')
-                    })
-                    .and_then(|v| v.trim_start().strip_prefix('"'))
-                    .is_some_and(|reason| {
-                        reason
-                            .strip_prefix(id)
-                            .is_some_and(|suffix| suffix.starts_with([':', ' ']))
-                    })
+                && reason
+                    .strip_prefix(id)
+                    .is_some_and(|suffix| suffix.starts_with([':', ' ']))
         });
         out.row(
             "suppression-class",
@@ -216,6 +209,26 @@ fn index_items<'a>(
 }
 
 type Observed<'a> = (BTreeSet<Site>, BTreeSet<&'a str>, BTreeSet<&'a str>);
+// An unmapped location has no package field. Resolve it only if the
+// selected context assigns that file to exactly one package.
+fn location(site: &serde_json::Value, mapped: bool) -> Option<(&str, usize, usize)> {
+    let offset = |key: &str| usize::try_from(site.pointer(key)?.as_u64()?).ok();
+    if mapped {
+        return Some((
+            site.pointer("/file/value")?.as_str()?,
+            offset("/byte_start/value")?,
+            offset("/byte_end/value")?,
+        ));
+    }
+    let file = site.pointer("/physicalLocation/artifactLocation")?;
+    if file.get("uriBaseId").is_some() {
+        return None;
+    }
+    let start = offset("/physicalLocation/region/byteOffset")?;
+    let len = offset("/physicalLocation/region/byteLength")?;
+    Some((file.get("uri")?.as_str()?, start, start.checked_add(len)?))
+}
+
 fn observations<'a>(
     obs: &'a Observations,
     scope: Option<&'a Vec<Key>>,
@@ -223,6 +236,13 @@ fn observations<'a>(
     context: &Bytes,
     out: &mut Examination,
 ) -> ExamResult<Observed<'a>> {
+    let mut unique = BTreeMap::new();
+    for &(pkg, file) in ranges.keys() {
+        unique
+            .entry(file)
+            .and_modify(|p| *p = None)
+            .or_insert(Some(pkg));
+    }
     let mut observed = BTreeSet::new();
     let mut covered = BTreeSet::new();
     let mut omitted = BTreeSet::new();
@@ -237,9 +257,10 @@ fn observations<'a>(
         }
         omitted.extend(run.omissions.iter().map(String::as_str));
         for row in &run.rows {
-            let pkg = row
-                .source
-                .pointer("/fields/target/value")
+            let pkg = obs
+                .mapping
+                .as_ref()
+                .and_then(|_| row.source.pointer("/fields/target/value"))
                 .and_then(|v| v.as_str());
             let lint = row.id.last().ok_or_else(|| invalid("/fields/rule"))?;
             let sites = row
@@ -257,12 +278,14 @@ fn observations<'a>(
             }
             for site in sites {
                 let item = (|| {
-                    let file = site.pointer("/file/value")?.as_str()?;
-                    let start =
-                        usize::try_from(site.pointer("/byte_start/value")?.as_u64()?).ok()?;
-                    let end = usize::try_from(site.pointer("/byte_end/value")?.as_u64()?).ok()?;
-                    let i = ranges.get(&(pkg?, file))?.range(..=start).next_back()?.1;
-                    (end <= i.end).then_some(*i)
+                    let (file, start, end) = location(site, obs.mapped())?;
+                    let package = if obs.mapping.is_some() {
+                        pkg?
+                    } else {
+                        (*unique.get(file)?)?
+                    };
+                    let i = ranges.get(&(package, file))?.range(..=start).next_back()?.1;
+                    (start < i.end && start <= end && end <= i.end).then_some(*i)
                 })();
                 if let Some(i) = item {
                     observed.insert(Site {

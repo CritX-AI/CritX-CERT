@@ -1,0 +1,59 @@
+{
+  "format": "critx.instrumentation-equivalence/1",
+  "id": "scanner-gate-instrumentation-equivalence",
+  "revision": 1,
+  "instrumentation_kind": "coverage",
+  "environment": "hil_bench",
+  "required_environment": "hil_bench",
+  "inventory": {
+    "format": "critx.inventory/1",
+    "key": "inventory.json",
+    "byte_len": 745,
+    "sha256": "3c0098510ca236bc6ce0d884e08de8d1359067dfb29ea0d4a2cd014c27906d7d"
+  },
+  "uninstrumented_artifact": {
+    "key": "gate-release.img",
+    "byte_len": 72,
+    "sha256": "db552c73477e2d2ca16706370cfabf817be663a28f20de01881e9012a9be8499"
+  },
+  "instrumented_artifact": {
+    "key": "gate-coverage.img",
+    "byte_len": 93,
+    "sha256": "416277caffb72b7dfeab8123b771967177ce0f858faef171aa99072be3b97832"
+  },
+  "stimulus_corpus": {
+    "key": "stimuli.jsonl",
+    "byte_len": 806,
+    "sha256": "a5d102da23542a6b7abab1eb1d59ac324741966a001de4cbfc3d0f83bfcb5363"
+  },
+  "uninstrumented_trace": {
+    "key": "release.jsonl",
+    "byte_len": 919,
+    "sha256": "e980fe8ffe0ca8557e675a844485c5b33193144dab7154cdce2d1d898bb68e5c"
+  },
+  "instrumented_trace": {
+    "key": "coverage.jsonl",
+    "byte_len": 1021,
+    "sha256": "bdc2ec2648b399507fab34c40e2cc865f09a725c387ef9db3c128c54c61844f8"
+  },
+  "isolation": {
+    "shared_mutable_control_state": false,
+    "allocates_in_control_loop": false,
+    "probe_sink": "ring_buffer"
+  },
+  "timing_budget": {
+    "deadline_us": 20,
+    "max_overhead_us": 4,
+    "require_instrumented_within_deadline": true
+  },
+  "requirement_ids": [
+    "MED-SW-001",
+    "MED-SW-002",
+    "MED-SW-008"
+  ],
+  "authority": {
+    "target_wcet_established": false,
+    "certified": false,
+    "authorized": false
+  }
+}

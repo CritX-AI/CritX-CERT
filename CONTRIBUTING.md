@@ -16,4 +16,4 @@ CI authenticates with `github.token` by default; set `CRITX_SIBLING_READ_TOKEN` 
 
 ## Reporting vulnerabilities
 
-Report suspected security issues privately through [GitHub Security Advisories](https://github.com/CritX-AI/critx-cert/security/advisories/new) instead of public issues or pull requests. The [security policy](SECURITY.md) lists the supported release line and required reproduction details; keep credentials, personal data, and confidential artifacts out of all public reports.
+Report suspected security issues privately through [GitHub Security Advisories](https://github.com/CritX-AI/CritX-CERT/security/advisories/new) instead of public issues or pull requests. The [security policy](SECURITY.md) lists the supported release line and required reproduction details; keep credentials, personal data, and confidential artifacts out of all public reports.

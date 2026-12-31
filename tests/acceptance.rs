@@ -163,9 +163,10 @@ fn ac04_3_views_and_selected_native() {
             assert!(e.obligations.iter().any(|o| o.criterion == "external"
                 && o.required
                 && o.outcome == Outcome::NotChecked));
+            // The historical run omits the plan's lock from its input inventory.
             assert!(e.obligations.iter().any(|o| o.criterion == "AC-1"
                 && o.target == "linux"
-                && o.outcome == Outcome::Pass));
+                && o.outcome == Outcome::Unknown));
             s.native.insert(
                 key("implementation-native.json"),
                 critx_protocol::review::FORMAT.into(),

@@ -2,177 +2,2110 @@
   "format": "critx.assurance-case/2",
   "case": {
     "id": "critx-cert",
-    "title": "CritX CERT: read-only evidence examination",
-    "subject": "CritX CERT 0.2.0: inventories, packet dependencies and attestations, saved reviews, run comparisons, JUnit and SARIF reports, optional tar and transformation receipt readers, and evidence for frozen checks",
+    "title": "CritX CERT offline examination and independent verification",
+    "subject": "CritX CERT 0.3.0 inventory, handoff, packet, review, report, verification recipe, target measurement, instrumentation equivalence, run, archive, workload and assurance case examiners, the MCP transport and the CLI repeat command",
     "root_goal": "G1",
-    "revision": {"number": 4, "predecessor_sha256": "sha256:88721207b193c9e45292419bc0f74d1f4964e1aa2ad29c5d0f7008c92aeb38ef"},
+    "revision": {
+      "number": 31,
+      "predecessor_sha256": "sha256:8416fd2b7a6f6aa9fc1777ee22120c9b80e71df33ad43620fcc24e9fb3d7bb95"
+    },
     "modules": []
   },
-  "authority_boundary": {"domain_acceptance": false, "external_authority": false},
   "nodes": [
     {
-      "id": "G1", "kind": "goal", "claim_kind": "design_goal",
-      "statement": "An assessor can use CERT offline to find missing, failed or conflicting results for required targets without running the producers or counting those results as passes.",
-      "status": "in_progress", "undeveloped": false, "uninstantiated": false
+      "id": "G1",
+      "kind": "goal",
+      "claim_kind": "design_goal",
+      "statement": "CERT checks evidence offline and compares recorded results with independent CLI repetitions.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false
     },
     {
-      "id": "C1", "kind": "context",
-      "statement": "An inventory binds listed files within a baseline, attempt or delivery. Packet closure covers declared dependencies. Required results can include exact output matches across attempts. The assessor judges whether the evidence suffices.",
-      "status": "supported", "undeveloped": false, "uninstantiated": false
+      "id": "C1",
+      "kind": "context",
+      "statement": "Each inventory bounds the originals available in its baseline, attempt or delivery view. Packet closure covers declared dependencies. A check can require byte identity across attempts. Human assessors judge whether the evidence suffices for deployment.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false
     },
     {
-      "id": "A1", "kind": "assumption",
-      "statement": "On a trusted host with stable originals, the assessor selects the purpose, inventories, readers, policy and required targets independently of the reports. For each attempt comparison, the assessor chooses the relation that matches the requirement.",
-      "status": "challenged", "undeveloped": false, "uninstantiated": false
+      "id": "A1",
+      "kind": "assumption",
+      "statement": "The assessor independently selects the inventory, readers, policies, expected populations and tools. The host, account, filesystem and toolchain are trusted. One writer controls local state. Selected verifiers and project code respect the work directory.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false
     },
     {
-      "id": "S1", "kind": "strategy",
-      "statement": "Limit reads to the selected originals. Credit a target only if all required results for the same check and inputs are present and pass. Test both rules on the delivered binaries.",
-      "status": "in_progress", "undeveloped": false, "uninstantiated": false
+      "id": "J1",
+      "kind": "justification",
+      "statement": "The CLI and MCP share one read-only examiner kernel. The CLI isolates verifier execution from that kernel.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false
     },
     {
-      "id": "J1", "kind": "justification",
-      "statement": "The CLI and MCP share one examiner. The 26 bounded Kani harnesses in proofs/results.md ran on Linux x86_64 only: attestation (unwind 4), promotion (6), logical errors (22 for negation) and a test-only admission model, not readers or signature verification.",
-      "status": "supported", "undeveloped": false, "uninstantiated": false
+      "id": "S1",
+      "kind": "strategy",
+      "statement": "Grant credit only when the originals are complete, apply to the claimed subject and satisfy the selected examiner’s checks.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false
     },
     {
-      "id": "G2", "kind": "goal", "claim_kind": "design_goal",
-      "statement": "The tar reader applies size and count limits and hashes regular members in memory without extracting files or following links.",
-      "status": "supported", "undeveloped": false, "uninstantiated": false
+      "id": "G15",
+      "kind": "goal",
+      "claim_kind": "design_goal",
+      "statement": "Coverage requires the full expected population of members and targets.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false
     },
     {
-      "id": "Sn1", "kind": "solution",
-      "statement": "inspect_archive limits raw and decoded bytes, checks member types and sizes, and hashes each body from the supplied buffer.",
-      "status": "supported", "undeveloped": false, "uninstantiated": false,
+      "id": "G2",
+      "kind": "goal",
+      "claim_kind": "design_goal",
+      "statement": "Archive verification checks every expected inventory member against its original byte binding in memory without extracting files or following links.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false
+    },
+    {
+      "id": "Sn1",
+      "kind": "solution",
+      "statement": "inspect_archive bounds raw and decoded byte sizes, validates member types, and hashes regular members directly from the supplied buffer.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false,
       "evidence": {
         "path": "src/archive.rs",
-        "sha256": "sha256:c5253720ac2e504a1202bb3a052506c357ead0667970fbcc9770ff21b136e561",
-        "kind": "design", "dimension": "evidence_linked", "class": "design_record"
+        "sha256": "sha256:c9cc342cafefaba087bd1d6209f959f1823b8520953e8b1de212658134e60d9e",
+        "kind": "design",
+        "dimension": "evidence_linked",
+        "class": "design_record"
       }
     },
     {
-      "id": "Sn2", "kind": "solution",
-      "statement": "Archive tests specify refusal of links and conflicting keys. A member without an expected binding stays unchecked; a digest mismatch fails.",
-      "status": "supported", "undeveloped": false, "uninstantiated": false,
+      "id": "Sn2",
+      "kind": "solution",
+      "statement": "Archive tests require missing-member failures for absent keys and empty tars, separate member-count limits from malformed headers, and check prefix collisions in both orders.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false,
       "evidence": {
         "path": "tests/archive.rs",
-        "sha256": "sha256:58b264f67f313ecf8350c0c53d53d77f8ee638a49ace61ac3413c04e5d33deb4",
-        "kind": "design", "dimension": "evidence_linked", "class": "design_record"
+        "sha256": "sha256:452e93513eee96e626c65fe92fd6468daea5986640fa665b835d2c5b93bfdff7",
+        "kind": "design",
+        "dimension": "evidence_linked",
+        "class": "design_record"
       }
     },
     {
-      "id": "G3", "kind": "goal", "claim_kind": "design_goal",
-      "statement": "The JUnit reader retains a failure alongside a passing retry. A SARIF artifact list alone does not establish which files the tool analyzed.",
-      "status": "supported", "undeveloped": false, "uninstantiated": false
+      "id": "Sn6",
+      "kind": "solution",
+      "statement": "Archive comparison removes each observed key from the expected inventory set and emits a required failure row for every remaining unlisted expectation. Semantic dispatch requires a single selected declaration, refuses conflicts with existing members and supplies only matching inventory entries to the readers.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false,
+      "evidence": {
+        "path": "src/examine.rs",
+        "sha256": "sha256:8f887eb289d27a2f1c261c0ff3bda4e7f913ad8d9e6952792c51156e689575bc",
+        "kind": "design",
+        "dimension": "evidence_linked",
+        "class": "design_record"
+      }
     },
     {
-      "id": "Sn3", "kind": "solution",
-      "statement": "Reader tests specify both retry outcomes, locate malformed XML, distinguish listed artifacts from completed subjects and reject external SARIF results.",
-      "status": "supported", "undeveloped": false, "uninstantiated": false,
+      "id": "G3",
+      "kind": "goal",
+      "claim_kind": "design_goal",
+      "statement": "Report readers reconcile suite counts and execution status, check discovery and withhold credit for incomplete compliance reports or missing trace inputs.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false
+    },
+    {
+      "id": "Sn3",
+      "kind": "solution",
+      "statement": "Report tests distinguish a pass from a disabled case or contradictory suite count. They reject malformed XML and expose omissions, incomplete SARIF invocations and unresolved CBMC or Kani properties.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false,
       "evidence": {
         "path": "tests/tool_reports.rs",
-        "sha256": "sha256:abb8281082902c9727fcf23105bef3ee4aace23264d0941f23c030103da324f0",
-        "kind": "design", "dimension": "evidence_linked", "class": "design_record"
+        "sha256": "sha256:c8c770de29f0b12c914d87e509bfb14e08cb7dcc88e7b377e00781b833076eb3",
+        "kind": "design",
+        "dimension": "evidence_linked",
+        "class": "design_record"
       }
     },
     {
-      "id": "G4", "kind": "goal", "claim_kind": "design_goal",
-      "statement": "For the same criterion and frozen check, a duplicate pass cannot cover another target. Conflicting required results for one target block credit for that target.",
-      "status": "supported", "undeveloped": false, "uninstantiated": false
+      "id": "Sn7",
+      "kind": "solution",
+      "statement": "The report policy compares the names on the discovery list with the results. A missing required test fails coverage. A filtered test or an unlisted suite stays unknown. JUnit class names participate when the list declares them.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false,
+      "evidence": {
+        "path": "src/report_policy.rs",
+        "sha256": "sha256:8ad82dbbe832465cbc5396e3064cb0921a8c068918f67c5778eb4e3494cbb4c0",
+        "kind": "design",
+        "dimension": "evidence_linked",
+        "class": "design_record"
+      }
     },
     {
-      "id": "Sn4", "kind": "solution",
-      "statement": "In the synthetic AC-1 examination, A passes and cites report.json. B has no evidence and stays unknown.",
-      "status": "supported", "undeveloped": false, "uninstantiated": false,
+      "id": "Sn12",
+      "kind": "solution",
+      "statement": "Compliance tests verify CycloneDX 1.5 and 1.6 graph closure, closed Open Test Reporting trees, ReGen 2.2 coverage-report bindings, 10-format workload-review/2 trace bindings, missing-member tars, exact-bytes versus member-outcomes newline discrimination, and contract-based run-reader series compatibility across 0.2.x and 0.3.x.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false,
+      "evidence": {
+        "path": "tests/compliance_readers.rs",
+        "sha256": "sha256:8fcd2c64b69e9a9f89cb6e6e39f77d1afa558c54975e64e09dc74f93f7318597",
+        "kind": "design",
+        "dimension": "evidence_linked",
+        "class": "design_record"
+      }
+    },
+    {
+      "id": "G4",
+      "kind": "goal",
+      "claim_kind": "design_goal",
+      "statement": "A result counts only for its frozen check and target. Duplicates cannot fill another target, and conflicting results withhold credit.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false
+    },
+    {
+      "id": "Sn4",
+      "kind": "solution",
+      "statement": "In the AC-1 two-target fixture, target A passes via report.json while target B lacks evidence and remains unknown.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false,
       "evidence": {
         "path": "tests/fixtures/examination-check.json",
-        "sha256": "sha256:8db292708a1588344b781f598b1b3a424c972dbcccbb3fa4109f3403f45dedf8",
-        "kind": "design", "dimension": "evidence_linked", "class": "design_record"
+        "sha256": "sha256:f1b7c2e117558314453030281bfabe0ac30fa792a74d055cc76c5d5dafa53e53",
+        "kind": "design",
+        "dimension": "evidence_linked",
+        "class": "design_record"
       }
     },
     {
-      "id": "Sn5", "kind": "solution",
-      "statement": "The support test uses that same fixture. It rejects a duplicate A in place of B, a changed predicate and conflicting results for A.",
-      "status": "supported", "undeveloped": false, "uninstantiated": false,
+      "id": "Sn5",
+      "kind": "solution",
+      "statement": "The two-target tests duplicate the pass for A, change the predicate and introduce a conflicting result. Each change prevents credit for the required check.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false,
       "evidence": {
         "path": "tests/examination.rs",
-        "sha256": "sha256:01736f3bd2ae9a364498fbf299b71b852bd17b0ad422454f938a796adcb202ac",
-        "kind": "design", "dimension": "evidence_linked", "class": "design_record"
+        "sha256": "sha256:77ee8b6a036c72de15a37a27e3069dbc0faa18297a20b48b4864cfb94c23ef23",
+        "kind": "design",
+        "dimension": "evidence_linked",
+        "class": "design_record"
       }
     },
     {
-      "id": "G9", "kind": "goal", "claim_kind": "observed",
-      "statement": "On the selected builds, the assessor can distinguish evidence for the required result from an intact but incomplete handoff.",
-      "status": "in_progress", "undeveloped": false, "uninstantiated": false
+      "id": "G14",
+      "kind": "goal",
+      "claim_kind": "design_goal",
+      "statement": "Receipt, decision and ADD examiners check the underlying claims even when the enclosing record reports success.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false
     },
     {
-      "id": "G5", "kind": "goal", "claim_kind": "observed",
-      "statement": "On each selected platform, native CLI and MCP runs report the same missing targets and refuse malformed inputs identically. Both match expected rows and refusal details derived independently of CERT. Neither reads outside the supplied set or starts a producer.",
-      "status": "not_run", "undeveloped": true, "uninstantiated": false
+      "id": "G10",
+      "kind": "goal",
+      "claim_kind": "design_goal",
+      "statement": "Transformation and workload examiners evaluate provider verdicts, host byte comparisons, missing dimensions, rollout deadlocks, and element_trace originals separately from outer receipt dispositions.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false
     },
     {
-      "id": "G6", "kind": "goal", "claim_kind": "observed",
-      "statement": "An independent evaluation on the intended toolchain detects omitted results and stale bindings in representative handoffs, including a review of a replaced file. It identifies a missing independent observation even when a packet meets its signer threshold.",
-      "status": "planned", "undeveloped": true, "uninstantiated": false
+      "id": "Sn8",
+      "kind": "solution",
+      "statement": "Transformation verification emits required obligation rows for each provider dimension, host byte comparison, and omitted requested dimension.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false,
+      "evidence": {
+        "path": "src/transformation.rs",
+        "sha256": "sha256:2642045d782627814eadfc0bf003e9c1fe845e6f9dc1bcd330eeb2e1e1bf4796",
+        "kind": "design",
+        "dimension": "evidence_linked",
+        "class": "design_record"
+      }
     },
     {
-      "id": "G7", "kind": "goal", "claim_kind": "observed",
-      "statement": "Even when every delivery file matches its inventory, validation refuses a missing baseline original and packet analysis flags a missing declared dependency.",
-      "status": "planned", "undeveloped": true, "uninstantiated": false
+      "id": "Sn9",
+      "kind": "solution",
+      "statement": "The database receipt fixture pairs an outer completed disposition with failed structural preservation and missing input isolation, requiring an incomplete verdict.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false,
+      "evidence": {
+        "path": "tests/support/db_receipt.rs",
+        "sha256": "sha256:1ae83a9fc117e505d221de0a481d65e09ff2ef3d30cba075572c8c3c3e13e824",
+        "kind": "design",
+        "dimension": "evidence_linked",
+        "class": "design_record"
+      }
     },
     {
-      "id": "G8", "kind": "goal", "claim_kind": "observed",
-      "statement": "Even when the transformation receipt passes, the assessor identifies failed or missing comparisons in the provider and host results under options.verified_report.",
-      "status": "planned", "undeveloped": true, "uninstantiated": false
+      "id": "Sn10",
+      "kind": "solution",
+      "statement": "Verdict projection tests require distinct rows for unknown provider verdicts alongside passing and failing host comparisons.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false,
+      "evidence": {
+        "path": "src/transformation_tests.rs",
+        "sha256": "sha256:0bdc5aef1ccc8ac352058de9c244ecd2359015568ae56df58fea90790ba29447",
+        "kind": "design",
+        "dimension": "evidence_linked",
+        "class": "design_record"
+      }
     },
     {
-      "id": "XPopulation", "kind": "goal", "claim_kind": "hypothesis",
-      "statement": "Discovery and the report may share a filter that drops binary B. Both then agree on A while the plan still requires B.",
-      "status": "unknown", "undeveloped": true, "uninstantiated": false
+      "id": "Sn11",
+      "kind": "solution",
+      "statement": "Workload and trace tests reject inferred or swapped targets, enforce workload-review/2 candidate and trace closure, fail closed on service rollout deadlocks, and test basis-point coverage thresholds.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false,
+      "evidence": {
+        "path": "tests/workload.rs",
+        "sha256": "sha256:a4e28ceaf7886a0a9b93f985a46eb73ef08011577ffce299c73ed97b003aa79e",
+        "kind": "design",
+        "dimension": "evidence_linked",
+        "class": "design_record"
+      }
     },
     {
-      "id": "XMembers", "kind": "goal", "claim_kind": "hypothesis",
-      "statement": "An assessor could credit a tar containing only A when the delivery requires A and B. A passes its member comparison and no row reports the missing B.",
-      "status": "unknown", "undeveloped": true, "uninstantiated": false
+      "id": "G11",
+      "kind": "goal",
+      "claim_kind": "design_goal",
+      "statement": "Decision replay requires the current risk profile, normative policy and verifier inputs, plus an original for every citation in the supporting rows.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false
     },
     {
-      "id": "XRelation", "kind": "goal", "claim_kind": "hypothesis",
-      "statement": "For an exact copy, the assessor might accept a saved member-outcomes pass in place of exact-bytes. Adding a newline to the second JUnit report makes only exact-bytes fail.",
-      "status": "unknown", "undeveloped": true, "uninstantiated": false
+      "id": "G13",
+      "kind": "goal",
+      "claim_kind": "design_goal",
+      "statement": "ADD completion requires consistent originals, a complete scan, current annotations, valid citations, reconciled trace counts and a supported argument with an applicable challenge and no open blockers.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false
     },
     {
-      "id": "XReceipt", "kind": "goal", "claim_kind": "hypothesis",
-      "statement": "The assessor could credit two required properties from a passing receipt row alone even when structural preservation failed and input isolation has no verdict.",
-      "status": "unknown", "undeveloped": true, "uninstantiated": false
+      "id": "Sn14",
+      "kind": "solution",
+      "statement": "The ADD examiner resolves the graph and overlay, checks original bytes and trace counts, and tests whether a GSN challenge or a review applies to the handoff.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false,
+      "evidence": {
+        "path": "src/add_bundle.rs",
+        "sha256": "sha256:eda51dbc01e38fc1a0207a2ad8f84e4a32fb9efa4bb880aabe36723716da751a",
+        "kind": "design",
+        "dimension": "evidence_linked",
+        "class": "design_record"
+      }
     },
     {
-      "id": "XIndependence", "kind": "goal", "claim_kind": "hypothesis",
-      "statement": "The evaluator could count two verdicts as independent observations when two pinned signers meet the packet rule for the current subject digest but rely on one comparison.",
-      "status": "unknown", "undeveloped": true, "uninstantiated": false
+      "id": "Sn42",
+      "kind": "solution",
+      "statement": "The capture reader bounds the manifest, verifies ordered chunk pins and lengths, charges the assembled stream to the artifact budget and checks its complete inventory pin before making its bytes available for citations.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false,
+      "evidence": {
+        "path": "src/add_bundle/capture.rs",
+        "sha256": "sha256:73ffdbadccae7fd0b805206edcd6ceb9eee507385c54d43a32db37001a348ad1",
+        "kind": "design",
+        "dimension": "evidence_linked",
+        "class": "design_record"
+      }
+    },
+    {
+      "id": "Sn15",
+      "kind": "solution",
+      "statement": "ADD tests vary source and chunk bindings, citation ranges, trace counts, stale targets and budgets. They distinguish bound critic runs from unrelated approvals and check current reviews for both case and set handoffs.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false,
+      "evidence": {
+        "path": "tests/add_bundle.rs",
+        "sha256": "sha256:9e7dcec86ec33d5860df99ab84458e667fe0460623023cc8ecd6682e19c2934d",
+        "kind": "design",
+        "dimension": "evidence_linked",
+        "class": "design_record"
+      }
+    },
+    {
+      "id": "Sn19",
+      "kind": "solution",
+      "statement": "An ADD bundle can bind a graph and overlay that agree about a source even after its bytes change. An outer inventory can also bind substituted chunks or a citation whose slice differs from the declared digest.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false,
+      "evidence": {
+        "path": "src/add_bundle.rs",
+        "sha256": "sha256:eda51dbc01e38fc1a0207a2ad8f84e4a32fb9efa4bb880aabe36723716da751a",
+        "kind": "design",
+        "dimension": "evidence_linked",
+        "class": "design_record"
+      }
+    },
+    {
+      "id": "CG-ADD1",
+      "kind": "goal",
+      "claim_kind": "hypothesis",
+      "statement": "A resealed delivery could conceal a changed source, omitted chunk, substituted slice, stale build target, duplicate requirement target, non-approving critic or open blocking review while all declared gates pass.",
+      "status": "challenged",
+      "undeveloped": false,
+      "uninstantiated": false,
+      "defeated": true
+    },
+    {
+      "id": "G9",
+      "kind": "goal",
+      "claim_kind": "design_goal",
+      "statement": "Cross-view examination checks baseline and citation bindings, packet dependencies, signer thresholds and review origins independently.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false
+    },
+    {
+      "id": "Sn16",
+      "kind": "solution",
+      "statement": "Baseline and citation tests confirm that byte binding alone never grants native validity, mismatched citations fail with BindingMismatch, and native proof envelopes require their pinned kind and typed payload.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false,
+      "evidence": {
+        "path": "tests/baseline.rs",
+        "sha256": "sha256:f1e554449557ae0498f14fce7375306d52904d9dd83502172656c7f943b2ca41",
+        "kind": "design",
+        "dimension": "evidence_linked",
+        "class": "design_record"
+      }
+    },
+    {
+      "id": "Sn17",
+      "kind": "solution",
+      "statement": "Packet analysis tests keep occurrence facts, declared plan and base dependencies, and signer attestation counts distinct so signer count alone cannot mask an unchecked critic verdict.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false,
+      "evidence": {
+        "path": "tests/packet.rs",
+        "sha256": "sha256:6601d20c87b7130982fcba921a4f506d46ae6cd05f5e693b18c1738b74de432a",
+        "kind": "design",
+        "dimension": "evidence_linked",
+        "class": "design_record"
+      }
+    },
+    {
+      "id": "Sn18",
+      "kind": "solution",
+      "statement": "Review graph inspection tests verify that positive exported review claims neither authenticate reviewers nor cover missing source origins.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false,
+      "evidence": {
+        "path": "tests/review.rs",
+        "sha256": "sha256:2526de29091bf9c9027702263849f51bde84eb8ab5245d63e944f52ab370212b",
+        "kind": "design",
+        "dimension": "evidence_linked",
+        "class": "design_record"
+      }
+    },
+    {
+      "id": "G5",
+      "kind": "goal",
+      "claim_kind": "design_goal",
+      "statement": "The CLI and MCP agree on the exercised examinations and refusals, including missing targets, malformed inputs and ADD handoffs.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false
+    },
+    {
+      "id": "G12",
+      "kind": "goal",
+      "claim_kind": "design_goal",
+      "statement": "The documented offline operations use the catalogued originals and the published command contracts.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false
+    },
+    {
+      "id": "Sn13",
+      "kind": "solution",
+      "statement": "Parity tests verify cataloged artifacts and documentation workbenches against real originals and CLI contracts, and confirm byte-identical CLI and MCP examinations of GSN /2 cases and compliance records in a cleared environment. The detached measurement and probe counterexamples require the same exit-1 findings from the CLI and both MCP transports.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false,
+      "evidence": {
+        "path": "tests/parity.rs",
+        "sha256": "sha256:25a072543b5ce20fdff1c450a9722e18afb161d44f7626a9d06df04a5d2ac3e2",
+        "kind": "design",
+        "dimension": "evidence_linked",
+        "class": "design_record"
+      }
+    },
+    {
+      "id": "G24",
+      "kind": "goal",
+      "claim_kind": "design_goal",
+      "statement": "CERT limits verification claims to the evidence supplied by recipes, opt-in CLI repetition and recorded target and instrumentation observations.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false
+    },
+    {
+      "id": "S9",
+      "kind": "strategy",
+      "statement": "Check recipe bindings and recorded and repeated results (G19), then assess target environments, measured budgets and probe effects against their separate declarations (G20).",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false
+    },
+    {
+      "id": "G19",
+      "kind": "goal",
+      "claim_kind": "design_goal",
+      "statement": "Offline examination and CLI repetition check the same recipe bindings. When the caller supplies an outer inventory, it must bind the recipe key and bytes as well as the recipe’s input inventory.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false
+    },
+    {
+      "id": "G16",
+      "kind": "goal",
+      "claim_kind": "design_goal",
+      "statement": "Recorded steps require complete diagnostics and the requested tests and properties. V4 witnesses must belong to the claimed harness. V5 requires a primary proof and exhaustive agreement for the same implementation and domain.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false
+    },
+    {
+      "id": "Sn20",
+      "kind": "solution",
+      "evidence": {
+        "path": "src/tool_report.rs",
+        "sha256": "sha256:ea61678d8b8d54399dc03730c7e55e2db4ad6226bd4abfb5e97bb756ba91dbfd",
+        "kind": "design",
+        "dimension": "evidence_linked",
+        "class": "design_record"
+      },
+      "statement": "The five built-in ReGen readers preserve CTest populations, Cppcheck and Clang-Tidy locations, CBMC and Kani property status, missing completion information and located mapping failures.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false
+    },
+    {
+      "id": "Sn21",
+      "kind": "solution",
+      "evidence": {
+        "path": "src/verification_recipe.rs",
+        "sha256": "sha256:3ead1e8b15a5851d3d4ccab1af24bb4dcd2385d3f55623a7895dc3b5f7e89c98",
+        "kind": "design",
+        "dimension": "evidence_linked",
+        "class": "design_record"
+      },
+      "statement": "The recipe reader checks the inventory and discovery list, assigns witnesses by class and owner and enforces the assumption policy. It separates proof from agreement and compares the model, implementation inputs, configuration and bounds.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false
+    },
+    {
+      "id": "Sn22",
+      "kind": "solution",
+      "evidence": {
+        "path": "tests/verification.rs",
+        "sha256": "sha256:40e78de13b2420651c926f95f9b0c28438e2c7ddc63c2be6b8ff32d5341cca2e",
+        "kind": "design",
+        "dimension": "evidence_linked",
+        "class": "design_record"
+      },
+      "statement": "Recipe tests vary discovery, witness owners and classes, proof roles, implementation inputs and configuration. CLI repeats distinguish a changed bound from a timestamp change and check for fresh output on intact inputs.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false
+    },
+    {
+      "id": "G17",
+      "kind": "goal",
+      "claim_kind": "design_goal",
+      "statement": "CLI repetition requires explicit execution, fresh output and intact inputs and tools. Parity compares semantic results, including proof bounds. Test coverage extends to expected cases only when discovery or explicit requirements name them.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false
+    },
+    {
+      "id": "Sn23",
+      "kind": "solution",
+      "evidence": {
+        "path": "src/repeat.rs",
+        "sha256": "sha256:7f84fa9aae058227bc445c4853befff599cf8f0887ae2ee7b3d164cfac0d63ab",
+        "kind": "design",
+        "dimension": "evidence_linked",
+        "class": "design_record"
+      },
+      "statement": "The CLI checks --allow-exec, the full inventory and the recipe binding before planning. It checks every selected tool and any declared digest, stages clean copies and bounds child execution. After execution it rechecks the inputs and tool, reports exit status separately and compares fresh and recorded outputs through common readers.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false
+    },
+    {
+      "id": "Sn24",
+      "kind": "solution",
+      "evidence": {
+        "path": "src/cli.rs",
+        "sha256": "sha256:b719633ed6ace1a0a9d43c3ef60aef4de947f0c0998639d9409b48b13c7f3430",
+        "kind": "design",
+        "dimension": "evidence_linked",
+        "class": "design_record"
+      },
+      "statement": "The repeat subcommand routes explicit execution to a separate CLI entry point. The seven offline purposes retain the shared examiner.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false
+    },
+    {
+      "id": "G18",
+      "kind": "goal",
+      "claim_kind": "design_goal",
+      "statement": "MCP bounds unfinished frames before decoding. The release workflow checks the full argument against the same tagged originals before publication and after installation.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false
+    },
+    {
+      "id": "Sn25",
+      "kind": "solution",
+      "evidence": {
+        "path": "src/mcp/stdio.rs",
+        "sha256": "sha256:b84ef50eb0fea0cec6d0f42dc0a484441749b5e792a5f902454d509fc00364d6",
+        "kind": "design",
+        "dimension": "evidence_linked",
+        "class": "design_record"
+      },
+      "statement": "The input adapter counts bytes across reads, resets at newline and fails with InvalidData above 8 MiB. A unit test covers a full frame, a valid following request and an oversized stream without a delimiter.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false
+    },
+    {
+      "id": "Sn26",
+      "kind": "solution",
+      "evidence": {
+        "path": "tests/mcp.rs",
+        "sha256": "sha256:82235d3bbf708c46f24e911c27520529adab4926a334b09adc919c16c36c7e7d",
+        "kind": "design",
+        "dimension": "evidence_linked",
+        "class": "design_record"
+      },
+      "statement": "The server tests exercise valid initialization and verify that an oversized unterminated frame produces a nonzero exit and no protocol reply.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false
+    },
+    {
+      "id": "Sn27",
+      "kind": "solution",
+      "evidence": {
+        "path": "ci/cert_gate.py",
+        "sha256": "sha256:70112554d02013de90a0ed7e633f7e5560ea8e2e1b58699ddf16135803eccbd2",
+        "kind": "design",
+        "dimension": "evidence_linked",
+        "class": "design_record"
+      },
+      "statement": "The case gate bounds case size, file count, individual files and aggregate size and checks required SHA-256 bindings before submitting the inventory.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false
+    },
+    {
+      "id": "Sn28",
+      "kind": "solution",
+      "evidence": {
+        "path": ".github/workflows/release.yml",
+        "sha256": "sha256:b523b1a072d3cd7c1ae2f1d601c558c29a7ac5bee8ed444389cc46c32af7fe78",
+        "kind": "design",
+        "dimension": "evidence_linked",
+        "class": "design_record"
+      },
+      "statement": "The release job checks the tagged case. It resolves registry checksums, packages the crate and publishes from a separate staging directory. The installed CLI checks the case in the original checkout.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false
+    },
+    {
+      "id": "Sn29",
+      "kind": "solution",
+      "evidence": {
+        "path": "src/tool_report.rs",
+        "sha256": "sha256:ea61678d8b8d54399dc03730c7e55e2db4ad6226bd4abfb5e97bb756ba91dbfd",
+        "kind": "design",
+        "dimension": "evidence_linked",
+        "class": "design_record"
+      },
+      "statement": "Test reports may imply success from an empty case, and model-checking reports can contain undetermined properties under a successful summary.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false
+    },
+    {
+      "id": "Sn30",
+      "kind": "solution",
+      "evidence": {
+        "path": "src/repeat.rs",
+        "sha256": "sha256:7f84fa9aae058227bc445c4853befff599cf8f0887ae2ee7b3d164cfac0d63ab",
+        "kind": "design",
+        "dimension": "evidence_linked",
+        "class": "design_record"
+      },
+      "statement": "A copied inventory can contain the recorded product at the exact destination where a verifier is expected to write.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false
+    },
+    {
+      "id": "Sn31",
+      "kind": "solution",
+      "evidence": {
+        "path": "src/mcp/stdio.rs",
+        "sha256": "sha256:b84ef50eb0fea0cec6d0f42dc0a484441749b5e792a5f902454d509fc00364d6",
+        "kind": "design",
+        "dimension": "evidence_linked",
+        "class": "design_record"
+      },
+      "statement": "The transport accumulates a line before the application can check its decoded request size.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false
+    },
+    {
+      "id": "Sn32",
+      "kind": "solution",
+      "evidence": {
+        "path": "src/frontend.rs",
+        "sha256": "sha256:9d4cf482099aa7410ecd49aa655a8d10bb83f120df3ace11193e5da13cf468a0",
+        "kind": "design",
+        "dimension": "evidence_linked",
+        "class": "design_record"
+      },
+      "statement": "The shared loader declaration_files can read the caller’s explicit key beside the selected inventory. The examiner must distinguish a declaration that pins that inventory directly from an unlisted substitute in an outer package.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false
+    },
+    {
+      "id": "CG6",
+      "kind": "goal",
+      "claim_kind": "hypothesis",
+      "statement": "An overall success could hide a disabled or missing test or an undetermined model-checking property.",
+      "status": "challenged",
+      "undeveloped": false,
+      "uninstantiated": false,
+      "defeated": true
+    },
+    {
+      "id": "CG7",
+      "kind": "goal",
+      "claim_kind": "hypothesis",
+      "statement": "An unchanged recorded output could produce a false parity result when a tool writes nothing or changes its inputs.",
+      "status": "challenged",
+      "undeveloped": false,
+      "uninstantiated": false,
+      "defeated": true
+    },
+    {
+      "id": "CG8",
+      "kind": "goal",
+      "claim_kind": "hypothesis",
+      "statement": "A peer could exceed the frame budget indefinitely by withholding the newline.",
+      "status": "challenged",
+      "undeveloped": false,
+      "uninstantiated": false,
+      "defeated": true
+    },
+    {
+      "id": "CG9",
+      "kind": "goal",
+      "claim_kind": "hypothesis",
+      "statement": "A substitute recipe under an unlisted key could reuse a valid inner inventory and change the steps examined or executed.",
+      "status": "challenged",
+      "undeveloped": false,
+      "uninstantiated": false,
+      "defeated": true
+    },
+    {
+      "id": "G20",
+      "kind": "goal",
+      "claim_kind": "design_goal",
+      "statement": "For verify, analyze and validate, CERT requires bound originals, ordered observations and the declared environment level. Completion requires each scaled channel budget or exact paired control behavior and any declared timing budget. A simulation cannot satisfy a required bench or device observation.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false
+    },
+    {
+      "id": "G25",
+      "kind": "goal",
+      "claim_kind": "design_goal",
+      "statement": "Measurement and equivalence readers check the declaration and environment level before crediting an observation.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false
+    },
+    {
+      "id": "Sn33",
+      "kind": "solution",
+      "evidence": {
+        "path": "src/declaration.rs",
+        "sha256": "sha256:078b1d73a9cd5d71693e41ef10112d95c80dcbd63eb434f1bf3be379213ddf38",
+        "kind": "design",
+        "dimension": "evidence_linked",
+        "class": "design_record"
+      },
+      "statement": "The same pin check binds each detached or packaged declaration. Provenance checks each original against the verified inventory. The required environment row stays unknown below the declared minimum.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false
+    },
+    {
+      "id": "Sn34",
+      "kind": "solution",
+      "evidence": {
+        "path": "src/capabilities.rs",
+        "sha256": "sha256:30670056aebf43289ea4b966c3def465dc4f2d690860331cfeed5c32fd5fcae8",
+        "kind": "design",
+        "dimension": "evidence_linked",
+        "class": "design_record"
+      },
+      "statement": "Capabilities distinguish the semantic purposes from native validation and expose both reader IDs, declaration byte limits, maximum channels and maximum stimuli.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false
+    },
+    {
+      "id": "Sn35",
+      "kind": "solution",
+      "evidence": {
+        "path": "src/target_measurement.rs",
+        "sha256": "sha256:d2318ce81e6a83ad811a580eadc8c5582940c7d3ea933a17d665e19581016f6d",
+        "kind": "design",
+        "dimension": "evidence_linked",
+        "class": "design_record"
+      },
+      "statement": "The reader takes CSV fields and JSON number spellings from ReGen, checks counters and applies Foundation fixed-point conversion to each channel. Missing, malformed and out-of-budget observations cannot complete the examination.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false
+    },
+    {
+      "id": "Sn36",
+      "kind": "solution",
+      "evidence": {
+        "path": "src/instrumentation_equivalence.rs",
+        "sha256": "sha256:45502e9c492b5eee94597d048e07defb0c8b2c0dd840c2f75ef7d9e892866c51",
+        "kind": "design",
+        "dimension": "evidence_linked",
+        "class": "design_record"
+      },
+      "statement": "Trace comparison checks the stimulus population before crediting a result. A measured timing breach fails even if another duration is absent. Missing durations alone leave timing unknown.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false
+    },
+    {
+      "id": "Sn37",
+      "kind": "solution",
+      "evidence": {
+        "path": "tests/observations.rs",
+        "sha256": "sha256:a527af974cdf7505d92f8c461466b21bd8b8b0f05d781bc786765eb4379cd806",
+        "kind": "design",
+        "dimension": "evidence_linked",
+        "class": "design_record"
+      },
+      "statement": "Tests rebind counterexamples, including a one-unit decimal breach beyond binary floating-point precision, two traces with the same omission, each changed control field, missing durations, excess overhead and insufficient environments. Both sample formats honor the caller’s row limit and both readers reject incompatible database selections.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false
+    },
+    {
+      "id": "Sn38",
+      "kind": "solution",
+      "evidence": {
+        "path": "examples/verify_examples.py",
+        "sha256": "sha256:974286d656dbc2da213cc242f5535f80c3bfce64e219e40ad60477aeede25607",
+        "kind": "design",
+        "dimension": "evidence_linked",
+        "class": "design_record"
+      },
+      "statement": "The CLI examples check exit 0 for both controls and require exactly the environment unknown or the named behavioral divergence at exit 1. The checks compare populations and timing across the paired examples.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false
+    },
+    {
+      "id": "Sn39",
+      "kind": "solution",
+      "evidence": {
+        "path": "examples/target-measurement/target-required.json",
+        "sha256": "sha256:c472679e4bb425bfb92cc0400f12428c903ac6f3982f6326a670a7c208d430ba",
+        "kind": "design",
+        "dimension": "evidence_linked",
+        "class": "design_record"
+      },
+      "statement": "A SIL declaration can cite the same six in-budget samples as a passing simulation while requiring an embedded target.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false
+    },
+    {
+      "id": "Sn40",
+      "kind": "solution",
+      "evidence": {
+        "path": "examples/instrumentation-equivalence/probe-effect.jsonl",
+        "sha256": "sha256:7ed7427afe50fb60dc09e92fbc9b04c7344bc5517d65f98daaa8901950b55c05",
+        "kind": "design",
+        "dimension": "evidence_linked",
+        "class": "design_record"
+      },
+      "statement": "An instrumented trace can preserve stimulus order, deadlines and decisions while clearing the fault latch on the wrong-epoch stimulus.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false
+    },
+    {
+      "id": "Sn41",
+      "kind": "solution",
+      "evidence": {
+        "path": "docs/artifact-catalog.json",
+        "sha256": "sha256:1c11f8427cfbf98ec4588642d5aadf0c5bb0ea67f58ede2fd2c4748fd1c62704",
+        "kind": "design",
+        "dimension": "evidence_linked",
+        "class": "design_record"
+      },
+      "statement": "The catalog identifies each control and counterexample and records the product case revision and evidence counts.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false
+    },
+    {
+      "id": "C2",
+      "kind": "context",
+      "cites": [
+        {
+          "path": "docs/requirements.md",
+          "sha256": "sha256:2998b9d177c856d75b33b19febe15b8dee4b806586b398bd33f312f80b412cb3"
+        },
+        {
+          "path": "examples/instrumentation-equivalence/coverage.jsonl",
+          "sha256": "sha256:bdc2ec2648b399507fab34c40e2cc865f09a725c387ef9db3c128c54c61844f8"
+        },
+        {
+          "path": "examples/instrumentation-equivalence/gate-coverage.img",
+          "sha256": "sha256:416277caffb72b7dfeab8123b771967177ce0f858faef171aa99072be3b97832"
+        },
+        {
+          "path": "examples/instrumentation-equivalence/gate-release.img",
+          "sha256": "sha256:db552c73477e2d2ca16706370cfabf817be663a28f20de01881e9012a9be8499"
+        },
+        {
+          "path": "examples/instrumentation-equivalence/instrumentation-equivalence.json",
+          "sha256": "sha256:f2c0a91932a7fc624f88248e8081ce79f4d6bfbd873e988fe858ce97499ccebd"
+        },
+        {
+          "path": "examples/instrumentation-equivalence/inventory.json",
+          "sha256": "sha256:3c0098510ca236bc6ce0d884e08de8d1359067dfb29ea0d4a2cd014c27906d7d"
+        },
+        {
+          "path": "examples/instrumentation-equivalence/probe-effect.json",
+          "sha256": "sha256:4ecb18b245a853ddbcb485a8c366b42f5261c1c34195fab624ca84b1a7e5473a"
+        },
+        {
+          "path": "examples/instrumentation-equivalence/release.jsonl",
+          "sha256": "sha256:e980fe8ffe0ca8557e675a844485c5b33193144dab7154cdce2d1d898bb68e5c"
+        },
+        {
+          "path": "examples/instrumentation-equivalence/stimuli.jsonl",
+          "sha256": "sha256:a5d102da23542a6b7abab1eb1d59ac324741966a001de4cbfc3d0f83bfcb5363"
+        },
+        {
+          "path": "examples/target-measurement/frames.csv",
+          "sha256": "sha256:f40d67a0372e6e6397812234830861585a062ebd239f65c722d2cecf6663783b"
+        },
+        {
+          "path": "examples/target-measurement/gate.img",
+          "sha256": "sha256:ee9bee6def9c5cdb8d7273ccdd4eefc89f4077859170e9be7c4f56c89e695e24"
+        },
+        {
+          "path": "examples/target-measurement/inventory.json",
+          "sha256": "sha256:66424f046bef963a3de53d94cf56990a23454b45a7497ed44b91cc00731a149f"
+        },
+        {
+          "path": "examples/target-measurement/restart.json",
+          "sha256": "sha256:ef483c6c6970b954bd9f12d794957036d1ba35769940cf1ffe41a5ec54f13b87"
+        },
+        {
+          "path": "examples/target-measurement/target-measurement.json",
+          "sha256": "sha256:e927c357c533d65079700ff65ff6c89f40a6b14a3f2ae9ed43b0fa665b4a56f4"
+        },
+        {
+          "path": "src/lib.rs",
+          "sha256": "sha256:69f6cd8514d193b35cbe82ae14abd4d9783ace9aa828b489f7e704be81eb5bab"
+        }
+      ],
+      "statement": "The AC-14-5 and AC-14-6 examples use synthetic images, samples and traces. Each comparison concerns the recorded environment and isolation declarations. Hardware claims require observations from the specified target.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false
+    },
+    {
+      "id": "C3",
+      "kind": "context",
+      "cites": [
+        {
+          "path": "docs/content/en/pages/architecture.md",
+          "sha256": "sha256:da129b3081ca95028ea43db404d9b1b54cbb70bbdfb9fb74f22e484ef290ce11"
+        },
+        {
+          "path": "docs/content/en/pages/assessment.md",
+          "sha256": "sha256:c61b2e61daf013b7fd980821f8586e7c3f147c00c9129623bb76aa497d84d07c"
+        },
+        {
+          "path": "docs/content/en/pages/assumptions.md",
+          "sha256": "sha256:d9869ffbb8779fd3efd8d5f552ee51322888329da5080807adad99a57729c384"
+        },
+        {
+          "path": "docs/content/en/pages/assurance-cases.md",
+          "sha256": "sha256:4a8a7e6df8938d4dc1411ae2d29be6651f12a71bbf8139507053cae6ae304e7c"
+        },
+        {
+          "path": "docs/content/en/pages/examine.md",
+          "sha256": "sha256:ea31c34c80c82cac9bfec0ba73fd75664da14d1fdf2bb854f2fb5778290827cd"
+        },
+        {
+          "path": "docs/content/en/pages/examples.md",
+          "sha256": "sha256:762925f7f30f42491d7b031da754f325ce19e773005bc20b68db1b311df7222f"
+        },
+        {
+          "path": "docs/content/en/pages/examples/amr.md",
+          "sha256": "sha256:97374c3d7eb0179326d57c230ee13d7e9164d39142bc6166d9a199405bf12e2b"
+        },
+        {
+          "path": "docs/content/en/pages/examples/automotive.md",
+          "sha256": "sha256:d24933afcd33770a0cd33597cccc68c011ef368344cfe00f3c0e250e42601bc4"
+        },
+        {
+          "path": "docs/content/en/pages/examples/cfs-monitor.md",
+          "sha256": "sha256:6ba72de6f47307d4229926acd6d8de8fee2cd447fa353f7d4fbe98661cbcaeaa"
+        },
+        {
+          "path": "docs/content/en/pages/examples/fprime-health.md",
+          "sha256": "sha256:fdd438603c298ec81d9dc8d08d7632140b438e78863ff6f127fdd1f7076959b9"
+        },
+        {
+          "path": "docs/content/en/pages/examples/isolette.md",
+          "sha256": "sha256:cc74a3071cca6b3711080b78be0f9ff27c3800cb99eb3e87116c5ab1388dc68f"
+        },
+        {
+          "path": "docs/content/en/pages/examples/medical.md",
+          "sha256": "sha256:2f10f23152374343142350185486a7c4dafded340a3159ba8f2c695cb66bf0cb"
+        },
+        {
+          "path": "docs/content/en/pages/examples/satellite.md",
+          "sha256": "sha256:e1e74b823732f95e1cf234431124d8e3fdf6ef1b22e3b64e32c4d7d9887ebf48"
+        },
+        {
+          "path": "docs/content/en/pages/examples/score-delivery.md",
+          "sha256": "sha256:0bf1842d0e585f5a77691c5c1d18a22eab666632e3efc7232f74a5d394cf057c"
+        },
+        {
+          "path": "docs/content/en/pages/explore.md",
+          "sha256": "sha256:a950d13559bde1e1716a9e55c33b2420f7adc03b28ea9c699e0033e7b8da031a"
+        },
+        {
+          "path": "docs/content/en/pages/features.md",
+          "sha256": "sha256:ecb9de74b93f8c24fa2f0aaef584d1fc01bfc099ee0576ce2aa5d14cfb36aafb"
+        },
+        {
+          "path": "docs/content/en/pages/getting-started.md",
+          "sha256": "sha256:9ef1478c29b8df31b92452a8f0c7ffbdb0860023645bb74b1ca0d4c81902ce08"
+        }
+      ],
+      "statement": "The architecture, assumptions, operation guides and project examples document reader selection and the scope of each claim.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false
+    },
+    {
+      "id": "C4",
+      "kind": "context",
+      "cites": [
+        {
+          "path": "docs/content/en/pages/glossary.md",
+          "sha256": "sha256:b6831512dd5e71d4e8157a447dad8bb79fe3cf7ea2f2392fdfbdbe07e7df7e80"
+        },
+        {
+          "path": "docs/content/en/pages/index.md",
+          "sha256": "sha256:a4330512afe1c06857b4f38333f03abeb41e889bc08155d9050dabf181a11e65"
+        },
+        {
+          "path": "docs/content/en/pages/inputs.md",
+          "sha256": "sha256:1d343b8754ff48c4081a14d60b2a82cb4980c4b6c9c650080e81a5065192d1b1"
+        },
+        {
+          "path": "docs/content/en/pages/integrate.md",
+          "sha256": "sha256:f06c380730ac0e1c484c05e7d8739280775af64b69f03a3a7291f08aa49bc14b"
+        },
+        {
+          "path": "docs/content/en/pages/integration.md",
+          "sha256": "sha256:d17c53d360ab9dfd497f8e90870abd005d94a24d670e4cd571cc0f34f7ca2c39"
+        },
+        {
+          "path": "docs/content/en/pages/integrations.md",
+          "sha256": "sha256:dec756f9f162ac641d3cc71888433d7fc47c6ab398b599b44bd044f3561c63f6"
+        },
+        {
+          "path": "docs/content/en/pages/library.md",
+          "sha256": "sha256:42b43ab90454d9feefabef3c4034ba2bf9acb11f9188060eb1a490159739d583"
+        },
+        {
+          "path": "docs/content/en/pages/product-case.md",
+          "sha256": "sha256:71dc7af30d5d5998f9843d6a42c1b0c4b8ad494618006949bcbac85706b297e0"
+        },
+        {
+          "path": "docs/content/en/pages/reference.md",
+          "sha256": "sha256:b10e0e6d8be67f07771577d3defe5a606e5893b2bfe121fc75b11ff5dfae5e62"
+        },
+        {
+          "path": "docs/content/en/pages/repeat-verification.md",
+          "sha256": "sha256:69a0c23c629bfe966370f4ac7d342821f7a74721e394bdb785e075b689f50ac4"
+        },
+        {
+          "path": "docs/content/en/pages/scenarios.md",
+          "sha256": "sha256:ef89410136c9b05ce74333e3d8f745c18e6782f484a4e01bb462cdccf164d480"
+        },
+        {
+          "path": "docs/content/en/pages/setup.md",
+          "sha256": "sha256:9c5396ad784e36bd016bca70ff523d00a3133fa2b02ee4ae379013582d4ad0e2"
+        },
+        {
+          "path": "docs/content/en/pages/testing.md",
+          "sha256": "sha256:aec901c52979d797ff07740c3bcce1661fad44f4837b7e0b3b4d4d46ea11dab4"
+        },
+        {
+          "path": "docs/content/en/pages/transformation-receipts.md",
+          "sha256": "sha256:8403f20b8efb3b198d9f2648703a1ec7e0b4633409ceb572b0992e0d539f453c"
+        },
+        {
+          "path": "docs/content/en/pages/workflows.md",
+          "sha256": "sha256:2be1a4922305cc983e229af2034224dacc4885fbe675ae27ebff81a2396cf569"
+        },
+        {
+          "path": "examples/README.md",
+          "sha256": "sha256:f731227bd34bd8bc05ea6ef8a4c5cca33f8b0a51a8b60f2c4fa2df73a2e841c8"
+        },
+        {
+          "path": "examples/report-inputs/prepare.py",
+          "sha256": "sha256:b54c9eade2ff34bbbf838ed44cc76e50d76f5bf5c86a589644351e3e6a3f7933"
+        }
+      ],
+      "statement": "The reference, setup and integration guides document the command contracts, portable report fixture, verification recipes and target observations.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false
+    },
+    {
+      "id": "CG10",
+      "kind": "goal",
+      "claim_kind": "hypothesis",
+      "statement": "Passing software budgets or matching decisions and timing could conceal a missing hardware observation or a probe-induced change to the control state, allowing an unwarranted pass.",
+      "status": "challenged",
+      "undeveloped": false,
+      "uninstantiated": false,
+      "defeated": true
+    },
+    {
+      "id": "C5",
+      "kind": "context",
+      "cites": [
+        {
+          "path": ".github/workflows/ci.yml",
+          "sha256": "sha256:699b6c6a92c3f6f35a64129067ff68f0c47e0768a7ad025b6c22b5e4121c12dc"
+        },
+        {
+          "path": "Cargo.lock",
+          "sha256": "sha256:b3e3ba42b27de581e9b2e455ab8f78b3c1ad7b2da57231f471cc3697b06eb35b"
+        },
+        {
+          "path": "Cargo.toml",
+          "sha256": "sha256:501a3ab8e35bd7ca46a8464d300336e91502e5b2ce4752d5c446796016d938d0"
+        },
+        {
+          "path": "build.rs",
+          "sha256": "sha256:56a2bc99113587983f73d13007ceee3c232c325da521d8b07d64a75bbd98fe07"
+        },
+        {
+          "path": "critx-guidelines.lock",
+          "sha256": "sha256:3dd1241d8cb4ebcc42f1966f401bcc58ed2589455fa2a08b5e47dc1254961af7"
+        },
+        {
+          "path": "examples/add-bundle/bundle.json",
+          "sha256": "sha256:b7c588fd64bc1e3c1fcbfda9b49f89fc02673504ee0ef896b09b176d6ac47a73"
+        },
+        {
+          "path": "examples/add-bundle/inventory.json",
+          "sha256": "sha256:767bed607afaaf06ad5835541bb32a3385c2cdadbf5b7c25384ebd7408bd5742"
+        },
+        {
+          "path": "examples/add-bundle/overlay.json",
+          "sha256": "sha256:59f9e1feec7cdba85fef505f980d16f8a323be48e9feb8aa7def417bd0c04903"
+        },
+        {
+          "path": "examples/add-bundle/repo-graph.json",
+          "sha256": "sha256:3c8ac655d5d39595927d12cd85905744c0d6aec14804e0ab0a8a775bee8b170d"
+        },
+        {
+          "path": "fuzz/src/readers/add_bundle.rs",
+          "sha256": "sha256:3331858c10683d1ce2f5457cc72b60dcf29bb8f5c29d13f0689d8fe07d7d9e42"
+        },
+        {
+          "path": "proofs/lean/CertKernels.lean",
+          "sha256": "sha256:cf11174fcb54af2f82ddd2a0713c01d66049deee189276bf8c6cb3a56c08aa5f"
+        },
+        {
+          "path": "proofs/proof-tools.toml",
+          "sha256": "sha256:600a1c0ff8368c8c432a282bc2942256a1821f962b67237daad3a8908f99d041"
+        },
+        {
+          "path": "proofs/results.md",
+          "sha256": "sha256:2d43a1a4ee272e8d1801e78c8aee72b870a7fdfb06e0e9fe525e2b200a022dd2"
+        },
+        {
+          "path": "src/attest.rs",
+          "sha256": "sha256:c5fdabd3a6ba687f3076b00cdfbfe5f00f0af07a2c351df0b952b12e9579059b"
+        },
+        {
+          "path": "src/kernels.rs",
+          "sha256": "sha256:2de4095936a32e1e3ee0ee32ee973f72ab611daeb9fecb150de801a4fe94ce46"
+        },
+        {
+          "path": "src/promotion.rs",
+          "sha256": "sha256:76e11f2b729eabd330a42821c58d9546ec07e4f8e3516332b4e5ddb44af5a44e"
+        },
+        {
+          "path": "tests/proof_digests.rs",
+          "sha256": "sha256:0aabe261aaffde7947fb2d3cdd4b1f19607399bb198f54aac7b4884def583867"
+        }
+      ],
+      "statement": "The Foundation pin and lockfiles identify the reader dependencies. On Linux x86_64, proofs/results.md records 29 Kani harnesses and 45 reached covers for src/attest.rs (unwind 4), src/promotion.rs (6) and src/kernels.rs (22 for negation and 1 for the three ADD checks). The copy harness uses four bytes. Parsers and signature verification lie outside the proofs. The Lean model has no mechanical tie to Rust. The AC-13-1 and AC-13-2 handoff and fuzz inputs sample the ADD reader.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false
+    },
+    {
+      "id": "Sn43",
+      "kind": "solution",
+      "statement": "Decision tests vary policy digests and filenames independently, remove the historical lock and change the profile and verifier inputs. A second matrix keeps, omits or replaces the cited original.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false,
+      "evidence": {
+        "path": "tests/examination.rs",
+        "sha256": "sha256:77ee8b6a036c72de15a37a27e3069dbc0faa18297a20b48b4864cfb94c23ef23",
+        "kind": "design",
+        "dimension": "evidence_linked",
+        "class": "design_record"
+      }
+    },
+    {
+      "id": "Sn44",
+      "kind": "solution",
+      "statement": "Decision support resolves each plan’s guidelines slot, checks the historical input inventory and compares policy_sha256 values. It matches each required row citation by key, length and digest against bound originals.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false,
+      "evidence": {
+        "path": "src/analysis.rs",
+        "sha256": "sha256:03cc8604586e4220ca202f2e01f482d71af01446f4c07f6cdd2fb9519a8eef0e",
+        "kind": "design",
+        "dimension": "evidence_linked",
+        "class": "design_record"
+      }
+    },
+    {
+      "id": "Sn45",
+      "kind": "solution",
+      "statement": "The JUnit reader checks the whole XML document and reconciles each suite’s tests, failures, errors, skipped and disabled counts with the enclosed cases.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false,
+      "evidence": {
+        "path": "src/junit.rs",
+        "sha256": "sha256:998a479f26cd3650fefe63912e4a2d3a4e267c219028399c874603da67485eba",
+        "kind": "design",
+        "dimension": "evidence_linked",
+        "class": "design_record"
+      }
+    },
+    {
+      "id": "Sn46",
+      "kind": "solution",
+      "statement": "The Open Test Reporting reader checks the full XML grammar before returning the observations from the event tree.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false,
+      "evidence": {
+        "path": "src/otr.rs",
+        "sha256": "sha256:dbe5959d77e38993787494c9511ba3c308169f1d27096ba76f1deddfcc84985f",
+        "kind": "design",
+        "dimension": "evidence_linked",
+        "class": "design_record"
+      }
+    },
+    {
+      "id": "CG11",
+      "kind": "goal",
+      "claim_kind": "hypothesis",
+      "statement": "A witness from another harness or an ordinary assertion with a cover or unwind description could satisfy V4.",
+      "status": "challenged",
+      "undeveloped": false,
+      "uninstantiated": false,
+      "defeated": true
+    },
+    {
+      "id": "Sn47",
+      "kind": "solution",
+      "statement": "A property ID can start with the target name while its explicit owner names another harness. A description can conflict with the declared assertion class.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false,
+      "evidence": {
+        "path": "src/verification_recipe.rs",
+        "sha256": "sha256:3ead1e8b15a5851d3d4ccab1af24bb4dcd2385d3f55623a7895dc3b5f7e89c98",
+        "kind": "design",
+        "dimension": "evidence_linked",
+        "class": "design_record"
+      }
+    },
+    {
+      "id": "CG12",
+      "kind": "goal",
+      "claim_kind": "hypothesis",
+      "statement": "A secondary reader could supply a missing V5 theorem, or the agreement could concern a different configuration, bound or implementation.",
+      "status": "challenged",
+      "undeveloped": false,
+      "uninstantiated": false,
+      "defeated": true
+    },
+    {
+      "id": "Sn48",
+      "kind": "solution",
+      "statement": "A model checker can reuse a theorem ID. Two receipts can list the same auxiliary inputs while selecting different configurations or omitting the implementation.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false,
+      "evidence": {
+        "path": "src/verification_recipe.rs",
+        "sha256": "sha256:3ead1e8b15a5851d3d4ccab1af24bb4dcd2385d3f55623a7895dc3b5f7e89c98",
+        "kind": "design",
+        "dimension": "evidence_linked",
+        "class": "design_record"
+      }
+    },
+    {
+      "id": "CG13",
+      "kind": "goal",
+      "claim_kind": "hypothesis",
+      "statement": "Repetition could report parity after the proof domain changed.",
+      "status": "challenged",
+      "undeveloped": false,
+      "uninstantiated": false,
+      "defeated": true
+    },
+    {
+      "id": "Sn49",
+      "kind": "solution",
+      "statement": "A changed execution bound can leave every theorem ID intact. The comparison depends on which receipt fields enter the semantic digest.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false,
+      "evidence": {
+        "path": "src/repeat.rs",
+        "sha256": "sha256:7f84fa9aae058227bc445c4853befff599cf8f0887ae2ee7b3d164cfac0d63ab",
+        "kind": "design",
+        "dimension": "evidence_linked",
+        "class": "design_record"
+      }
+    },
+    {
+      "id": "CG14",
+      "kind": "goal",
+      "claim_kind": "hypothesis",
+      "statement": "Renaming or omitting a normative lock, or citing an absent or altered original, could preserve a recorded pass.",
+      "status": "challenged",
+      "undeveloped": false,
+      "uninstantiated": false,
+      "defeated": true
+    },
+    {
+      "id": "Sn50",
+      "kind": "solution",
+      "statement": "Successive plans may use different keys for the guidelines slot. A recorded examination can name evidence outside the bound inventory.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false,
+      "evidence": {
+        "path": "src/analysis.rs",
+        "sha256": "sha256:03cc8604586e4220ca202f2e01f482d71af01446f4c07f6cdd2fb9519a8eef0e",
+        "kind": "design",
+        "dimension": "evidence_linked",
+        "class": "design_record"
+      }
+    },
+    {
+      "id": "CG15",
+      "kind": "goal",
+      "claim_kind": "hypothesis",
+      "statement": "A clean review of an unrelated file or an approval for an absent plan and run could satisfy the ADD challenge gate.",
+      "status": "challenged",
+      "undeveloped": false,
+      "uninstantiated": false,
+      "defeated": true
+    },
+    {
+      "id": "Sn51",
+      "kind": "solution",
+      "statement": "A delivery can include unrelated reviews. Even an identical digest can name a different original under another key.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false,
+      "evidence": {
+        "path": "src/add_bundle.rs",
+        "sha256": "sha256:eda51dbc01e38fc1a0207a2ad8f84e4a32fb9efa4bb880aabe36723716da751a",
+        "kind": "design",
+        "dimension": "evidence_linked",
+        "class": "design_record"
+      }
+    },
+    {
+      "id": "Sn52",
+      "kind": "solution",
+      "statement": "The package checker compares the staged archive with the tracked package files and accounts for the absence of Cargo’s checkout metadata in the exported tree.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false,
+      "evidence": {
+        "path": "ci/check_package.py",
+        "sha256": "sha256:27ddd08a5b494f38274ef77470881dafc4062ccdad7636e403139e7932974350",
+        "kind": "design",
+        "dimension": "evidence_linked",
+        "class": "design_record"
+      }
     }
   ],
   "links": [
-    {"id": "L1", "kind": "in_context_of", "from": "G1", "to": "C1"},
-    {"id": "L2", "kind": "supported_by", "from": "G1", "to": "S1"},
-    {"id": "L3", "kind": "in_context_of", "from": "S1", "to": "A1"},
-    {"id": "L4", "kind": "in_context_of", "from": "G5", "to": "J1"},
-    {"id": "L5", "kind": "supported_by", "from": "S1", "to": "G2"},
-    {"id": "L6", "kind": "supported_by", "from": "S1", "to": "G3"},
-    {"id": "L7", "kind": "supported_by", "from": "S1", "to": "G4"},
-    {"id": "L15", "kind": "supported_by", "from": "S1", "to": "G9"},
-    {"id": "L10", "kind": "supported_by", "from": "G2", "to": "Sn1"},
-    {"id": "L11", "kind": "supported_by", "from": "G2", "to": "Sn2"},
-    {"id": "L12", "kind": "supported_by", "from": "G3", "to": "Sn3"},
-    {"id": "L13", "kind": "supported_by", "from": "G4", "to": "Sn4"},
-    {"id": "L14", "kind": "supported_by", "from": "G4", "to": "Sn5"},
-    {"id": "L8", "kind": "supported_by", "from": "G9", "to": "G5"},
-    {"id": "L9", "kind": "supported_by", "from": "G9", "to": "G6"},
-    {"id": "L16", "kind": "supported_by", "from": "G9", "to": "G7"},
-    {"id": "L17", "kind": "supported_by", "from": "G9", "to": "G8"},
-    {"id": "L-Population", "kind": "challenges", "from": "XPopulation", "to": "A1"},
-    {"id": "L-Members", "kind": "challenges", "from": "XMembers", "to": "S1"},
-    {"id": "L-Relation", "kind": "challenges", "from": "XRelation", "to": "L3"},
-    {"id": "L-Receipt", "kind": "challenges", "from": "XReceipt", "to": "S1"},
-    {"id": "L-Independence", "kind": "challenges", "from": "XIndependence", "to": "G6"}
-  ]
+    {
+      "id": "L1",
+      "kind": "in_context_of",
+      "from": "G1",
+      "to": "C1"
+    },
+    {
+      "id": "L2",
+      "kind": "supported_by",
+      "from": "G1",
+      "to": "S1"
+    },
+    {
+      "id": "L3",
+      "kind": "in_context_of",
+      "from": "S1",
+      "to": "A1"
+    },
+    {
+      "id": "L4",
+      "kind": "in_context_of",
+      "from": "S1",
+      "to": "J1"
+    },
+    {
+      "id": "L5",
+      "kind": "supported_by",
+      "from": "S1",
+      "to": "G15"
+    },
+    {
+      "id": "L6",
+      "kind": "supported_by",
+      "from": "S1",
+      "to": "G14"
+    },
+    {
+      "id": "L7",
+      "kind": "supported_by",
+      "from": "S1",
+      "to": "G9"
+    },
+    {
+      "id": "L8",
+      "kind": "supported_by",
+      "from": "S1",
+      "to": "G12"
+    },
+    {
+      "id": "L9",
+      "kind": "supported_by",
+      "from": "G15",
+      "to": "G2"
+    },
+    {
+      "id": "L10",
+      "kind": "supported_by",
+      "from": "G15",
+      "to": "G3"
+    },
+    {
+      "id": "L11",
+      "kind": "supported_by",
+      "from": "G15",
+      "to": "G4"
+    },
+    {
+      "id": "L12",
+      "kind": "supported_by",
+      "from": "G2",
+      "to": "Sn1"
+    },
+    {
+      "id": "L13",
+      "kind": "supported_by",
+      "from": "G2",
+      "to": "Sn2"
+    },
+    {
+      "id": "L14",
+      "kind": "supported_by",
+      "from": "G2",
+      "to": "Sn6"
+    },
+    {
+      "id": "L15",
+      "kind": "supported_by",
+      "from": "G2",
+      "to": "Sn12"
+    },
+    {
+      "id": "L16",
+      "kind": "supported_by",
+      "from": "G3",
+      "to": "Sn3"
+    },
+    {
+      "id": "L17",
+      "kind": "supported_by",
+      "from": "G3",
+      "to": "Sn7"
+    },
+    {
+      "id": "L18",
+      "kind": "supported_by",
+      "from": "G3",
+      "to": "Sn12"
+    },
+    {
+      "id": "L19",
+      "kind": "supported_by",
+      "from": "G4",
+      "to": "Sn4"
+    },
+    {
+      "id": "L20",
+      "kind": "supported_by",
+      "from": "G4",
+      "to": "Sn5"
+    },
+    {
+      "id": "L21",
+      "kind": "supported_by",
+      "from": "G4",
+      "to": "Sn11"
+    },
+    {
+      "id": "L22",
+      "kind": "supported_by",
+      "from": "G4",
+      "to": "Sn12"
+    },
+    {
+      "id": "L23",
+      "kind": "supported_by",
+      "from": "G14",
+      "to": "G10"
+    },
+    {
+      "id": "L24",
+      "kind": "supported_by",
+      "from": "G14",
+      "to": "G11"
+    },
+    {
+      "id": "L25",
+      "kind": "supported_by",
+      "from": "G14",
+      "to": "G13"
+    },
+    {
+      "id": "L26",
+      "kind": "supported_by",
+      "from": "G10",
+      "to": "Sn8"
+    },
+    {
+      "id": "L27",
+      "kind": "supported_by",
+      "from": "G10",
+      "to": "Sn9"
+    },
+    {
+      "id": "L28",
+      "kind": "supported_by",
+      "from": "G10",
+      "to": "Sn10"
+    },
+    {
+      "id": "L29",
+      "kind": "supported_by",
+      "from": "G10",
+      "to": "Sn11"
+    },
+    {
+      "id": "L30",
+      "kind": "supported_by",
+      "from": "G11",
+      "to": "Sn43"
+    },
+    {
+      "id": "L31",
+      "kind": "supported_by",
+      "from": "G13",
+      "to": "Sn14"
+    },
+    {
+      "id": "L32",
+      "kind": "supported_by",
+      "from": "G13",
+      "to": "Sn15"
+    },
+    {
+      "id": "L-ADD1",
+      "kind": "challenges",
+      "from": "CG-ADD1",
+      "to": "G13"
+    },
+    {
+      "id": "L-ADD1-Sup",
+      "kind": "supported_by",
+      "from": "CG-ADD1",
+      "to": "Sn19"
+    },
+    {
+      "id": "L-Defeat-ADD1",
+      "kind": "challenges",
+      "from": "Sn15",
+      "to": "CG-ADD1"
+    },
+    {
+      "id": "L33",
+      "kind": "supported_by",
+      "from": "G9",
+      "to": "Sn16"
+    },
+    {
+      "id": "L34",
+      "kind": "supported_by",
+      "from": "G9",
+      "to": "Sn17"
+    },
+    {
+      "id": "L35",
+      "kind": "supported_by",
+      "from": "G9",
+      "to": "Sn18"
+    },
+    {
+      "id": "L36",
+      "kind": "supported_by",
+      "from": "G12",
+      "to": "G5"
+    },
+    {
+      "id": "L37",
+      "kind": "supported_by",
+      "from": "G5",
+      "to": "Sn13"
+    },
+    {
+      "id": "L38",
+      "kind": "supported_by",
+      "from": "G12",
+      "to": "Sn13"
+    },
+    {
+      "id": "L39",
+      "kind": "supported_by",
+      "from": "G19",
+      "to": "G16"
+    },
+    {
+      "id": "L40",
+      "kind": "supported_by",
+      "from": "G16",
+      "to": "Sn3"
+    },
+    {
+      "id": "L41",
+      "kind": "supported_by",
+      "from": "G16",
+      "to": "Sn7"
+    },
+    {
+      "id": "L42",
+      "kind": "supported_by",
+      "from": "G16",
+      "to": "Sn20"
+    },
+    {
+      "id": "L43",
+      "kind": "supported_by",
+      "from": "G16",
+      "to": "Sn21"
+    },
+    {
+      "id": "L44",
+      "kind": "supported_by",
+      "from": "G16",
+      "to": "Sn22"
+    },
+    {
+      "id": "L45",
+      "kind": "supported_by",
+      "from": "G19",
+      "to": "G17"
+    },
+    {
+      "id": "L46",
+      "kind": "supported_by",
+      "from": "G17",
+      "to": "Sn22"
+    },
+    {
+      "id": "L47",
+      "kind": "supported_by",
+      "from": "G17",
+      "to": "Sn23"
+    },
+    {
+      "id": "L48",
+      "kind": "supported_by",
+      "from": "G17",
+      "to": "Sn24"
+    },
+    {
+      "id": "L49",
+      "kind": "supported_by",
+      "from": "S1",
+      "to": "G18"
+    },
+    {
+      "id": "L50",
+      "kind": "supported_by",
+      "from": "G18",
+      "to": "Sn25"
+    },
+    {
+      "id": "L51",
+      "kind": "supported_by",
+      "from": "G18",
+      "to": "Sn26"
+    },
+    {
+      "id": "L52",
+      "kind": "supported_by",
+      "from": "G18",
+      "to": "Sn27"
+    },
+    {
+      "id": "L53",
+      "kind": "supported_by",
+      "from": "G18",
+      "to": "Sn28"
+    },
+    {
+      "id": "L54",
+      "kind": "challenges",
+      "from": "CG6",
+      "to": "G16"
+    },
+    {
+      "id": "L55",
+      "kind": "supported_by",
+      "from": "CG6",
+      "to": "Sn29"
+    },
+    {
+      "id": "L56",
+      "kind": "challenges",
+      "from": "Sn3",
+      "to": "CG6"
+    },
+    {
+      "id": "L57",
+      "kind": "challenges",
+      "from": "CG7",
+      "to": "G17"
+    },
+    {
+      "id": "L58",
+      "kind": "supported_by",
+      "from": "CG7",
+      "to": "Sn30"
+    },
+    {
+      "id": "L59",
+      "kind": "challenges",
+      "from": "Sn22",
+      "to": "CG7"
+    },
+    {
+      "id": "L60",
+      "kind": "challenges",
+      "from": "CG8",
+      "to": "G18"
+    },
+    {
+      "id": "L61",
+      "kind": "supported_by",
+      "from": "CG8",
+      "to": "Sn31"
+    },
+    {
+      "id": "L62",
+      "kind": "challenges",
+      "from": "Sn26",
+      "to": "CG8"
+    },
+    {
+      "id": "L63",
+      "kind": "supported_by",
+      "from": "S9",
+      "to": "G19"
+    },
+    {
+      "id": "L64",
+      "kind": "challenges",
+      "from": "CG9",
+      "to": "G19"
+    },
+    {
+      "id": "L65",
+      "kind": "supported_by",
+      "from": "CG9",
+      "to": "Sn32"
+    },
+    {
+      "id": "L66",
+      "kind": "challenges",
+      "from": "Sn22",
+      "to": "CG9"
+    },
+    {
+      "id": "L70",
+      "kind": "supported_by",
+      "from": "S9",
+      "to": "G20"
+    },
+    {
+      "id": "L71",
+      "kind": "supported_by",
+      "from": "G19",
+      "to": "Sn33"
+    },
+    {
+      "id": "L72",
+      "kind": "in_context_of",
+      "from": "G20",
+      "to": "C2"
+    },
+    {
+      "id": "L73",
+      "kind": "supported_by",
+      "from": "G25",
+      "to": "Sn6"
+    },
+    {
+      "id": "L74",
+      "kind": "supported_by",
+      "from": "G25",
+      "to": "Sn13"
+    },
+    {
+      "id": "L75",
+      "kind": "supported_by",
+      "from": "G25",
+      "to": "Sn33"
+    },
+    {
+      "id": "L76",
+      "kind": "supported_by",
+      "from": "G25",
+      "to": "Sn34"
+    },
+    {
+      "id": "L77",
+      "kind": "supported_by",
+      "from": "G20",
+      "to": "Sn35"
+    },
+    {
+      "id": "L78",
+      "kind": "supported_by",
+      "from": "G20",
+      "to": "Sn36"
+    },
+    {
+      "id": "L79",
+      "kind": "supported_by",
+      "from": "G20",
+      "to": "Sn37"
+    },
+    {
+      "id": "L80",
+      "kind": "supported_by",
+      "from": "G20",
+      "to": "Sn38"
+    },
+    {
+      "id": "L81",
+      "kind": "supported_by",
+      "from": "G12",
+      "to": "Sn41"
+    },
+    {
+      "id": "L82",
+      "kind": "in_context_of",
+      "from": "G12",
+      "to": "C3"
+    },
+    {
+      "id": "L83",
+      "kind": "challenges",
+      "from": "CG10",
+      "to": "G20"
+    },
+    {
+      "id": "L84",
+      "kind": "supported_by",
+      "from": "CG10",
+      "to": "Sn39"
+    },
+    {
+      "id": "L85",
+      "kind": "supported_by",
+      "from": "CG10",
+      "to": "Sn40"
+    },
+    {
+      "id": "L86",
+      "kind": "challenges",
+      "from": "Sn38",
+      "to": "CG10"
+    },
+    {
+      "id": "L87",
+      "kind": "in_context_of",
+      "from": "G12",
+      "to": "C4"
+    },
+    {
+      "id": "L88",
+      "kind": "supported_by",
+      "from": "S1",
+      "to": "G24"
+    },
+    {
+      "id": "L89",
+      "kind": "supported_by",
+      "from": "G24",
+      "to": "S9"
+    },
+    {
+      "id": "L90",
+      "kind": "supported_by",
+      "from": "G20",
+      "to": "G25"
+    },
+    {
+      "id": "L91",
+      "kind": "supported_by",
+      "from": "G13",
+      "to": "Sn42"
+    },
+    {
+      "id": "L92",
+      "kind": "in_context_of",
+      "from": "G13",
+      "to": "C5"
+    },
+    {
+      "id": "L93",
+      "kind": "supported_by",
+      "from": "G5",
+      "to": "Sn15"
+    },
+    {
+      "id": "L94",
+      "kind": "in_context_of",
+      "from": "S1",
+      "to": "C5"
+    },
+    {
+      "id": "L95",
+      "kind": "supported_by",
+      "from": "G11",
+      "to": "Sn44"
+    },
+    {
+      "id": "L96",
+      "kind": "supported_by",
+      "from": "G3",
+      "to": "Sn45"
+    },
+    {
+      "id": "L97",
+      "kind": "supported_by",
+      "from": "G16",
+      "to": "Sn45"
+    },
+    {
+      "id": "L98",
+      "kind": "supported_by",
+      "from": "G3",
+      "to": "Sn46"
+    },
+    {
+      "id": "L99",
+      "kind": "challenges",
+      "from": "CG11",
+      "to": "G16"
+    },
+    {
+      "id": "L100",
+      "kind": "supported_by",
+      "from": "CG11",
+      "to": "Sn47"
+    },
+    {
+      "id": "L101",
+      "kind": "challenges",
+      "from": "Sn22",
+      "to": "CG11"
+    },
+    {
+      "id": "L102",
+      "kind": "challenges",
+      "from": "CG12",
+      "to": "G16"
+    },
+    {
+      "id": "L103",
+      "kind": "supported_by",
+      "from": "CG12",
+      "to": "Sn48"
+    },
+    {
+      "id": "L104",
+      "kind": "challenges",
+      "from": "Sn22",
+      "to": "CG12"
+    },
+    {
+      "id": "L105",
+      "kind": "challenges",
+      "from": "CG13",
+      "to": "G17"
+    },
+    {
+      "id": "L106",
+      "kind": "supported_by",
+      "from": "CG13",
+      "to": "Sn49"
+    },
+    {
+      "id": "L107",
+      "kind": "challenges",
+      "from": "Sn22",
+      "to": "CG13"
+    },
+    {
+      "id": "L108",
+      "kind": "challenges",
+      "from": "CG14",
+      "to": "G11"
+    },
+    {
+      "id": "L109",
+      "kind": "supported_by",
+      "from": "CG14",
+      "to": "Sn50"
+    },
+    {
+      "id": "L110",
+      "kind": "challenges",
+      "from": "Sn43",
+      "to": "CG14"
+    },
+    {
+      "id": "L111",
+      "kind": "challenges",
+      "from": "CG15",
+      "to": "G13"
+    },
+    {
+      "id": "L112",
+      "kind": "supported_by",
+      "from": "CG15",
+      "to": "Sn51"
+    },
+    {
+      "id": "L113",
+      "kind": "challenges",
+      "from": "Sn15",
+      "to": "CG15"
+    },
+    {
+      "id": "L114",
+      "kind": "supported_by",
+      "from": "G18",
+      "to": "Sn52"
+    }
+  ],
+  "authority_boundary": {
+    "domain_acceptance": false,
+    "external_authority": false
+  }
 }

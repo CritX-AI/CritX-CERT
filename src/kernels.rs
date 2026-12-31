@@ -2,6 +2,47 @@
 //! operands. The separate admission predicate compiles only for tests and Kani;
 //! no CERT purpose calls it. Neither boundary models decoding or validation.
 
+use critx_wire::BodyStatus;
+use std::ops::Range;
+
+/// Implements: AC-13-1. Retain contradictions even when other originals are missing.
+pub(crate) const fn combine(left: BodyStatus, right: BodyStatus) -> BodyStatus {
+    use BodyStatus::{BindingMismatch, Match, MissingBody};
+    match (left, right) {
+        (BindingMismatch, _) | (_, BindingMismatch) => BindingMismatch,
+        (MissingBody, _) | (_, MissingBody) => MissingBody,
+        (Match, Match) => Match,
+    }
+}
+
+/// A positive declared count establishes staleness even without the overlay.
+pub(crate) fn reconcile(
+    originals: BodyStatus,
+    stale: Option<u64>,
+    declared: u64,
+    contradicted: bool,
+) -> BodyStatus {
+    if contradicted || declared != 0 || stale.is_some_and(|n| n != 0) {
+        BodyStatus::BindingMismatch
+    } else if stale.is_none() {
+        combine(originals, BodyStatus::MissingBody)
+    } else {
+        originals
+    }
+}
+
+pub(crate) const MAX_CHUNK_BYTES: usize = 256 * 1024;
+
+/// Implements: AC-13-2. One manifest occurrence occupies this interval in the raw stream.
+pub(crate) fn chunk_range(offset: usize, len: usize, total: usize) -> Option<Range<usize>> {
+    let end = offset.checked_add(len)?;
+    (len != 0 && len <= MAX_CHUNK_BYTES && end <= total).then_some(offset..end)
+}
+
+pub(crate) const fn chunk_matches(declared: usize, actual: usize, digest_matches: bool) -> bool {
+    declared == actual && digest_matches
+}
+
 /// The operation requested by the caller.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 #[cfg(any(test, kani))]
@@ -99,6 +140,92 @@ pub(crate) fn logical_not(value: Result<bool, &'static str>) -> Result<bool, &'s
 mod kani_harnesses {
     use super::{LogicalAccumulator, Mode, admit, logical_not};
 
+    use super::{MAX_CHUNK_BYTES, chunk_matches, chunk_range, combine, reconcile};
+    use critx_wire::BodyStatus::{BindingMismatch, Match, MissingBody};
+
+    #[kani::proof]
+    #[kani::unwind(1)]
+    fn add_contradictions_dominate_absence() {
+        let changed: bool = kani::any();
+        let missing: bool = kani::any();
+        let overlay_missing: bool = kani::any();
+        let incomplete: bool = kani::any();
+        let counts_differ: bool = kani::any();
+        let stale: u64 = kani::any();
+        let declared: u64 = kani::any();
+        let pins = combine(
+            if changed { BindingMismatch } else { Match },
+            if missing { MissingBody } else { Match },
+        );
+        let result = reconcile(
+            pins,
+            (!overlay_missing).then_some(stale),
+            declared,
+            incomplete || counts_differ,
+        );
+        let fails = changed
+            || incomplete
+            || counts_differ
+            || declared > 0
+            || (!overlay_missing && stale > 0);
+        assert_eq!(result == BindingMismatch, fails);
+        assert_eq!(
+            result == MissingBody,
+            !fails && (missing || overlay_missing)
+        );
+        assert_eq!(result == Match, !fails && !missing && !overlay_missing);
+        kani::cover!(result == Match);
+        kani::cover!(result == MissingBody);
+        kani::cover!(result == BindingMismatch && missing);
+    }
+
+    #[kani::proof]
+    #[kani::unwind(1)]
+    fn capture_offsets_and_chunk_pins() {
+        let start: usize = kani::any();
+        let len: usize = kani::any();
+        let total: usize = kani::any();
+        let actual: usize = kani::any();
+        let intact: bool = kani::any();
+        let range = chunk_range(start, len, total);
+        assert_eq!(
+            range.is_some(),
+            start <= total && len > 0 && len <= MAX_CHUNK_BYTES && len <= total - start
+        );
+        if let Some(r) = range {
+            assert_eq!(r.start, start);
+            assert_eq!(r.end - start, len);
+            assert_eq!(r.end == total, len == total - start);
+        }
+        let accepted = chunk_matches(len, actual, intact);
+        assert_eq!(accepted, intact && actual == len);
+        kani::cover!(accepted && len == MAX_CHUNK_BYTES);
+        kani::cover!(!accepted && actual == len);
+        kani::cover!(start.checked_add(len).is_none());
+    }
+
+    #[kani::proof]
+    #[kani::unwind(1)]
+    fn crossing_span_preserves_each_byte() {
+        // Two nonempty chunks split at any interior boundary of a four-byte stream.
+        // A symbolic index quantifies over every byte of every crossing span.
+        let original: [u8; 4] = kani::any();
+        let split: usize = kani::any();
+        let start: usize = kani::any();
+        let end: usize = kani::any();
+        let at: usize = kani::any();
+        kani::assume(start < split && split < end && end <= 4 && start <= at && at < end);
+        let first = chunk_range(0, split, 4).unwrap();
+        let second = chunk_range(first.end, 4 - split, 4).unwrap();
+        assert_eq!(second.end, 4);
+        let mut raw = [0; 4];
+        raw[first].copy_from_slice(&original[..split]);
+        raw[second].copy_from_slice(&original[split..]);
+        assert_eq!(raw[start..end][at - start], original[at]);
+        kani::cover!(at < split);
+        kani::cover!(at >= split && end == 4);
+    }
+
     #[kani::proof]
     fn report_admission_retains_integrity_and_native_gates() {
         let integrity_ok: bool = kani::any();
@@ -115,6 +242,7 @@ mod kani_harnesses {
             ),
             integrity_ok && native_ok
         );
+        kani::cover!(integrity_ok && native_ok && !policy_coverage_ok && !criteria_ok);
     }
 
     #[kani::proof]
@@ -133,6 +261,7 @@ mod kani_harnesses {
             ),
             integrity_ok
         );
+        kani::cover!(integrity_ok && !native_ok && !policy_coverage_ok && !criteria_ok);
     }
 
     #[kani::proof]
@@ -151,6 +280,7 @@ mod kani_harnesses {
             ),
             integrity_ok && native_ok && policy_coverage_ok && criteria_ok
         );
+        kani::cover!(integrity_ok && native_ok && policy_coverage_ok && criteria_ok);
     }
 
     #[kani::proof]
@@ -165,16 +295,17 @@ mod kani_harnesses {
         before.observe(Err("hidden logical error"));
         before.observe(Ok(child));
         assert!(before.finish().is_err());
+        kani::cover!(all && !child);
+        kani::cover!(!all && child);
     }
 
     #[kani::proof]
     // Includes byte-wise equality of the 20-byte error label; checks stay enabled.
     #[kani::unwind(22)]
     fn not_preserves_errors() {
-        assert_eq!(
-            logical_not(Err("hidden logical error")),
-            Err("hidden logical error")
-        );
+        let result = logical_not(Err("hidden logical error"));
+        kani::cover!(result.is_err());
+        assert_eq!(result, Err("hidden logical error"));
     }
 }
 

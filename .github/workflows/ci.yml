@@ -1,4 +1,4 @@
-# Push ci/<all|linux|windows|macos>/<name> or dispatch with a target.
+# Pushes and pull requests to main run every system. Push ci/<all|linux|windows|macos>/<name> or dispatch with a target.
 # Tested: Linux x86_64 (kernel 7.3, glibc 2.44); Windows 11 x64 build 26200;
 # macOS 27 on Apple silicon. The suite uses Rust 1.100.1.
 # ubuntu-26.04 runs an x64 Arch container with glibc 2.44 on the host kernel.
@@ -9,7 +9,9 @@
 name: Native suite checks
 on:
   push:
-    branches: ["ci/all/**", "ci/linux/**", "ci/windows/**", "ci/macos/**"]
+    branches: [main, "ci/all/**", "ci/linux/**", "ci/windows/**", "ci/macos/**"]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
     inputs:
       targets:
@@ -20,15 +22,16 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: ci-${{ github.ref }}-${{ inputs.targets }}
-  cancel-in-progress: true
+  group: ci-${{ github.ref }}-${{ github.ref == 'refs/heads/main' && github.run_id || github.event.pull_request.head.sha || inputs.targets || github.event_name }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 defaults:
   run:
     shell: bash
 
 env:
-  PRODUCT: ${{ github.event.repository.name }}
+  CRITX_FOUNDATION_SHA: b86812301dac7b67175e3c04f76fd519bd34865d
+  PRODUCT: critx-cert
   # Preserve the profile checksum and exact fixture bytes in every checkout.
   GIT_CONFIG_COUNT: '1'
   GIT_CONFIG_KEY_0: core.autocrlf
@@ -37,34 +40,119 @@ env:
 jobs:
   providers:
     if: >-
+      github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
       (github.event_name == 'workflow_dispatch' && contains(fromJSON('["all","linux","windows","macos"]'), inputs.targets)) ||
       (github.event_name == 'push' && (startsWith(github.ref, 'refs/heads/ci/all/') || startsWith(github.ref, 'refs/heads/ci/linux/') ||
       startsWith(github.ref, 'refs/heads/ci/windows/') || startsWith(github.ref, 'refs/heads/ci/macos/')))
     runs-on: ubuntu-26.04
     timeout-minutes: 10
+    # Resolve the release candidate once. Empty refs would check out a moving default branch.
+    outputs:
+      regen: ${{ steps.pins.outputs.REGEN_SHA }}
+      foundation: ${{ steps.pins.outputs.FOUNDATION_SHA }}
+      workflow: ${{ steps.pins.outputs.WORKFLOW_SHA }}
+    steps:
+      - name: Validate frozen sibling commits
+        id: pins
+        env:
+          REGEN_SHA: ${{ vars.CRITX_REGEN_SHA }}
+          FOUNDATION_SHA: ${{ env.CRITX_FOUNDATION_SHA }}
+          WORKFLOW_SHA: ${{ vars.CRITX_WORKFLOW_SHA }}
+        run: |
+          for key in REGEN_SHA FOUNDATION_SHA WORKFLOW_SHA; do
+            [[ ${!key} =~ ^[0-9a-f]{40}$ ]] || { echo "::error::$key must be a full commit SHA"; exit 1; }
+            echo "$key=${!key}" >> "$GITHUB_OUTPUT"
+          done
+
+  library-msrv:
+    needs: providers
+    runs-on: ubuntu-26.04
+    timeout-minutes: 45
     steps:
       - &regen
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           repository: ${{ github.repository_owner }}/ReGen
-          ref: v2.1.1
-          path: regen
+          ref: ${{ needs.providers.outputs.regen }}
+          path: ReGen
           token: ${{ secrets.CRITX_SIBLING_READ_TOKEN || github.token }}
           persist-credentials: false
       - &foundation
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           repository: ${{ github.repository_owner }}/critx-foundation
-          ref: v0.3.0
+          ref: ${{ needs.providers.outputs.foundation }}
           path: critx-foundation
           token: ${{ secrets.CRITX_SIBLING_READ_TOKEN || github.token }}
           persist-credentials: false
+      - &product
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        id: checkout
+        with:
+          path: ${{ env.PRODUCT }}
+          persist-credentials: false
+      - name: Check the library at its declared minimum Rust version
+        working-directory: ${{ env.PRODUCT }}
+        run: |
+          rustup toolchain install 1.98.1 --profile minimal
+          mkdir -p .cargo
+          cp ci/cargo-siblings.toml .cargo/config.toml
+          cargo +1.98.1 fetch --locked
+          exec > >(tee "$RUNNER_TEMP/library-msrv.log") 2>&1
+          cargo +1.98.1 check --locked --offline --lib --no-default-features
+          for features in archive db-snapshots transformation-receipts review-graph archive,db-snapshots,transformation-receipts,review-graph; do
+            echo "Checking $features"
+            cargo +1.98.1 check --locked --offline --lib --no-default-features --features "$features"
+          done
+      - name: Preserve library check output
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: library-msrv-1.98.1
+          path: ${{ runner.temp }}/library-msrv.log
+
+  guidelines:
+    needs: providers
+    runs-on: ubuntu-26.04
+    timeout-minutes: 45
+    steps:
+      - *regen
+      - *foundation
+      - *product
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          repository: ${{ github.repository_owner }}/critx-workflow
+          ref: ${{ needs.providers.outputs.workflow }}
+          path: critx-workflow
+          token: ${{ secrets.CRITX_SIBLING_READ_TOKEN || github.token }}
+          persist-credentials: false
+      - name: Read the locked Guidelines revision
+        id: guidelines
+        working-directory: ${{ env.PRODUCT }}
+        run: |
+          sha=$(jq -er '.commit | select(test("^[0-9a-f]{40}$"))' critx-guidelines.lock)
+          echo "commit=$sha" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          repository: ${{ github.repository_owner }}/critx-guidelines
+          ref: ${{ steps.guidelines.outputs.commit }}
+          path: critx-guidelines
+          token: ${{ secrets.CRITX_SIBLING_READ_TOKEN || github.token }}
+          persist-credentials: false
+      - name: Check the locked guidelines and lints
+        working-directory: ${{ env.PRODUCT }}
+        run: |
+          cargo build --locked --manifest-path ../critx-workflow/Cargo.toml --config ../critx-workflow/ci/cargo-siblings.toml \
+            --bin critx-workflow --target-dir "$RUNNER_TEMP/workflow"
+          export PATH="$RUNNER_TEMP/workflow/debug:$PATH"
+          critx-workflow guidelines update --from ../critx-guidelines --check
 
   # Job conditions are evaluated before matrix expansion, so each target has its own job.
   linux:
     needs: providers
     timeout-minutes: 90
     if: >-
+      github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
       (github.event_name == 'workflow_dispatch' && (inputs.targets == 'all' || inputs.targets == 'linux')) ||
       (github.event_name == 'push' && (startsWith(github.ref, 'refs/heads/ci/all/') || startsWith(github.ref, 'refs/heads/ci/linux/')))
     name: ${{ matrix.target }}
@@ -111,11 +199,7 @@ jobs:
           [[ $RUNNER_ARCH == X64 && $version =~ 10\.0\.26100\.[0-9]+ ]] || { echo '::error::Expected x64 Windows Server build 10.0.26100.'; exit 1; }
       - *regen
       - *foundation
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
-        id: checkout
-        with:
-          path: ${{ env.PRODUCT }}
-          persist-credentials: false
+      - *product
       - name: Install native Rust tools
         id: rust
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
@@ -140,7 +224,7 @@ jobs:
           fi
           cd "$GITHUB_WORKSPACE/$PRODUCT"
           test -f rust-toolchain.toml
-          echo 'ea2f04558a17dc0ff7bce2d6f74dec1ea73a49ab1a7d412abb6d73aeb4499135  ci/nextest.toml' | "${sum[@]}" -c -
+          echo 'bb628cd9c843f8699e8a2a05f9fc2522bb7788bf3e0a999a5da111c6f605bdb1  ci/nextest.toml' | "${sum[@]}" -c -
           # rustup reads the checked-in pin and components in this directory.
           channel=$(awk -F '"' '/^channel[[:space:]]*=/ { print $2 }' rust-toolchain.toml)
           test "$(rustup show active-toolchain | cut -d' ' -f1)" = "$channel-$TARGET"
@@ -170,6 +254,9 @@ jobs:
           cargo deny --locked check advisories bans licenses sources
       - name: Run Python checks
         if: *overlay-ready
+        env:
+          CERT_REGEN_SHA: ${{ needs.providers.outputs.regen }}
+          CERT_FOUNDATION_SHA: ${{ needs.providers.outputs.foundation }}
         working-directory: ${{ env.PRODUCT }}
         run: |
           python3 -B ci/test_check_trace.py
@@ -190,7 +277,11 @@ jobs:
           cargo fetch --locked --target "$TARGET"
           cargo test --no-run --all-targets "${common[@]}"
           cargo nextest list "${selection[@]}" --message-format json > "$RUNNER_TEMP/nextest-list-${CERT_FEATURES:-library}.json"
-          cargo nextest run "${selection[@]}" --test-threads 2 --no-tests=fail --retries 0 --no-fail-fast
+          status=0
+          rm -f .test-chain-nextest/ci/junit.xml
+          cargo nextest run "${selection[@]}" --test-threads 2 --no-tests=fail --retries 0 --no-fail-fast || status=$?
+          cp .test-chain-nextest/ci/junit.xml "$RUNNER_TEMP/junit-${CERT_FEATURES:-library}.xml"
+          if (( status != 0 )); then exit "$status"; fi
           cargo test --doc "${common[@]}" -- --test-threads=2
           if [[ ,$CERT_FEATURES, == *,cli,* ]]; then
             exe=''
@@ -228,17 +319,39 @@ jobs:
         env:
           CERT_FEATURES: transformation-receipts
         run: *cert-suite
-      - name: Check worked examples with all readers
-        if: ${{ !cancelled() && steps.overlay.outcome == 'success' && runner.os == 'Linux' }}
+      - name: Examine test populations, assurance case, and worked examples with CERT
+        if: ${{ !cancelled() && steps.overlay.outcome == 'success' }}
         working-directory: ${{ env.PRODUCT }}
         run: |
+          exe=''
+          if [[ $RUNNER_OS == Windows ]]; then exe=.exe; fi
           cargo build --locked --offline --all-features --bin critx-cert --target "$TARGET" --target-dir "$RUNNER_TEMP/target"
-          python3 examples/verify_examples.py --cert "$RUNNER_TEMP/target/$TARGET/debug/critx-cert"
+          cert_bin="$RUNNER_TEMP/target/$TARGET/debug/critx-cert$exe"
+          for key in library cli mcp cli,mcp,archive,review-graph db-snapshots transformation-receipts; do
+            python3 -B ci/cert_gate.py junit --cert "$cert_bin" \
+              --discovery "$RUNNER_TEMP/nextest-list-$key.json" \
+              --report "$RUNNER_TEMP/junit-$key.xml"
+          done
+          python3 -B ci/cert_gate.py case --cert "$cert_bin" --repo .
+          if [[ $RUNNER_OS == Linux ]]; then
+            python3 examples/verify_examples.py --cert "$cert_bin"
+          fi
+
+      - name: Preserve discovery and test reports
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: cert-reports-${{ matrix.target }}
+          path: |
+            ${{ runner.temp }}/nextest-list-*.json
+            ${{ runner.temp }}/junit-*.xml
+          if-no-files-found: error
 
   macos:
     needs: providers
     timeout-minutes: 90
     if: >-
+      github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
       (github.event_name == 'workflow_dispatch' && (inputs.targets == 'all' || inputs.targets == 'macos')) ||
       (github.event_name == 'push' && (startsWith(github.ref, 'refs/heads/ci/all/') || startsWith(github.ref, 'refs/heads/ci/macos/')))
     name: ${{ matrix.target }}
@@ -259,6 +372,7 @@ jobs:
     needs: providers
     timeout-minutes: 90
     if: >-
+      github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
       (github.event_name == 'workflow_dispatch' && (inputs.targets == 'all' || inputs.targets == 'windows')) ||
       (github.event_name == 'push' && (startsWith(github.ref, 'refs/heads/ci/all/') || startsWith(github.ref, 'refs/heads/ci/windows/')))
     name: ${{ matrix.target }}

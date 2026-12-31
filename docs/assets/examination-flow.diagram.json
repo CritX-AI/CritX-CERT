@@ -1,0 +1,71 @@
+{
+  "format": "regen.diagram/1",
+  "id": "examination-flow",
+  "title": "CritX CERT 0.3.0 examination paths",
+  "description": "The CLI, MCP server and Rust library examine recorded evidence offline. Only an explicit CLI request can start a producer.",
+  "root": "examination",
+  "views": [{
+    "id": "examination",
+    "title": "CritX CERT 0.3.0 examination and optional repetition",
+    "description": "The read-only examiner reports findings on the original bytes. No examination outcome grants certification, domain acceptance, or external authority. Only the CLI can run a selected producer on a verified copy.",
+    "size": "fit",
+    "layout": {"kind": "architecture", "direction": "down"},
+    "nodes": [
+      {
+        "id": "caller", "label": "CLI / MCP / Rust caller", "technical": "Purpose and readers",
+        "data": {"kind": "component", "role": "input"},
+        "description": "Choose the examination purpose, readers, policy and limits independently of the delivery."
+      },
+      {
+        "id": "handoffs", "label": "ADD /2 and GSN /2", "technical": "Verification recipes",
+        "data": {"kind": "component", "role": "input"},
+        "description": "Bind a critx.add-bundle/2 handoff, a critx.assurance-case/2 argument or a critx.verification-recipe/1 record and its cited originals."
+      },
+      {
+        "id": "observations", "label": "Target measurements", "technical": "Probe effects",
+        "data": {"kind": "component", "role": "input"},
+        "description": "Check environment floors and scaled budgets in critx.target-measurement/1 and compare paired uninstrumented and instrumented traces for behavior and probe overhead in critx.instrumentation-equivalence/1."
+      },
+      {
+        "id": "reports", "label": "JUnit, SARIF, CycloneDX", "technical": "ReGen /2 receipts",
+        "data": {"kind": "component", "role": "input"},
+        "description": "Select test, analysis and software inventory reports or ReGen receipts in regen.transformation-metrics/2, regen.element-trace/2 and regen.roundtrip/2."
+      },
+      {
+        "id": "views", "label": "Delivery, Baseline, Attempt", "technical": "critx.inventory/1",
+        "data": {"kind": "component", "role": "store"},
+        "description": "Each view binds its own originals by key, byte length and SHA-256. A delivery cannot replace a missing baseline or attempt."
+      },
+      {
+        "id": "cli-repeat", "label": "CLI opt-in only", "technical": "critx-cert repeat --allow-exec",
+        "data": {"kind": "component", "role": "external"},
+        "description": "Use critx-cert repeat --allow-exec with --tool DRIVER=ABS_PATH to run a trusted producer on a verified copy."
+      },
+      {
+        "id": "examine", "label": "Read-only examiner", "technical": "critx_cert::examine",
+        "focal": true,
+        "description": "Resolve the selected views and check the recorded evidence without starting any producer."
+      },
+      {
+        "id": "comparison", "label": "Compare results", "technical": "Recorded vs. fresh",
+        "data": {"kind": "component", "role": "store"},
+        "description": "Recheck the input bindings and compare the selected tool's results with the recorded outcomes."
+      },
+      {
+        "id": "verdicts", "label": "Obligation verdicts", "technical": "critx.examination/1",
+        "data": {"kind": "component", "role": "store"},
+        "description": "Each obligation records its outcome, reason and evidence. No outcome grants certification, domain acceptance or authority to act."
+      }
+    ],
+    "edges": [
+      {"id": "bind-handoffs", "from": "handoffs", "to": "views"},
+      {"id": "bind-observations", "from": "observations", "to": "views"},
+      {"id": "bind-reports", "from": "reports", "to": "views"},
+      {"id": "copy", "from": "views", "to": "cli-repeat", "label": "Verified copy"},
+      {"id": "execute", "from": "cli-repeat", "to": "comparison", "label": "Trusted tool"},
+      {"id": "request", "from": "caller", "to": "examine", "label": "Selection"},
+      {"id": "read", "from": "views", "to": "examine", "label": "Originals"},
+      {"id": "findings", "from": "examine", "to": "verdicts", "label": "No authority"}
+    ]
+  }]
+}

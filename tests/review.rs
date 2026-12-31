@@ -56,7 +56,7 @@ fn positive_exported_review_claims_do_not_authenticate_or_cover_missing_origins(
     .unwrap();
     assert_eq!(
         json!(e.readers),
-        json!([{"id":"critx-protocol","version":"0.3.0","build":"critx-protocol@0.3.0"}])
+        json!([{"id":"critx-protocol","version":"0.4.0","build":"critx-protocol@0.4.0"}])
     );
     assert_ne!(result.claim_mismatches, [] as [&str; 0]);
     for id in result.claim_mismatches {

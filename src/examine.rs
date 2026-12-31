@@ -115,15 +115,24 @@ pub(crate) fn delivery<'v, 'a>(v: &'v BindingViews<'a>) -> ExamResult<&'v Artifa
 fn native_reader(id: &str) -> Option<&'static str> {
     match id {
         FORMAT | assurance_case::FORMAT | assurance_case::FORMAT_V1 => Some("critx-cert"),
-        "critx-native/2" | critx_wire::PROOF_RECEIPT_FORMAT | protocol::review::FORMAT => {
-            Some("critx-protocol")
-        }
+        "critx-native/2"
+        | critx_wire::PROOF_RECEIPT_FORMAT
+        | protocol::review::FORMAT
+        | protocol::equivalence::INSTRUMENTATION_EQUIVALENCE_FORMAT
+        | protocol::measurement::TARGET_MEASUREMENT_FORMAT
+        | crate::add_bundle::FORMAT => Some("critx-protocol"),
         id if capabilities::LIFECYCLE.contains(&id) => Some("critx-protocol"),
         id if crate::measurement::READERS.contains(&id) => Some("regen-core"),
         _ => None,
     }
 }
-pub(crate) fn decode_native(r: &RecordRef, body: &[u8], limits: &Limits) -> ExamResult<()> {
+pub(crate) fn decode_native(
+    r: &RecordRef,
+    body: &[u8],
+    set: &ArtifactSet<'_>,
+    limits: &Limits,
+    nodes: &mut usize,
+) -> ExamResult<()> {
     match r.format.as_str() {
         id if crate::measurement::READERS.contains(&id) => {
             crate::measurement::check(r, body, limits)?;
@@ -156,6 +165,15 @@ pub(crate) fn decode_native(r: &RecordRef, body: &[u8], limits: &Limits) -> Exam
         protocol::review::FORMAT => {
             protocol::review::decode(body, limits)?;
         }
+        protocol::equivalence::INSTRUMENTATION_EQUIVALENCE_FORMAT => {
+            protocol::equivalence::InstrumentationEquivalence::decode_with_limits(body, limits)?;
+        }
+        protocol::measurement::TARGET_MEASUREMENT_FORMAT => {
+            protocol::measurement::TargetMeasurement::decode_with_limits(body, limits)?;
+        }
+        crate::add_bundle::FORMAT => {
+            crate::add_bundle::decode(body, limits, nodes)?;
+        }
         FORMAT => {
             Examination::decode(body, limits)?;
         }
@@ -163,7 +181,9 @@ pub(crate) fn decode_native(r: &RecordRef, body: &[u8], limits: &Limits) -> Exam
             protocol::checks::ProofReceipt::decode(body, limits)?;
         }
         assurance_case::FORMAT | assurance_case::FORMAT_V1 => {
-            let case = assurance_case::examine(r.key.as_str(), body, &|_| None);
+            let case = assurance_case::examine(r.key.as_str(), body, &|k| {
+                Key::parse(k).ok().and_then(|key| set.get(&key).ok())
+            });
             if !case.structure_ok()
                 || critx_wire::parse_bounded_json(body, limits.json)?
                     .get("format")
@@ -492,7 +512,18 @@ fn examine_selected(
     {
         return Err(invalid("/subjects"));
     }
-    let multi = s.subjects.iter().any(|r| r.format == assurance_set::FORMAT);
+    let declaration = s
+        .subjects
+        .iter()
+        .any(|r| crate::declaration::limit(purpose, &r.format).is_some());
+    let recipe = declaration
+        && s.subjects
+            .iter()
+            .any(|r| r.format == protocol::verification::VERIFICATION_RECIPE_FORMAT);
+    let multi = declaration
+        || s.subjects.iter().any(|r| {
+            r.format == assurance_set::FORMAT || crate::add_bundle::selected(purpose, &r.format)
+        });
     if multi {
         if s.subjects.len() != 1 {
             return Err(invalid("/subjects"));
@@ -520,6 +551,8 @@ fn examine_selected(
     let run =
         !s.subjects.is_empty() && s.subjects.iter().all(|r| r.format == protocol::Run::FORMAT);
     for (bad, ptr) in [
+        #[cfg(feature = "db-snapshots")]
+        (declaration && s.database.is_some(), "/database"),
         (!packet && s.as_of.is_some(), "/as_of"),
         (!packet && s.packet_plan.is_some(), "/packet_plan"),
         (!packet && s.packet_profile.is_some(), "/packet_profile"),
@@ -536,7 +569,9 @@ fn examine_selected(
             "/policy",
         ),
         (
-            s.lint_context.is_some() && (!tool || s.preset.as_deref() != Some("lint-ratchet")),
+            !recipe
+                && s.lint_context.is_some()
+                && (!tool || s.preset.as_deref() != Some("lint-ratchet")),
             "/lint_context",
         ),
         (
@@ -552,7 +587,8 @@ fn examine_selected(
             "/preset",
         ),
         (
-            (s.mapping.is_some() || !s.discovery.is_empty() || !s.scan_subjects.is_empty())
+            (s.mapping.is_some()
+                || (!recipe && (!s.discovery.is_empty() || !s.scan_subjects.is_empty())))
                 && (!tool || s.preset.is_none()),
             "/preset",
         ),
@@ -697,6 +733,48 @@ fn examine_selected(
             );
         }
     }
+    if declaration {
+        let [subject] = s.subjects.as_slice() else {
+            return Err(invalid("/subjects"));
+        };
+        // Even a detached declaration cannot replace an existing inventory member.
+        if members
+            .get(&subject.key)
+            .is_some_and(|(b, _)| **b != raw(subject))
+        {
+            return Err(Refusal::new(
+                Code::BindingMismatch,
+                Some(subject.key.clone()),
+                "/subjects",
+            ));
+        }
+        let body = cache.bind(subject, &ViewId::Delivery, set)?;
+        let verified = rows
+            .iter()
+            .filter(|(_, status)| *status == BodyStatus::Match)
+            .map(|(b, _)| (&b.key, b))
+            .collect();
+        let originals = crate::declaration::Originals {
+            subject,
+            inventory: s.inventory.as_ref().ok_or_else(|| invalid("/input"))?,
+            verified: &verified,
+            set,
+            limits,
+        };
+        match subject.format.as_str() {
+            protocol::verification::VERIFICATION_RECIPE_FORMAT => {
+                crate::verification_recipe::examine(body, s, &originals, &mut out)?;
+            }
+            protocol::equivalence::INSTRUMENTATION_EQUIVALENCE_FORMAT => {
+                crate::instrumentation_equivalence::examine(body, &originals, &mut out)?;
+            }
+            protocol::measurement::TARGET_MEASUREMENT_FORMAT => {
+                crate::target_measurement::examine(body, &originals, &mut out)?;
+            }
+            _ => return Err(unavailable(subject)),
+        }
+        return Ok(out);
+    }
     let mut native = BTreeMap::new();
     let mut guidelines_case = None;
     let mut runs = Vec::new();
@@ -725,7 +803,15 @@ fn examine_selected(
         if s.inventory.is_some() && !members.get(&r.key).is_some_and(|(b, _)| **b == raw(r)) {
             return Err(invalid("/subjects"));
         }
-        database::evaluate(r, set, db, s.policy.as_ref(), &s.parameters, &mut out)?;
+        database::evaluate(
+            r,
+            set,
+            db,
+            s.policy.as_ref(),
+            &s.parameters,
+            limits.json,
+            &mut out,
+        )?;
         return Ok(out);
     }
     for r in &s.subjects {
@@ -790,36 +876,56 @@ fn examine_selected(
                     return Err(invalid("/guidelines_case"));
                 }
             }
+            Purpose::Report if tool_report::READERS.contains(&r.format.as_str()) => {
+                let obs = tool_report::read(&r.format, &raw(r), None, set, limits)?;
+                out.reader("critx-cert");
+                if obs.mapped() {
+                    out.reader("regen-formats");
+                }
+                out.options
+                    .entry("reports".into())
+                    .or_insert_with(|| serde_json::json!([]))
+                    .as_array_mut()
+                    .ok_or_else(|| invalid("/options/reports"))?
+                    .push(serde_json::json!({"observations":obs}));
+                out.row("report", r.key.as_str(), Outcome::Pass, "decoded", ev());
+            }
             Purpose::Test | Purpose::Assess
                 if tool_report::READERS.contains(&r.format.as_str()) =>
             {
                 let preset = s.preset.as_deref().ok_or_else(|| invalid("/preset"))?;
-                let obs =
-                    match tool_report::read(&r.format, &raw(r), s.mapping.as_ref(), set, limits) {
-                        Ok(o) => o,
-                        Err(e @ tool_report::ReadError::Mapping(_)) => {
-                            let error = e.record(&mut out);
+                let obs = match tool_report::read_scoped(
+                    &r.format,
+                    &raw(r),
+                    s.mapping.as_ref(),
+                    set,
+                    limits,
+                    &s.scan_subjects,
+                ) {
+                    Ok(o) => o,
+                    Err(e @ tool_report::ReadError::Mapping(_)) => {
+                        let error = e.record(&mut out);
+                        out.row(
+                            "mapped-report",
+                            r.key.as_str(),
+                            Outcome::Fail,
+                            reason(error, limits),
+                            ev(),
+                        );
+                        for b in &s.scan_subjects {
                             out.row(
-                                "mapped-report",
-                                r.key.as_str(),
-                                Outcome::Fail,
-                                reason(error, limits),
-                                ev(),
+                                preset,
+                                b.key.as_str(),
+                                Outcome::Unknown,
+                                "report_not_read",
+                                vec![],
                             );
-                            for b in &s.scan_subjects {
-                                out.row(
-                                    preset,
-                                    b.key.as_str(),
-                                    Outcome::Unknown,
-                                    "report_not_read",
-                                    vec![],
-                                );
-                            }
-                            native.insert(r.key.to_string(), (false, None));
-                            continue;
                         }
-                        Err(e) => return Err(e.into()),
-                    };
+                        native.insert(r.key.to_string(), (false, None));
+                        continue;
+                    }
+                    Err(e) => return Err(e.into()),
+                };
                 if let Some(context) = &s.lint_context {
                     lints::compare(context, &obs, None, set, limits, &mut out)?;
                 } else if s.preset.as_deref() == Some("lint-ratchet") {
@@ -885,8 +991,10 @@ fn examine_selected(
                             .iter()
                             .all(|o| !o.required || o.outcome == Outcome::Pass)
                         && rows.iter().any(|o| {
-                            matches!(o.criterion.as_str(), "no-error-findings" | "test-member")
-                                && o.outcome == Outcome::Pass
+                            matches!(
+                                o.criterion.as_str(),
+                                "no-error-findings" | "test-member" | "lint-ratchet"
+                            ) && o.outcome == Outcome::Pass
                         })
                     {
                         Outcome::Pass
@@ -898,6 +1006,23 @@ fn examine_selected(
                 if purpose != Purpose::Verify {
                     runs.push((r, run));
                 }
+            }
+            Purpose::Report | Purpose::Verify
+                if crate::workload::READERS.contains(&r.format.as_str()) =>
+            {
+                crate::workload::examine(r, body, &members, limits, &mut out)?;
+            }
+            Purpose::Report | Purpose::Verify if r.format == crate::sbom::FORMAT => {
+                crate::sbom::examine(r, body, limits, &mut out)?;
+            }
+            Purpose::Test | Purpose::Report | Purpose::Verify if r.format == crate::otr::FORMAT => {
+                crate::otr::examine(r, body, limits, &mut out)?;
+            }
+            Purpose::Verify if r.format == crate::coverage::FORMAT => {
+                crate::coverage::examine(r, body, &members, limits, &mut out)?;
+            }
+            Purpose::Verify if r.format == crate::requirement_trace::FORMAT => {
+                crate::requirement_trace::examine(r, body, &members, set, limits, &mut out)?;
             }
             Purpose::Report | Purpose::Assess => {
                 let decoded = cache.native(r, &ViewId::Delivery, set, limits);
@@ -926,6 +1051,17 @@ fn examine_selected(
                     decoded.map_or_else(|e| reason(e, limits), |()| "typed structure".into()),
                     ev(),
                 );
+            }
+            _ if crate::add_bundle::selected(purpose, &r.format) => {
+                crate::add_bundle::examine(
+                    r,
+                    body,
+                    set,
+                    &members,
+                    limits,
+                    &mut cache.nodes,
+                    &mut out,
+                )?;
             }
             Purpose::Analyze | Purpose::Verify | Purpose::Validate
                 if r.format == assurance_set::FORMAT =>
@@ -963,7 +1099,9 @@ fn examine_selected(
                         else {
                             return Err(invalid("/results"));
                         };
-                        for key in analysis::decision_support(&d, views, limits, cache, &mut out)? {
+                        for key in analysis::decision_support(
+                            &d, views, &members, limits, cache, &mut out,
+                        )? {
                             examined.insert((edge.source.clone(), key));
                         }
                     }
@@ -1113,12 +1251,7 @@ fn examine_selected(
                         &mut out,
                     )?;
                 } else {
-                    let case = assurance_case::examine(r.key.as_str(), body, &|k| {
-                        let key = Key::parse(k).ok()?;
-                        let (b, _) = members.get(&key)?;
-                        set.bind_bytes(b).ok()
-                    });
-                    case.record(r, &mut out, true);
+                    assurance_set::standalone(r, body, &members)?.record(r, &mut out, true);
                 }
             }
             #[cfg(feature = "review-graph")]
@@ -1159,25 +1292,45 @@ fn examine_selected(
             }
             #[cfg(feature = "transformation-receipts")]
             Purpose::Verify if r.format == transformation::INPUT_FORMAT => {
-                let m = transformation::Manifest::parse(body, std::path::Path::new(r.key.as_str()))
-                    .map_err(|error| {
-                        let code = match error {
-                            crate::CertError::BoundExceeded { .. } => Code::Limit,
-                            _ => Code::MalformedInput,
-                        };
-                        Refusal::new(code, Some(r.key.clone()), "/transformation")
-                    })?;
-                transformation::compare(r, set, &m, &mut out)?;
+                if body.len() > transformation::MAX_MANIFEST_BYTES {
+                    return Err(Refusal::new(
+                        Code::Limit,
+                        Some(r.key.clone()),
+                        "/transformation",
+                    ));
+                }
+                let value = critx_wire::parse_bounded_json(body, limits.json).map_err(|error| {
+                    let mut refusal = Refusal::from(error);
+                    refusal.key = Some(r.key.clone());
+                    if refusal.code != Code::Limit {
+                        refusal.pointer = "/transformation".into();
+                    }
+                    refusal
+                })?;
+                let m = transformation::Manifest::admit(
+                    value,
+                    body.len(),
+                    std::path::Path::new(r.key.as_str()),
+                )
+                .map_err(|error| {
+                    let code = match error {
+                        crate::CertError::BoundExceeded { .. } => Code::Limit,
+                        _ => Code::MalformedInput,
+                    };
+                    Refusal::new(code, Some(r.key.clone()), "/transformation")
+                })?;
+                transformation::compare(r, set, &m, limits.json, &mut out)?;
             }
             #[cfg(feature = "archive")]
             Purpose::Verify if r.format == "archive" => {
                 out.reader("critx-cert");
                 let inv = archive::inspect_archive(body).map_err(|error| {
-                    let pointer = match error {
-                        crate::CertError::Archive { pointer } => pointer,
-                        _ => "/archive".into(),
+                    let (code, pointer) = match error {
+                        crate::CertError::ArchiveLimit { pointer } => (Code::Limit, pointer),
+                        crate::CertError::Archive { pointer } => (Code::MalformedInput, pointer),
+                        _ => (Code::MalformedInput, "/archive".into()),
                     };
-                    Refusal::new(Code::MalformedInput, Some(r.key.clone()), pointer)
+                    Refusal::new(code, Some(r.key.clone()), pointer)
                 })?;
                 out.row(
                     "archive",
@@ -1186,8 +1339,11 @@ fn examine_selected(
                     "bounded archive; not restored",
                     ev(),
                 );
+                let mut missing: std::collections::BTreeSet<_> = members.keys().copied().collect();
+                missing.remove(&r.key);
                 for m in inv.members {
                     let key = Key::parse(&m.path)?;
+                    missing.remove(&key);
                     let expected = members.get(&key);
                     let outcome = expected.map_or(Outcome::NotChecked, |(b, _)| {
                         if b.byte_len == m.bytes
@@ -1209,6 +1365,15 @@ fn examine_selected(
                         .last_mut()
                         .ok_or_else(|| invalid("/obligations"))?
                         .required = expected.is_some();
+                }
+                for key in missing {
+                    out.row(
+                        "member",
+                        key.as_str(),
+                        Outcome::Fail,
+                        "missing_member",
+                        ev(),
+                    );
                 }
             }
             Purpose::Test | Purpose::Analyze if r.format == protocol::Run::FORMAT => {

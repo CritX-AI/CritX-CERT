@@ -3,9 +3,10 @@ use crate::examine::{invalid, unavailable};
 use crate::{
     ArtifactSet, Basis, BindingViews, Bytes, Code, ExamResult, Examination, Expected, FORMAT,
     FrozenCheck, Key, Limits, Outcome, RecordRef, Refusal, Selection, ViewId, examine, raw,
+    reference,
 };
 #[cfg(test)]
-use crate::{Purpose, SealedArtifact, reference};
+use crate::{Purpose, SealedArtifact};
 use critx_protocol as p;
 use p::review::route::{NoWitness, route_witnesses};
 use p::review::{Action, Resolution};
@@ -366,6 +367,47 @@ fn advisory(
     });
 }
 
+// Memoize shared resolution tails. The protocol admits only acyclic
+// chains. Mark a pending tail before following it to bound the walk.
+pub(crate) fn disposition_roots(
+    review: &p::review::Review,
+) -> BTreeMap<&str, &p::review::Disposition> {
+    let by_id: BTreeMap<_, _> = review
+        .dispositions
+        .iter()
+        .map(|d| (d.id.as_str(), d))
+        .collect();
+    let mut roots = BTreeMap::new();
+    for start in &review.dispositions {
+        let mut current = start;
+        let mut path = Vec::new();
+        loop {
+            if let Some(&known) = roots.get(current.id.as_str()) {
+                current = known;
+                break;
+            }
+            let Action::Resolve {
+                support: Resolution::Disposition(id),
+                ..
+            } = &current.action
+            else {
+                break;
+            };
+            let Some(&next) = by_id.get(id.as_str()) else {
+                break;
+            };
+            roots.insert(current.id.as_str(), current);
+            path.push(current.id.as_str());
+            current = next;
+        }
+        for id in path {
+            roots.insert(id, current);
+        }
+        roots.insert(start.id.as_str(), current);
+    }
+    roots
+}
+
 fn review_findings(
     r: &RecordRef,
     review: &p::review::Review,
@@ -377,27 +419,18 @@ fn review_findings(
     let closed = p::review::closed_remarks(c, |a, b| {
         a.text == b.text && a.kind == b.kind && a.criterion == b.criterion && a.anchor == b.anchor
     });
-    let dispositions: BTreeMap<_, _> = review
-        .dispositions
-        .iter()
-        .map(|d| (d.id.as_str(), d))
-        .collect();
+    let roots = disposition_roots(review);
+    let mut by_remark = BTreeMap::new();
+    for d in &review.dispositions {
+        by_remark.entry(d.remark.as_str()).or_insert(d);
+    }
+    let evidence: BTreeMap<_, _> = review.evidence.iter().map(|e| (e.key(), e)).collect();
     for m in &review.remarks {
-        let disposition = review.dispositions.iter().find(|d| d.remark == m.id);
+        let disposition = by_remark.get(m.id.as_str()).copied();
         let is_closed = closed.contains(m.id.as_str());
-        let mut root = disposition;
-        while let Some(p::review::Disposition {
-            action:
-                Action::Resolve {
-                    support: Resolution::Disposition(id),
-                    ..
-                },
-            ..
-        }) = root
-        {
-            root = dispositions.get(id.as_str()).copied();
-        }
-        let rejection = root.filter(|d| matches!(d.action, Action::Reject { .. }));
+        let rejection = disposition
+            .and_then(|d| roots.get(d.id.as_str()).copied())
+            .filter(|d| matches!(d.action, Action::Reject { .. }));
         let entitled = rejection.is_none_or(|d| {
             review
                 .origins
@@ -417,7 +450,7 @@ fn review_findings(
         });
         let mut ev = vec![raw(r)];
         for key in &m.evidence {
-            if let Some(e) = review.evidence.iter().find(|e| e.key() == key) {
+            if let Some(&e) = evidence.get(key) {
                 let b = match e {
                     p::review::Evidence::Record(r) => raw(r),
                     p::review::Evidence::Raw(b) => b.clone(),
@@ -473,6 +506,21 @@ fn review_findings(
         });
     }
 }
+pub(crate) fn proof_bindings(
+    p: &p::checks::ProofReceipt,
+) -> impl Iterator<Item = &p::checks::ArtifactBinding> {
+    std::iter::once(&p.statement)
+        .chain(&p.model)
+        .chain(&p.assumptions)
+        .chain(&p.inputs)
+        .chain(&p.outputs)
+        .chain(&p.logs)
+        .chain([&p.tool.executable, &p.execution.environment])
+        .chain(&p.execution.receipt)
+        .chain(&p.execution.observation)
+        .chain(&p.execution.bounds)
+}
+
 pub(crate) fn proof(
     r: &RecordRef,
     body: &[u8],
@@ -488,17 +536,7 @@ pub(crate) fn proof(
         .filter(|(_, s)| *s == BodyStatus::Match)
         .map(|(b, _)| ((b.byte_len, b.sha256.as_str()), b))
         .collect();
-    for b in std::iter::once(&p.statement)
-        .chain(&p.model)
-        .chain(&p.assumptions)
-        .chain(&p.inputs)
-        .chain(&p.outputs)
-        .chain(&p.logs)
-        .chain([&p.tool.executable, &p.execution.environment])
-        .chain(&p.execution.receipt)
-        .chain(&p.execution.observation)
-        .chain(&p.execution.bounds)
-    {
+    for b in proof_bindings(&p) {
         let matched = by_digest.get(&(b.bytes, b.digest.as_str().trim_start_matches("sha256:")));
         out.row(
             "proof-binding",
@@ -611,10 +649,16 @@ type Citation = (Key, critx_wire::Sha256Hex, u64);
 fn citation(rr: &RecordRef) -> Citation {
     (rr.key.clone(), rr.sha256.clone(), rr.byte_len)
 }
-type IndexedRows = BTreeMap<(String, String, critx_wire::Sha256Hex), bool>;
+type IndexedRows = BTreeMap<(String, String, critx_wire::Sha256Hex), Option<Vec<Bytes>>>;
+type Members<'a> = BTreeMap<&'a Key, (&'a Bytes, critx_wire::BodyStatus)>;
+struct IndexedExam {
+    policy: Option<RecordRef>,
+    profile: Option<RecordRef>,
+    rows: IndexedRows,
+}
 #[derive(Default)]
 pub(crate) struct SupportCache {
-    exams: BTreeMap<Citation, Option<(Option<RecordRef>, IndexedRows)>>,
+    exams: BTreeMap<Citation, Option<IndexedExam>>,
     records: BTreeMap<Citation, Rc<p::Record>>,
     inventories: BTreeMap<Citation, Rc<BTreeMap<Key, Bytes>>>,
     input_identities: BTreeMap<Citation, critx_wire::Sha256Hex>,
@@ -706,7 +750,7 @@ impl SupportCache {
             self.record(r, view, set, limits).map(|_| ())
         } else {
             self.spend_bytes(r, r.byte_len)?;
-            examine::decode_native(r, body, limits)
+            examine::decode_native(r, body, set, limits, &mut self.nodes)
         };
         let result = result.map_err(|e| examine::bound_location(e, limits.artifacts.max_key_bytes));
         self.native_results.insert(key, result.clone());
@@ -818,6 +862,119 @@ fn check_hash(c: &FrozenCheck) -> ExamResult<critx_wire::Sha256Hex> {
         c,
     )?))
 }
+fn policy_sha256(
+    pin: &Bytes,
+    view: &ViewId,
+    views: &BindingViews<'_>,
+    cache: &mut SupportCache,
+    limits: &Limits,
+) -> ExamResult<Option<critx_wire::Sha256Hex>> {
+    let Some(set) = views.sets.get(view) else {
+        return Ok(None);
+    };
+    if set.get(&pin.key).is_err() {
+        return Ok(None);
+    }
+    let body = match cache.bind(&reference(pin, "bytes"), view, set) {
+        Ok(body) => body,
+        Err(e) if e.code == Code::Limit => return Err(e),
+        Err(_) => return Ok(None),
+    };
+    let lock = match critx_wire::parse_bounded_json_with_budget(body, limits.json, &mut cache.nodes)
+    {
+        Ok(lock) => lock,
+        Err(error) => {
+            let error = Refusal::from(error);
+            return if error.code == Code::Limit {
+                Err(error)
+            } else {
+                Ok(None)
+            };
+        }
+    };
+    Ok(lock
+        .get("policy_sha256")
+        .and_then(serde_json::Value::as_str)
+        .and_then(|sha| critx_wire::Sha256Hex::parse(sha).ok()))
+}
+
+// The attempt's plan selects its own normative slot. A different file at the
+// current plan's path cannot replace a missing historical input.
+fn current_run_lock(
+    (key, run): (&Key, &p::Run),
+    (decision, target): (&p::Decision, &p::Plan),
+    current: Option<&critx_wire::Sha256Hex>,
+    entries: &BTreeMap<Key, Bytes>,
+    views: &BindingViews<'_>,
+    cache: &mut SupportCache,
+    limits: &Limits,
+) -> ExamResult<Option<Key>> {
+    let (Some(plan), Some(current)) = (&run.plan, current) else {
+        return Ok(None);
+    };
+    if run.selection.is_none() {
+        return Ok(None);
+    }
+    let historical;
+    let context = if plan == &decision.plan {
+        &target.context
+    } else {
+        let view = ViewId::Attempt(key.clone());
+        let Some(attempt) = views.sets.get(&view) else {
+            return Ok(None);
+        };
+        historical = cache.record(plan, &view, attempt, limits)?;
+        let p::Record::Plan(previous) = historical.as_ref() else {
+            return Err(invalid("/plan"));
+        };
+        &previous.context
+    };
+    let pin = &context.guidelines;
+    if context.profile != target.context.profile || entries.get(&pin.key) != Some(pin) {
+        return Ok(None);
+    }
+    let (view, _) = input_set(views, key)?;
+    Ok(
+        (policy_sha256(pin, view, views, cache, limits)?.as_ref() == Some(current))
+            .then(|| pin.key.clone()),
+    )
+}
+
+fn verifier_inputs_current(
+    c: &p::Criterion,
+    plan: &p::Plan,
+    run: &p::Run,
+    lock_key: &Key,
+    entries: &BTreeMap<Key, Bytes>,
+    snapshot: &BTreeMap<Key, Bytes>,
+) -> bool {
+    if let Some(run_profile) = entries.get(&plan.context.profile.key)
+        && run_profile != &raw(&plan.context.profile)
+    {
+        return false;
+    }
+    for (key, run_entry) in entries {
+        let is_subject = key == &c.subject
+            || run
+                .selection
+                .as_ref()
+                .is_some_and(|sel| sel.subjects.values().flatten().any(|s| s == key));
+        if is_subject {
+            continue;
+        }
+        let Some(snap_entry) = snapshot.get(key) else {
+            continue;
+        };
+        if run_entry == snap_entry {
+            continue;
+        }
+        if key == lock_key && snap_entry == &plan.context.guidelines {
+            continue;
+        }
+        return false;
+    }
+    true
+}
 #[expect(
     clippy::too_many_lines,
     reason = "baseline site (ci/lint-sites.toml): checks the complete decision denominator in plan order against its cited evidence."
@@ -825,6 +982,7 @@ fn check_hash(c: &FrozenCheck) -> ExamResult<critx_wire::Sha256Hex> {
 pub(crate) fn decision_support(
     d: &p::Decision,
     views: &BindingViews<'_>,
+    members: &Members<'_>,
     limits: &Limits,
     cache: &mut SupportCache,
     out: &mut Examination,
@@ -835,6 +993,13 @@ pub(crate) fn decision_support(
         return Err(invalid("/plan"));
     };
     let snapshot = cache.inventory(&d.snapshot, Some(&ViewId::Delivery), set, limits)?;
+    let current = policy_sha256(
+        &plan.context.guidelines,
+        &ViewId::Baseline(d.plan.key.clone()),
+        views,
+        cache,
+        limits,
+    )?;
     let mut attempts = BTreeMap::new();
     let mut examined = BTreeSet::new();
     for result in d
@@ -876,17 +1041,25 @@ pub(crate) fn decision_support(
                     let mut rows = IndexedRows::new();
                     for row in e.obligations.into_iter().filter(|r| r.required) {
                         if let Some(i) = row.check {
-                            *rows
+                            let evidence = rows
                                 .entry((
                                     row.criterion,
                                     row.target,
                                     hashes.get(i).ok_or_else(|| invalid("/checks"))?.clone(),
                                 ))
-                                .or_insert(true) &=
-                                row.outcome == Outcome::Pass && !row.evidence.is_empty();
+                                .or_insert_with(|| Some(Vec::new()));
+                            if row.outcome != Outcome::Pass || row.evidence.is_empty() {
+                                *evidence = None;
+                            } else if let Some(pins) = evidence {
+                                pins.extend(row.evidence);
+                            }
                         }
                     }
-                    Some((e.policy, rows))
+                    Some(IndexedExam {
+                        policy: e.policy,
+                        profile: e.profile,
+                        rows,
+                    })
                 } else {
                     None
                 };
@@ -902,7 +1075,16 @@ pub(crate) fn decision_support(
                 };
                 let (view, inputs) = input_set(views, &rr.key)?;
                 let entries = cache.inventory(&run.inputs, Some(view), inputs, limits)?;
-                slot.insert((record, entries));
+                let lock_key = current_run_lock(
+                    (&rr.key, run),
+                    (d, plan),
+                    current.as_ref(),
+                    &entries,
+                    views,
+                    cache,
+                    limits,
+                )?;
+                slot.insert((record, entries, lock_key));
             }
         }
     }
@@ -954,7 +1136,7 @@ pub(crate) fn decision_support(
         for check in &c.checks {
             for target in targets(c) {
                 let mut matched = false;
-                for (rr, (record, entries)) in &runs {
+                for (rr, (record, entries, lock_key)) in &runs {
                     let p::Record::Run(run) = record.as_ref() else {
                         return Err(invalid("/support"));
                     };
@@ -973,14 +1155,44 @@ pub(crate) fn decision_support(
                     }
                     matched = true;
                     let index = (c.id.clone(), target.to_owned(), check_hash(&frozen)?);
-                    let supported = run.outcome == p::Outcome::Completed
-                        && !exams.is_empty()
-                        && exams.iter().all(|(_, e)| {
-                            e.as_ref().is_some_and(|(policy, rows)| {
-                                policy.as_ref() == Some(&check.policy)
-                                    && rows.get(&index) == Some(&true)
+                    let mut supported = run.outcome == p::Outcome::Completed
+                        && lock_key.as_ref().is_some_and(|key| {
+                            verifier_inputs_current(c, plan, run, key, entries, &snapshot)
+                        })
+                        && !exams.is_empty();
+                    for (_, exam) in &exams {
+                        let Some(pins) = exam
+                            .as_ref()
+                            .filter(|e| {
+                                e.policy.as_ref() == Some(&check.policy)
+                                    && e.profile
+                                        .as_ref()
+                                        .is_none_or(|prof| prof == &plan.context.profile)
                             })
+                            .and_then(|e| e.rows.get(&index))
+                            .and_then(Option::as_ref)
+                        else {
+                            supported = false;
+                            break;
+                        };
+                        cache.nodes = cache
+                            .nodes
+                            .checked_sub(pins.len())
+                            .ok_or_else(|| Refusal::new(Code::Limit, None, "/support/evidence"))?;
+                        // Protocol has bound the decision snapshot and this run's
+                        // inputs. Other delivery originals need a matching audit row.
+                        supported &= pins.iter().all(|pin| {
+                            if let Some(bound) = snapshot.get(&pin.key) {
+                                bound == pin
+                            } else if let Some(bound) = entries.get(&pin.key) {
+                                bound == pin
+                            } else {
+                                members.get(&pin.key).is_some_and(|(b, status)| {
+                                    *b == pin && *status == critx_wire::BodyStatus::Match
+                                })
+                            }
                         });
+                    }
                     let i = out.check_index(frozen);
                     out.row(
                         &c.id,
@@ -1106,7 +1318,7 @@ pub(crate) fn runs(
                         let i = out.check_index(frozen);
                         let evaluated = preset == Some(check.predicate.as_str())
                             && predicates.contains_key(&r.key)
-                            && (preset != Some("no-error-findings")
+                            && (!matches!(preset, Some("no-error-findings" | "lint-ratchet"))
                                 || sel
                                     .and_then(|s| s.scan_subjects.as_ref())
                                     .is_some_and(|keys| keys.contains(&c.subject)))
@@ -1440,11 +1652,27 @@ fn repeated_decision_support_binds_once_and_spends_its_allowance() {
     decision.results.get_mut("AC-1").unwrap().support = vec![rr.clone(); n];
     let mut cache = SupportCache::new(&limits);
     let mut out = Examination::new(Purpose::Validate);
-    decision_support(&decision, &views, &limits, &mut cache, &mut out).unwrap();
+    decision_support(
+        &decision,
+        &views,
+        &Members::new(),
+        &limits,
+        &mut cache,
+        &mut out,
+    )
+    .unwrap();
     // Delivery plan, snapshot and run, plus the attempt's input inventory.
     assert_eq!(cache.binds, 4);
     cache.nodes = n - 1;
-    let err = decision_support(&decision, &views, &limits, &mut cache, &mut out).unwrap_err();
+    let err = decision_support(
+        &decision,
+        &views,
+        &Members::new(),
+        &limits,
+        &mut cache,
+        &mut out,
+    )
+    .unwrap_err();
     assert_eq!((err.code, err.pointer.as_str()), (Code::Limit, "/support"));
     assert_eq!(cache.binds, 4);
     // The census still binds the plan in the attempt view, but reuses both projections.

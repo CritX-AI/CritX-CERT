@@ -135,7 +135,7 @@ pub fn empty_golden() -> Vec<u8> {
     let golden = include_str!("../fixtures/empty/examination.json");
     golden
         .replace(
-            "critx-cert@0.2.0",
+            "critx-cert@0.3.0",
             concat!(
                 "critx-cert@",
                 env!("CARGO_PKG_VERSION"),

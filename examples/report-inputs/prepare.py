@@ -54,6 +54,15 @@ def prepare(root, guidelines=None):
     scan['proof.json']=encoded(payload)
     scan['suite.xml'] = b'<testsuites tests="1"><testsuite name="A" tests="1"><testcase name="tests::parse" classname="A"><flakyFailure/></testcase></testsuite></testsuites>'
     scan['list.json'] = encoded({'rust-suites': {b: {'binary-id': b, 'status': 'listed', 'testcases':{'tests::parse':{'filter-match':{'status':'matches'}}}} for b in 'AB'}})
+    scan['discovery.json'] = encoded({
+        'format': 'critx.test-discovery/1', 'producer': 'fixture-runner',
+        'suites': [
+            {'suite': 'A', 'status': 'listed', 'cases': [
+                {'classname': 'A', 'name': 'tests::parse', 'ignored': False}
+            ]},
+            {'suite': 'B', 'status': 'skipped', 'cases': []}
+        ]
+    })
     save(root/'reports',scan)
 
     fixtures = here.parent.parent/'tests'/'fixtures'/'lifecycle'

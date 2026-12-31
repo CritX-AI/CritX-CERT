@@ -187,3 +187,50 @@ fn closed_peer_output_is_not_a_successful_session() {
     assert!(error.contains("stdout") && error.contains("discard"));
     assert_eq!(error.lines().count(), 1);
 }
+
+#[test]
+fn inline_size_refusal_and_requested_presentation() {
+    let mut r = json!({"operation":"audit","entry":"inventory.json","artifacts":[
+        {"path":"inventory.json","content":include_str!("fixtures/empty/inventory.json")}
+    ]});
+    for format in ["text", "junit"] {
+        r["options"] = json!({"format":format});
+        let (code, b) = mcp::evaluate(serde_json::from_value(r.clone()).unwrap(), None);
+        assert_eq!(code, 0);
+        let text = String::from_utf8(b).unwrap();
+        assert!(!text.starts_with('{'));
+        assert_eq!(text.contains("<testsuite"), format == "junit");
+    }
+    r["artifacts"][0] =
+        json!({"path":"inventory.json","content_base64":"A".repeat(6 * 1024 * 1024 + 1)});
+    let (code, b) = mcp::evaluate(serde_json::from_value(r).unwrap(), None);
+    assert_eq!(code, 2);
+    let error: critx_cert::Refusal = serde_json::from_slice(&b).unwrap();
+    assert_eq!(error.code, critx_cert::Code::Limit);
+    assert_eq!(error.pointer, "/artifacts");
+}
+
+/// Verifies: AC-14-1
+#[test]
+fn oversized_unterminated_request_fails_closed() {
+    let mut child = Command::new(SERVER)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(&vec![b' '; 8 * 1024 * 1024 + 1])
+        .unwrap();
+    let result = child.wait_with_output().unwrap();
+    assert_eq!(result.status.code(), Some(2));
+    assert_eq!(result.stdout.as_slice(), b"");
+    assert!(
+        String::from_utf8(result.stderr)
+            .unwrap()
+            .contains("8388608")
+    );
+}

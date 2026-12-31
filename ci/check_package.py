@@ -28,9 +28,12 @@ def sibling_config(siblings_dir):
     return "\n".join(lines) + "\n"
 
 
-def unpack(archive, directory):
+def unpack(archive, directory, *, vcs=True):
     tracked = subprocess.check_output(["git", "ls-files", "-z", "--", *TREES], cwd=ROOT)
     expected = FILES | set(tracked.decode("utf-8").split("\0")[:-1])
+    if not vcs:
+        # A git archive has no .git directory for Cargo to identify a checkout.
+        expected.remove(".cargo_vcs_info.json")
     with tarfile.open(archive, "r:gz") as package:
         members = package.getmembers()
         paths = {m.name.removeprefix(archive.stem + "/") for m in members}
@@ -46,12 +49,12 @@ def unpack(archive, directory):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--siblings-dir", type=Path, default=ROOT.parent,
-                        help="directory containing critx-foundation and regen (default: repository parent)")
+                        help="directory containing critx-foundation and ReGen (default: repository parent)")
     siblings_dir = parser.parse_args().siblings_dir.resolve()
-    for sibling in ("critx-foundation", "regen"):
+    for sibling in ("critx-foundation", "ReGen"):
         manifest = siblings_dir / sibling / "Cargo.toml"
         if not manifest.is_file():
-            parser.error(f"missing {manifest}; pass --siblings-dir with both critx-foundation and regen")
+            parser.error(f"missing {manifest}; pass --siblings-dir with both critx-foundation and ReGen")
 
     with tempfile.TemporaryDirectory(prefix="cert-package-") as tmp:
         directory = Path(tmp)

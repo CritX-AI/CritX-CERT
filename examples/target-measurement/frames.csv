@@ -1,0 +1,7 @@
+sequence,timestamp_us,skew_us,age_us,phase
+1,100000,0.00,1120,steady
+2,105000,0.25,1178,steady
+3,110000,0.50,1195,steady
+4,115000,-3.50,2000,"restart, first frame"
+5,120000,-3.25,1375,recovered
+6,125000,-3.00,1211,recovered

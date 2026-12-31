@@ -9,6 +9,7 @@ use critx_wire::{
     },
 };
 use serde_json::Value;
+use std::collections::{BTreeMap, BTreeSet};
 fn number<T: PartialEq>(all: &[T], v: &T) -> u32 {
     all.iter()
         .position(|x| x == v)
@@ -43,17 +44,12 @@ pub(crate) enum RuleOutcome {
 
 /// Texts as numbers: equal text, equal number.
 #[derive(Default)]
-struct Numbers(Vec<String>);
+struct Numbers(BTreeMap<String, u32>);
 
 impl Numbers {
     fn of(&mut self, text: &str) -> u32 {
-        let index = if let Some(index) = self.0.iter().position(|known| known == text) {
-            index
-        } else {
-            self.0.push(text.to_owned());
-            self.0.len() - 1
-        };
-        u32::try_from(index).unwrap_or(u32::MAX)
+        let next = u32::try_from(self.0.len()).unwrap_or(u32::MAX);
+        *self.0.entry(text.to_owned()).or_insert(next)
     }
 }
 
@@ -155,12 +151,56 @@ pub(crate) fn rule_outcome(
             verified: signed.verified,
         })
         .collect();
-    if attest::met(&kernel_pins, &kernel_rule, as_of, &attestations) {
+    if quorum(&kernel_pins, &kernel_rule, as_of, &attestations) {
         RuleOutcome::Met
     } else {
         RuleOutcome::Unmet
     }
 }
+// Group by signer before calling the recorded kernel. A pin cannot
+// affect another signer. Keep all roles for separation checks, and
+// count only the first qualifying attestation of each signer.
+fn quorum(
+    pins: &[attest::Pin],
+    rule: &attest::Rule<'_>,
+    as_of: u64,
+    signed: &[attest::Attestation<'_>],
+) -> bool {
+    let apart: BTreeSet<_> = rule.apart.iter().copied().collect();
+    let mut blocked = BTreeSet::new();
+    let mut eligible = BTreeMap::new();
+    for pin in pins {
+        if apart.contains(&pin.role) {
+            blocked.insert(pin.signer);
+        }
+        if pin.role == rule.role && (!rule.person || pin.person) {
+            eligible.insert(pin.signer, pin);
+        }
+    }
+    // Separation was checked over all pins, even those for other roles.
+    let one = attest::Rule {
+        min_signers: 1,
+        apart: &[],
+        ..*rule
+    };
+    let mut counted = 0;
+    for statement in signed {
+        if !blocked.contains(&statement.signer)
+            && let Some(&pin) = eligible.get(&statement.signer)
+            && attest::met(
+                std::slice::from_ref(pin),
+                &one,
+                as_of,
+                std::slice::from_ref(statement),
+            )
+        {
+            eligible.remove(&statement.signer);
+            counted += 1;
+        }
+    }
+    rule.min_signers > 0 && counted >= rule.min_signers
+}
+
 #[derive(Debug, PartialEq)]
 pub(crate) enum Verdict {
     NotChecked(&'static str),
@@ -171,6 +211,7 @@ pub(crate) fn attestation_verified(
     sources: &AttestationSources<'_>,
     attestation: &Attestation,
     pins: Option<&TrustPins>,
+    json: critx_wire::JsonLimits,
 ) -> Verdict {
     let (Some(_), Some(_)) = (&attestation.bundle, &attestation.receipt) else {
         return Verdict::NotChecked("no_receipt");
@@ -179,14 +220,14 @@ pub(crate) fn attestation_verified(
     let Some(bundle_bytes) = sources.bundle else {
         return Verdict::Fail("bundle_unavailable");
     };
-    let Ok((manifest, artifacts)) = carrier::signed_release(bundle_bytes) else {
+    let Ok(manifest) = critx_wire::parse_bounded_json(bundle_bytes, json) else {
         return Verdict::Fail("bundle_not_a_signed_release");
     };
-    let listed = |subject: &OccurrenceRef| {
-        artifacts
-            .iter()
-            .any(|artifact| artifact.sha256 == subject.sha256)
+    let Ok(artifacts) = carrier::signed_release(&manifest) else {
+        return Verdict::Fail("bundle_not_a_signed_release");
     };
+    let digests: BTreeSet<_> = artifacts.iter().map(|a| a.sha256.as_str()).collect();
+    let listed = |subject: &OccurrenceRef| digests.contains(subject.sha256.as_str());
     if !attestation.subjects.iter().all(listed) {
         return Verdict::Fail("subject_not_in_bundle");
     }
@@ -194,9 +235,7 @@ pub(crate) fn attestation_verified(
     let Some(receipt_bytes) = sources.receipt else {
         return Verdict::Fail("receipt_unavailable");
     };
-    let Ok(receipt) =
-        critx_wire::parse_bounded_json(receipt_bytes, critx_wire::JsonLimits::default())
-    else {
+    let Ok(receipt) = critx_wire::parse_bounded_json(receipt_bytes, json) else {
         return Verdict::Fail("receipt_not_a_verification");
     };
     let result = receipt.get("result");
@@ -240,5 +279,58 @@ pub(crate) fn attestation_verified(
         }
         Some(pins) if pins.names(&attestation.signer.id) => Verdict::Pass,
         Some(_) => Verdict::Fail("signer_not_pinned"),
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn duplicate_signatures_and_separated_roles_preserve_the_kernel_quorum() {
+    let subject = attest::Subject {
+        id: 1,
+        digest: Sha256 { high: 1, low: 2 },
+    };
+    let pin = |signer, role, person| attest::Pin {
+        signer,
+        role,
+        person,
+    };
+    let pins = [
+        pin(1, 1, true),
+        pin(2, 1, true),
+        pin(2, 2, true),
+        pin(3, 1, false),
+        pin(4, 1, true),
+    ];
+    let signed = [1, 1, 2, 3, 4].map(|signer| attest::Attestation {
+        id: signer,
+        signer,
+        statement: 1,
+        result: None,
+        subjects: std::slice::from_ref(&subject),
+        action: None,
+        not_before: 1,
+        expires: None,
+        verified: true,
+    });
+    for min_signers in 0..=4 {
+        let rule = attest::Rule {
+            statement: 1,
+            result: None,
+            subject,
+            action: None,
+            role: 1,
+            min_signers,
+            verified: true,
+            person: true,
+            apart: &[2],
+        };
+        assert_eq!(
+            quorum(&pins, &rule, 1, &signed),
+            matches!(min_signers, 1 | 2)
+        );
+        assert_eq!(
+            quorum(&pins, &rule, 1, &signed),
+            attest::met(&pins, &rule, 1, &signed)
+        );
     }
 }

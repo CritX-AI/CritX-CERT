@@ -1,0 +1,6 @@
+{"abort_latched":false,"active_epoch":8,"active_scan":42,"frame_age_us":1050,"frame_epoch":8,"frame_scan":42,"stimulus_id":"nominal"}
+{"abort_latched":false,"active_epoch":8,"active_scan":42,"frame_age_us":2000,"frame_epoch":8,"frame_scan":42,"stimulus_id":"age-limit"}
+{"abort_latched":false,"active_epoch":8,"active_scan":42,"frame_age_us":2001,"frame_epoch":8,"frame_scan":42,"stimulus_id":"stale"}
+{"abort_latched":false,"active_epoch":8,"active_scan":42,"frame_age_us":-1,"frame_epoch":8,"frame_scan":42,"stimulus_id":"future"}
+{"abort_latched":false,"active_epoch":8,"active_scan":42,"frame_age_us":500,"frame_epoch":7,"frame_scan":42,"stimulus_id":"wrong-epoch"}
+{"abort_latched":true,"active_epoch":8,"active_scan":42,"frame_age_us":500,"frame_epoch":8,"frame_scan":42,"stimulus_id":"after-abort"}

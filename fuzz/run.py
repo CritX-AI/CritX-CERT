@@ -128,12 +128,14 @@ def main():
     runtime = subprocess.check_output(["clang++", "-print-file-name=libclang_rt.fuzzer-x86_64.a"], text=True).strip()
     if not Path(runtime).is_file():
         sys.exit("Clang's x86_64 libFuzzer runtime is not installed")
-    env["RUSTFLAGS"] = ("-Zsanitizer=address -Cpasses=sancov-module -Cllvm-args=-sanitizer-coverage-level=4 "
+    flags = ("-Zsanitizer=address -Cpasses=sancov-module -Cllvm-args=-sanitizer-coverage-level=4 "
                         "-Cllvm-args=-sanitizer-coverage-inline-8bit-counters -Cllvm-args=-sanitizer-coverage-pc-table "
                         f"-Cllvm-args=-sanitizer-coverage-trace-compares -Clinker=clang++ -Clink-arg={runtime} -Clink-arg=-lstdc++")
     build = Path(env.get("CARGO_TARGET_DIR", FUZZ / "target")).resolve()
     selected = targets if args.target == "all" else [args.target]
-    command = [*args.runner, "env", "RUSTFLAGS=" + env["RUSTFLAGS"], "cargo", NIGHTLY, "build",
+    # Supply instrumentation to Cargo even when the validation runner clears RUSTFLAGS.
+    env.pop("RUSTFLAGS", None)
+    command = [*args.runner, "cargo", NIGHTLY, "build", "--config", "build.rustflags=" + json.dumps(flags),
                *(["--config", str(args.config.resolve())] if args.config else []), "--locked", "--offline",
                "--release", "--target", TARGET, "--target-dir", str(build)]
     # Separate the instrumented library build from linking the executables, so

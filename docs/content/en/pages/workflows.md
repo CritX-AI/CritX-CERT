@@ -1,92 +1,154 @@
 +++
-title = "Choose an examination"
-description = "Choose the originals, baseline and next action for CI, independent assessment, audit, release preparation or durable recovery."
+title = "Choose an examination purpose"
+description = "Select the right CERT purpose for CI gates, independent review audits, supplier transfers, infrastructure and release readiness, or durable recovery handoffs."
 template = "page.html"
 slug = "workflows"
 nav = "workflows"
 parent_url = "/cert/"
 parent_title = "CERT"
-crumb = "Examination paths"
+crumb = "Examination purposes"
+assurance = ["critx-cert:G3", "critx-cert:G9", "critx-cert:G13", "critx-cert:G19", "critx-cert:G20", "assurance:AddCert", "assurance:Recipes"]
 +++
 
-Choose the comparison that could expose the fault you care about. An [audit](#audit) can detect a changed report, a [test comparison](#ci) can detect an omitted test, and a [case check](/cert/assurance-cases/#case-check) can detect a claim that depends on missing evidence. These checks use different expectations.
+When a CI run omits a required binary, the inventory can still match every delivered byte. Use an [audit](#audit) to locate altered files and a [discovery-backed test check](#ci) to locate omitted results. A recipe combines the expected steps with their recorded artifacts.
 
-Use `critx-cert capabilities` to identify the readers in your build. Supply your own [originals and baseline](/cert/inputs/) or run the worked commands from the CERT checkout. No examination contacts a runner or connects to a database.
+```sh
+critx-cert test reports/nextest.xml --input delivery/inventory.json --reader nextest-junit --discovery list.json
+critx-cert verify verification.json --input delivery/inventory.json --reader critx.verification-recipe/1
+```
 
-:::heading level=2 id=ci
-CI: check the argument and test coverage
+[Workflow](https://critx.ai/workflow/) records inputs, tools, observations and review decisions. The [Guidelines](https://critx.ai/guidelines/) define which methods support a claim. CERT examines those records against the selected subjects and reports the unmet obligations. Only [independent repetition](/cert/repeat-verification/) invokes a tool.
+
+:::heading level=2 id=stepwise-adoption
+Use the same checks at different stages of adoption
 :::
 
-For a complete single-case argument, [run the case gate in CI](/cert/integrate/). For a required test population, compare discovery with the report independently of the case. You can run that comparison on any existing project with both records.
+| Repository | How to establish the evidence |
+| --- | --- |
+| Greenfield | Record expected tests, properties, tools and output readers alongside each requirement. Save discovery separately from results. |
+| Incrementally migrated | Bind existing findings to source items and a reviewed `lint-ratchet` baseline. Treat new sites and stale entries separately. Add checks as each component acquires a reliable baseline. |
+| External overlay | Stage the recipe, inventory and originals outside the target project. Run the same offline checks there. Independent repetition uses a fresh directory, leaving the target tree and its environment untouched. |
 
-1. Keep the discovery list for the selected binary, target and features before reading the result. For the sample, [prepare the reports](/cert/scenarios/#prepare-the-report-examples) once. A real job supplies its originals directly.
-2. Reconcile discovery with JUnit. Expect exit `1` for the sample. Preserve the canonical JSON even when the job reports a non-pass.
+The recipe’s `onboarding_mode` records this context. It changes neither the reader nor the passing criteria. For a tool, compare behavior across supported input classes. For an installed system, [check sample budgets and compare instrumented traces](/cert/repeat-verification/#target-observations) at the required environment level.
+
+:::heading level=2 id=ci
+CI: reconcile assurance arguments, test populations, and scans
+:::
+
+Run the [strict whole-case gate](/cert/integrate/) when CI requires a complete `critx.assurance-case/2` argument, and pair it with independent test-population reconciliation so a cited report cannot silently drop a binary.
+
+1. Unpack the sample report originals once (in real CI, pass your staged delivery inventory directly). Expect exit `0` and fresh inventories under `report-inputs/`:
+
+```sh
+python3 examples/report-inputs/prepare.py report-inputs
+```
+
+2. Reconcile `suite.xml` against the independent discovery list `list.json`. Expect exit `1` for the sample fixture, and retain the canonical JSON stdout artifact even when the step exits nonzero:
 
 ```sh
 critx-cert test suite.xml --input report-inputs/reports/inventory.json --reader nextest-junit --preset required-tests-passed --discovery list.json
 ```
 
-3. Inspect the [member and coverage rows](/cert/setup/#tool). Investigate the divergent retry in A and request the missing result for B. If discovery also omitted B, only comparison with the frozen selection can reveal that gap.
+3. Inspect the [divergent retry on `A` and missing binary `B`](/cert/setup/#tool); if both discovery and reporting shared a filter that dropped `B`, compare `list.json` against your frozen plan selection (`XPopulation`).
+
+### Verify mixed-language suites, OTR streams, traces, and coverage
+
+Keep unavailable suites in the [portable discovery manifest](/cert/inputs/#discovery). Check [Open Test Reporting histories](/cert/reference/#open-test-reporting), requirement traces and source coverage separately.
+
+```sh
+critx-cert test report.xml --input inventory.json --reader junit --discovery discovery.json
+critx-cert test events.xml --input inventory.json --reader otr@1
+critx-cert verify trace.json --input inventory.json --reader critx.trace-plan/1
+critx-cert verify coverage.json --input inventory.json --reader critx.coverage-report/1
+```
+
+For static analysis and lint baselines, `sarif@2.1.0` keeps error findings, unreviewed suppressions, and crashed or incomplete invocations (`reported_incomplete`) non-passing.
 
 :::heading level=2 id=assessor
-Independent assessment: check the reviewed revisions
+Independent assessment: verify reviewed revisions and delegated pins
 :::
 
-1. Select the requirements and [review units](term:review-unit) from your baseline. For the [spacecraft monitor](/cert/setup/), include the adapter that supplies acquisition time. A review of the monitor alone cannot settle which clock the adapter uses.
-2. Obtain the saved review, each judged revision and the originals behind any claimed fix. [Compare the saved review with requirements](/cert/scenarios/#analyze-a-saved-review). In the worked example two required units are missing despite a verified edit.
-3. For delegated work, compare the dispatch host’s [separate decision bindings](/cert/reference/#examine-a-delegated-review) in one invocation. Without those pins, report attributed judgments and open findings without independent credit.
+1. Choose required [review units](term:review-unit) from your independent baseline; for example, require both `monitor.c` and the time-source adapter in the [spacecraft audit](/cert/examples/satellite/).
+2. Obtain the saved `critx.review/1` artifact together with before-and-after originals for every edit-backed resolution, then [compare the review against your required units](/cert/scenarios/#analyze-a-saved-review).
+3. When Workflow dispatched isolated cross-family critics (`critx-workflow delegate`), pass the dispatch host's [decision bindings and admission/receipt pairs](/cert/reference/#examine-a-delegated-review) in a single `analyze` call; without external host pins, CERT reports attributed judgments and open blockers without awarding independent-route credit.
 
 :::heading level=2 id=audit
-Audit: compare the transfer with the inventory
+Audit: verify transfer integrity, archives, and SBOMs
 :::
 
-1. Obtain the [inventory](term:inventory) through the agreed handoff channel. Compare its identity with the retained transfer record. Never derive the expected set from the receiving directory.
-2. Audit the release index example. Expect four matches. For `missing_body`, recover the absent original. For `binding_mismatch`, separate the replacement and establish its revision.
+1. Receive `inventory.json` (or compare its SHA-256 against a separately retained transfer pin) rather than generating a fresh manifest from whichever files arrived on disk.
+2. Audit the flat inventory. Expect exit `0` when all byte lengths and SHA-256 digests match; on exit `1`, recover absent originals (`missing_body`) and quarantine altered files (`binding_mismatch`):
 
 ```sh
 critx-cert audit examples/assurance-case/inventory.json --format text
 ```
 
-3. Keep the inventory and the examination together. If the question includes internal references, use the [supplier packet example](/cert/integrations/#score). A flat audit stops at listed files.
+3. When a handoff bundles internal dependencies, tar archives, CycloneDX SBOMs, or ReGen format exchanges, inspect each layer explicitly:
+   - Wire packets: follow the [receiver-side packet examination](/cert/examples/score-delivery/) (`critx-wire.packet/1`) with receiver-owned `pins.json` and `--packet-plan-sha256`.
+   - Tar or `.tar.zst` bundles: run `critx-cert verify package.tar --input inventory.json --reader archive` to hash regular members in memory without extracting files or following links.
+   - Software bills of materials: run `critx-cert verify sbom.json --input inventory.json --reader cyclonedx@1.6` to verify unique `bom-ref` nodes, resolved dependency edges, hash lengths, and `complete` composition declarations.
+   - Format conversions: [verify ReGen `/2` metrics, element traces, round trips, and native receipts](/cert/transformation-receipts/).
+
+:::heading level=2 id=add
+Verify an Assurance-Driven Design handoff
+:::
+
+1. From the CERT checkout, audit the synthetic alarm delivery. Expect exit `0` and seven passing `bytes` rows. On exit `1`, recover missing originals or quarantine mismatches. On exit `2`, check the inventory path and the reported input error.
+
+   ```sh
+   critx-cert audit examples/add-bundle/inventory.json --format text
+   ```
+
+2. Verify the handoff against the same inventory. Expect exit `0` and [seven passing ADD rows](/cert/reference/#add-bundle). On exit `1`, inspect the failing or unknown row. The note in `overlay.json` cites the final eight bytes of `checks/boundary.txt`. Changing `>= 80` to `> 80` and updating the inventory and gate pins breaks the binding in `repo-graph.json`. Freshness then fails even though the requirement links still cover the same target. On exit `2`, check the bundle key, reader and canonical encoding.
+
+   ```sh
+   critx-cert verify bundle.json --input examples/add-bundle/inventory.json --reader critx.add-bundle/2 --format text
+   ```
+
+3. For a Workflow delivery in `delivery/`, validate its original `add-bundle.json` and retain the JSON examination with the originals. Exit `0` requires all seven rows to pass. On exit `1`, compare the lock with your policy baseline and resolve [open challenges](/cert/assurance-cases/#add-argument) or deferred gates before relying on the handoff. On exit `2`, correct the reported input or output problem and rerun the command.
+
+   ```sh
+   critx-cert validate add-bundle.json --input delivery/inventory.json --reader critx.add-bundle/2 --format json
+   ```
 
 :::heading level=2 id=release
-Release preparation: identify unsupported claims
+Release and infrastructure readiness: separate projections from observations
 :::
 
-1. Match the candidate’s plan revision, required [cells](term:cell), features and evidence policy against your release baseline. A hosted job on another platform cannot fill a native cell.
-2. Check the [single case](/cert/assurance-cases/#case-check) or [linked argument](/cert/reference/#assurance-set). If structure fails, resolve the format or graph defect first. In the [alarm example](/cert/#first-case), the receiver’s policy finds matching evidence files but unknown completeness.
-3. Attach the [open alarm path and timing questions](/cert/integrations/#g5) to this candidate. Identify the affected target configuration and the observation each needs. A later report belongs with the revision it actually exercised.
+1. Compare the candidate's frozen plan, target [cells](term:cell), guidelines `policy_sha256` lock, and feature matrix against your release baseline; a container job on another OS never satisfies a native platform cell.
+2. Check the [single GSN `/2` case](/cert/assurance-cases/#case-check) or [linked `critx.assurance-set/1` argument](/cert/reference/#assurance-set), and attach any open system obligations directly to the release record.
+3. When `critx-workflow infra` uses ReGen's ten-format deployment transformations to stage runner or service topologies, verify each static projection and rollout review record offline:
+
+```sh
+critx-cert verify workload.json --reader critx.public-workload/1 --input inventory.json
+critx-cert verify review.json --reader critx.workload-review/2 --input inventory.json
+critx-cert verify stack.json --reader critx.stack-verdict/1 --input inventory.json
+critx-cert verify rollout.json --reader critx.rollout-review/1 --input inventory.json
+```
+
+`critx.workload-review/2` fails closed on blocked dispositions, secret-screen failures, read-back drift, or port and mount conflicts, while `critx.rollout-review/1` keeps an unexecuted startup wave `Unknown` (`unobserved_proposal`) and flags service-scoped availability deadlocks. Every record guarantees `applied: false`; CERT never deploys infrastructure.
 
 :::heading level=2 id=durable
-Durable handoff: distinguish interrupted and resumed attempts
+Durable handoff: separate interrupted and resumed campaigns
 :::
 
-Workflow can distribute tests to enrolled runners and use Duroxide for restartable orchestration. A recovered worker can finish a different attempt. Its current status cannot supply a missing result from the interrupted one.
+Workflow distributes execution across enrolled runners (`AoU-2`) and uses durable journals for restartable orchestration. A resumed worker executes a new attempt; its completion status never backfills missing observations from an interrupted run.
 
-1. Obtain the frozen plan, cell and stage IDs, both [run records](term:run-record), their input inventories, requested and observed environments, tool receipts and raw outputs. Keep the original and resumed attempts in [separate views](/cert/inputs/).
-2. [Compare two recorded runs](/cert/scenarios/#compare-two-recorded-runs) with `--relation member-outcomes`. The synthetic fixture uses one inventory containing both records. Expect a passing `receipt-comparison` for `run-1.json`. It demonstrates comparison, not a recovery run.
-3. Repeat with the environment observation missing an OS field. Use the same prepared example. Expect exit `1`: `environment [os]` is unknown with reason `missing_constraint`. The report still matches. Obtain the actual environment observation before crediting the resumed attempt.
+1. Stage the baseline plan, both [`critx.run/1`](term:run-record) records, and their respective inventories in [distinct baseline and attempt views](/cert/inputs/), then [compare the two runs](/cert/scenarios/#compare-two-recorded-runs).
+2. Test what happens when the resumed run lacks an allowlisted `os` environment observation (after preparing `report-inputs` above). Expect exit `1` with `environment [os]` reported `Unknown` (`missing_constraint`) even though the JUnit outcomes match:
 
 ```sh
 critx-cert verify run-1.json --input report-inputs/missing-env/inventory.json --reader critx.run/1 --view baseline:plan.json=report-inputs/baseline/inventory.json --view attempt:run-1.json=report-inputs/missing-env/inventory.json --view attempt:original.json=report-inputs/runs/inventory.json --original original.json --relation member-outcomes --output report=suite.xml=nextest-junit --format text
 ```
 
-4. Return the comparison and unresolved cells to the campaign coordinator. An absent observation remains missing. CERT does not resume a worker or change a round.
-
-:::details summary="What if the handoff also includes a snapshot or a conversation?"
-The optional [database reader](/cert/features/) examines exported streams with a mapped snapshot, schema, policy and selected tables. The [archive reader](/cert/reference/) inspects regular members without restoring a database. Neither demonstrates a successful recovery.
-
-Workflow’s [lossless context management](https://critx.ai/workflow/context/) retains canonical host-normalized messages, not uncaptured turns or provider wire bytes. A retrieved passage may explain why a check was chosen. It cannot replace the original selection or a runner’s observation.
-:::
-
-## Check the journal against the reported status
-
-An [inventory](term:inventory) can match every file even when `status.json` claims a scan that `journal.jsonl` never recorded. From the retained handoff directory, run:
+3. For an exported durable orchestration round (`status.json`, `journal.jsonl`, and content-addressed `objects/<sha256>`), reconcile the journal against declared completion offline:
 
 ```sh
 critx-cert verify status.json --reader critx.durable-handoff/1 --input inventory.json --format json
 ```
 
-Check `durable-journal-status` first. A pass means the [checked fields and evidence bindings](/cert/reference/#verify-a-durable-handoff) agree. Read the scan step's `observed` field in that status to distinguish a recorded read from a claim with no result. If the next step never ran and the journal has no verified closure, `durable-recorded-completion` stays unknown and CERT exits 1. No Workflow installation or database connection is needed.
+`durable-journal-status` verifies journal consistency, secret-scan clearances (`critx.scan-report/2`), and held write fences, while `durable-recorded-completion` stays `Unknown` (exit `1`) until verified closure and post-effect probes are recorded.
 
-See the [seven command contracts](/cert/reference/) for reader, view and output options. Use the [findings guide](/cert/integration/) to distinguish a refusal from an incomplete result.
+:::details summary="Database stream snapshots and lossless conversation context"
+CERT's optional [`db-snapshots` reader](/cert/features/) verifies exported ReGen database streams against schemas and policies without opening live database connections. Workflow's [lossless context management](https://critx.ai/workflow/context/) preserves host-normalized agent turns for provenance; retrieved dialogue never substitutes for an independent test selection or runner receipt.
+:::

@@ -1,77 +1,76 @@
 +++
 title = "CritX CERT"
-description = "Plan an assessment or examine an existing collection. Audit original files, check an assurance case in CI and report gaps in verification and validation."
+description = "Examine frozen inventories, GSN assurance arguments, ReGen transformations, and test or compliance reports offline without invoking any producer."
 template = "page.html"
 slug = ""
 nav = "overview"
 parent_url = ""
 parent_title = "CERT"
 crumb = "CERT"
+assurance = ["critx-cert:G1", "critx-cert:G12", "assurance:DocCert"]
 +++
 
 :::lead
-CritX CERT checks the claims made about a system change against the original files and the evidence you require.
+A successful build can omit a required test suite or leave a model-checking property unresolved. CritX CERT examines supplied evidence offline and reports open obligations; it does not certify a system or replace human release authority.
 :::
 
-For a new project, define the required tests, target configurations and review scope before the first run. For an existing project, start with the requirements and records you already hold. In either case, keep your expectations independent of the report you examine.
+For a C++ build, compare the CTest dashboard report with the independently selected discovery list. Then examine the recorded verification steps across the delivery.
+
+```sh
+critx-cert test reports/ctest.xml --reader ctest-xml --input delivery/inventory.json --discovery discovery.json
+critx-cert verify verification.json --reader critx.verification-recipe/1 --input delivery/inventory.json
+```
+
+[CritX Guidelines](https://critx.ai/guidelines/) define verification strengths V1 through V5. [CritX Workflow](https://critx.ai/workflow/) records the selected work and its evidence. [CritX Foundation](https://critx.ai/foundation/) supplies inventory, handoff and recipe contracts. CERT uses those contracts and ReGen’s report readers to examine the original files offline.
+
+For dependable tools, check that the implementation handles both valid and rejected inputs. For safety-critical systems, track the evidence still needed on the target hardware. You can [repeat a selected verification step](/cert/repeat-verification/) on a local copy and retain both examinations.
 
 :::actions primary
-- [Set up an assessment](/cert/getting-started/)
-- [Check an assurance case](/cert/assurance-cases/#case-check)
+- [Set up an offline assessment](/cert/getting-started/)
+- [Run the GSN case gate in CI](/cert/assurance-cases/#case-check)
 :::
 
-## Choose the finding you need
+## Match your question to an examination purpose
 
-- [Audit a delivery](/cert/workflows/#audit) against the retained inventory. A match identifies the bytes, even if a report omits an entire suite.
-- [Check CI coverage](/cert/workflows/#ci) against the selected tests and keep retries distinct from missing results.
-- [Assess a claim](/cert/examine/) by tracing it to the revision, operating conditions and observations it needs. [Check review coverage](/cert/workflows/#assessor) against the same baseline.
+- [Audit a transfer](/cert/workflows/#audit) against a retained `critx.inventory/1` or tar archive before reading any report inside the delivery.
+- [Reconcile CI test and compliance reports](/cert/workflows/#ci) against independent discovery lists (`critx.test-discovery/1`), Open Test Reporting histories (`otr@1`), source-bound coverage (`critx.coverage-report/1`), SARIF baselines, and CycloneDX SBOMs (`cyclonedx@1.6`).
+- [Verify ReGen transformations and deployment reviews](/cert/transformation-receipts/) across ReqIF, Sphinx-Needs, SysML v2, and workload or rollout manifests (`critx.workload-review/2`, `critx.rollout-review/1`).
+- [Trace claims and technical reviews](/cert/examine/) across GSN `/2` assurance cases, linked `critx.assurance-set/1` arguments, and witnessed [Review Studio packages](/cert/workflows/#assessor).
 
-[CritX Workflow](https://critx.ai/workflow/) helps developers plan, implement and record checks. CERT reads the originals independently, without a Workflow session or producer rerun. [Run it in CI or over MCP](/cert/integrate/) or [embed the Rust library](/cert/library/).
+Integrate the examiner through [CI scripts and MCP](/cert/integrate/) or [embed the Rust crate](/cert/library/), and check [obligation outcomes vs refusals](/cert/integration/) before acting on an exit code.
 
-## Assess a system change
+## Assess four cyber-physical system changes
 
-Compare [four system changes](/cert/examples/). Follow each requirement to the test input, the assertion and the result. Identify which claims still depend on the target hardware or its operating conditions.
+Use the [incident reconstructions](/cert/examples/) to compare host results with missing target observations and trace the affected requirements across ReqIF and SysML v2.
 
 :::native-projects engineering=true
 :::
 
-## Examine open-source integrations
+## Assess four open-source integrations
 
-[Examine the open-source examples](/cert/integrations/) from the receiving side. Check a [cFS counter rollover](/cert/integrations/#cfs-monitor), a [passing F Prime test](/cert/integrations/#fprime-health), an [Isolette alarm threshold](/cert/integrations/#isolette) or a [supplier’s default in an S-CORE exchange](/cert/integrations/#score).
+Inspect [four pinned open-source handoffs](/cert/integrations/) to check alarm thresholds, counter wrap, control-flow coverage and packet integrity.
 
 :::native-projects integrations=true
 :::
 
 :::heading level=2 id=first-case
-Trace the gap in an incubator alarm case
+Check an alarm controller’s software and system evidence
 :::
 
-An incubator alarm must stay on when the temperature returns to the upper limit. With the [CERT CLI](/cert/getting-started/), examine the saved Isolette argument from the checkout root.
+A controller must retain an active alarm when the temperature falls exactly to the upper limit. A Kani proof covers this software transition. The system argument also needs evidence for sensor fault tolerance and clinical response timing.
 
-1. Audit the [inventory](term:inventory). Expect exit `0` and twelve matching files. For a missing or changed file, recover the original before interpreting the case.
+From the CERT checkout, audit the [alarm controller delivery](/cert/examples/isolette/), apply its receiver policy and trace the two unresolved system goals.
 
 ```sh
 critx-cert audit examples/isolette-assurance/inventory.json --format text
-```
-
-2. Apply the assessment policy. Expect exit `1`: structure and evidence binding pass, but completeness is `Unknown`. If CERT refuses the request (exit `2`), follow its `next` action.
-
-```sh
 critx-cert assess case.json --input examples/isolette-assurance/inventory.json --policy policy.json --format text
-```
-
-3. Find the unsupported goals. Expect exit `1` with G5 and G6 undeveloped and their parent G1 unsupported. If the goals differ, compare your case with the [original case](/cert/artifacts/isolette-case.json).
-
-```sh
 critx-cert analyze case.json --input examples/isolette-assurance/inventory.json --reader critx.assurance-case/2 --format text
 ```
 
-The proof covers an alarm command. Whether the warning reaches a caregiver in time depends on [two assumptions](/cert/integrations/#g5). Neither the command nor its proof settles that question.
+The audit matches all twelve originals and exits `0`. Assessment and analysis exit `1`. The [system argument](/cert/integrations/#g5) leaves two goals undeveloped even though the software evidence matches its bindings.
 
-## Report the remaining gaps
+## Inspect the examiner itself
 
-For a [release candidate](/cert/workflows/#release), identify the target configuration and the observation each open claim needs. After an [interrupted campaign](/cert/workflows/#durable), check which attempt produced each result. [Report the limits of the finding](/cert/assumptions/) separately from the decision to act.
+Follow [how CERT isolates views and readers](/cert/architecture/), state [residual gaps and authority boundaries](/cert/assumptions/), or examine [CERT's own GSN `/2` assurance case](/cert/product-case/) and [bounded Kani proof records](/cert/testing/).
 
-## Check the examiner
-
-[Follow the inputs through CERT](/cert/architecture/) or inspect [CERT’s own assurance case](/cert/product-case/). For a pipeline, compare the [required findings](/cert/integration/) before relying on an exit code.
+CritX CERT is source available under the Sustainable Use License 1.0 (SUL-1.0).

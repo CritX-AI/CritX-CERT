@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CritX test discovery",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "producer", "suites"],
+  "properties": {
+    "format": { "const": "critx.test-discovery/1" },
+    "producer": { "type": "string", "pattern": "\\S", "maxLength": 256 },
+    "suites": {
+      "type": "array",
+      "minItems": 1,
+      "description": "Suite identifiers must be unique across the selected lists.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["suite", "status", "cases"],
+        "properties": {
+          "suite": { "type": "string", "pattern": "\\S" },
+          "status": { "enum": ["listed", "skipped", "unavailable"] },
+          "cases": {
+            "type": "array",
+            "description": "Each classname and name pair must be unique within its suite.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["classname", "name", "ignored"],
+              "properties": {
+                "classname": { "type": "string" },
+                "name": { "type": "string", "pattern": "\\S" },
+                "ignored": { "type": "boolean" }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,114 +1,88 @@
 +++
-title = "Architecture: from originals to obligations"
-description = "Follow an inventory through the CLI, MCP server or Rust library and see which dependency interprets each record."
+title = "Architecture and data flow"
+description = "Understand CERT's producer-free examination boundary inside the CritX ecosystem, its three caller interfaces, and its crate composition."
 template = "page.html"
 slug = "architecture"
 nav = "architecture"
 parent_url = "/cert/"
 parent_title = "CERT"
 crumb = "Architecture"
+assurance = ["critx-cert:G1", "critx-cert:G2", "critx-cert:G5", "critx-cert:G9", "assurance:Archive", "assurance:CrossView"]
 +++
 
-The caller selects the purpose, reader, expected population and originals. The CLI, MCP server and Rust applications use the same examination library. It resolves file bindings within the selected views, applies the reader’s checks and returns obligations or a refusal. Supplied files cannot choose a policy or start a producer.
+CERT enforces a strict receiving-side boundary: the caller supplies the examination purpose, expected population, policy, and sealed [`critx.inventory/1`](term:inventory) views, and one shared Rust library evaluates them into canonical `critx.examination/1` obligations or a structured refusal. Supplied artifacts are inert data (`AoU-6`); no input record can select a reader, override a policy, open a network socket, or start a producer executable.
 
-Open **Examine** to trace a missing test through the comparison, or **Readers** to identify the library responsible for each contract.
+[Independent repetition](/cert/repeat-verification/) is a separate CLI operation. It verifies all inventory entries, stages each selected step in a clean directory and passes recorded and fresh outputs through the same offline readers. The caller supplies both the opt-in and each executable path.
+
+All three caller surfaces feed the same examiner core, which delegates byte bindings, protocol contracts, and report parsing to Foundation and ReGen before emitting canonical obligations.
 
 ```regen-diagram
 {
-  "format":"regen.diagram/1", "id":"cert-examination", "title":"One examiner, three entry points",
-  "description":"Select an interface for its input contract. Open Examine for a test report or Readers for the libraries behind a check.",
-  "root":"interfaces",
-  "views":[
+  "format": "regen.diagram/1",
+  "interactive": false,
+  "id": "cert-examination",
+  "title": "One examiner, three entry points",
+  "description": "CLI, MCP, and Rust callers invoke the same offline examiner, which delegates bindings, protocol rules, and format parsing to Foundation and ReGen.",
+  "root": "interfaces",
+  "views": [
     {
-      "id":"interfaces", "title":"Who selects the evidence?",
-      "description":"The caller supplies both the question and the originals. No path runs a producer.",
-      "layout":{"kind":"architecture","direction":"down","groups":[
-        {"id":"entry","label":"Caller"}, {"id":"library","label":"critx-cert"}
-      ]}, "size":"fit",
-      "nodes":[
-        {"id":"cli","group":"entry","label":"CLI","technical":"critx-cert","description":"Name the inventory on disk. Each view reads keys below its own inventory directory. Audit stops at the listed files."},
-        {"id":"mcp","group":"entry","label":"MCP host","technical":"critx_cert_evaluate","description":"Send inline artifacts over stdio or launch the server with an absolute root. Do not mix the two sources."},
-        {"id":"rust","group":"entry","label":"Rust caller","technical":"BindingViews","description":"Supply sealed artifacts in memory. Keep the delivery, baseline and each attempt distinct even when their logical keys coincide."},
-        {"id":"examine","group":"library","label":"Examine","technical":"examine","focal":true,"child":"tests","description":"Purpose, Selection and Limits determine the checks on the supplied views. Open this node to see why a retry cannot account for another binary."},
-        {"id":"readers","group":"library","label":"Readers","technical":"capabilities::record","child":"dependencies","description":"The purpose limits the available interpretations. Open this node to see which dependency handles each kind of original."},
-        {"id":"result","group":"library","label":"Obligations","technical":"critx.examination/1","description":"Keep each criterion, target, required flag, outcome, reason and evidence binding. A refusal returns a diagnostic instead of this record."}
+      "id": "interfaces",
+      "title": "Caller surfaces, examiner core, and shared contracts",
+      "description": "The caller supplies the question, policy, and originals; the offline examiner reads them through shared Foundation and ReGen contracts without starting a producer.",
+      "layout": {
+        "kind": "architecture",
+        "direction": "down",
+        "groups": [
+          {"id": "entry", "label": "Caller"},
+          {"id": "library", "label": "critx-cert"},
+          {"id": "contracts", "label": "Shared contracts"}
+        ]
+      },
+      "size": "fit",
+      "nodes": [
+        {"id": "cli", "group": "entry", "label": "CLI", "technical": "critx-cert", "description": "Reads inventories relative to each inventory directory and audits only the listed files."},
+        {"id": "mcp", "group": "entry", "label": "MCP host", "technical": "critx_cert_evaluate", "description": "Accepts inline artifacts over stdio or reads beneath a single absolute root."},
+        {"id": "rust", "group": "entry", "label": "Rust caller", "technical": "BindingViews", "description": "Supplies sealed artifacts in memory across distinct delivery, baseline, and attempt views."},
+        {"id": "examine", "group": "library", "label": "Examine", "technical": "examine", "focal": true, "description": "Applies caller-chosen Purpose, Selection, and Limits to the supplied views."},
+        {"id": "readers", "group": "library", "label": "Readers", "technical": "examine_selected", "description": "Dispatches only readers permitted for the selected examination purpose."},
+        {"id": "result", "group": "library", "label": "Obligations", "technical": "critx.examination/1", "description": "Emits canonical criterion, target, required, outcome, reason, and evidence rows, or a refusal."},
+        {"id": "wire", "group": "contracts", "label": "critx-wire", "technical": "Bytes & limits", "description": "Verifies keys, byte lengths, SHA-256 digests, input budgets, and canonical JSON."},
+        {"id": "protocol", "group": "contracts", "label": "critx-protocol", "technical": "Lifecycle & ADD", "description": "Checks multi-view lifecycle records, saved reviews, recipes, and ADD v2 handoffs."},
+        {"id": "regen", "group": "contracts", "label": "ReGen", "technical": "Formats & receipts", "description": "Provides artifact contracts, report mappings, and optional stream or receipt verifiers."}
       ],
-      "edges":[
-        {"id":"disk","from":"cli","to":"examine","label":"Files"},
-        {"id":"stdio","from":"mcp","to":"examine","label":"Request"},
-        {"id":"memory","from":"rust","to":"examine","label":"Views"},
-        {"id":"dispatch","from":"examine","to":"readers","label":"Reader ID"},
-        {"id":"evaluate","from":"examine","to":"result","label":"Findings"}
-      ]
-    },
-    {
-      "id":"tests", "title":"Which tests ran?",
-      "description":"The required-tests-passed preset compares discovery with observed results. Both files have independent inventory bindings.",
-      "layout":{"kind":"architecture","direction":"down","groups":[
-        {"id":"inputs","label":"Bound originals"}, {"id":"comparison","label":"Comparison"}
-      ]}, "size":"fit",
-      "nodes":[
-        {"id":"list","group":"inputs","label":"Discovery","technical":"list.json","description":"Both A and B define tests::parse. Each binary and test name pair contributes one expected member."},
-        {"id":"xml","group":"inputs","label":"JUnit report","technical":"suite.xml","description":"A failed and passed on retry without an input change. The report contains no result for B."},
-        {"id":"match","group":"comparison","label":"Match by pair","technical":"nextest-junit","focal":true,"description":"Compare the observations with the expected population. Counting names alone would mistake two attempts at A for two distinct tests."},
-        {"id":"a","group":"comparison","label":"A: divergent","description":"The test-member row fails. Keep both observations and investigate the difference before relying on the retry."},
-        {"id":"b","group":"comparison","label":"B: missing","description":"The test-coverage row fails with missing_result. The test-member row stays unknown with missing_member. Obtain B’s actual result."}
-      ],
-      "edges":[
-        {"id":"expected","from":"list","to":"match","label":"Expected"},
-        {"id":"observed","from":"xml","to":"match","label":"Observed"},
-        {"id":"retry","from":"match","to":"a","label":"Two attempts"},
-        {"id":"absent","from":"match","to":"b","label":"No attempt"}
-      ]
-    },
-    {
-      "id":"dependencies", "title":"Which library reads the bytes?",
-      "description":"Arrows point to direct dependencies. The ReGen node groups core and formats with two optional libraries.",
-      "layout":{"kind":"architecture","direction":"down","groups":[
-        {"id":"product","label":"Examiner"}, {"id":"contracts","label":"Shared contracts"}
-      ]}, "size":"fit",
-      "nodes":[
-        {"id":"cert","group":"product","label":"critx-cert","description":"Owns the policy, assurance-case checks, comparison of report members and canonical examination record."},
-        {"id":"wire","group":"contracts","label":"critx-wire","description":"Binds keys, byte lengths and SHA-256 digests, bounds input and encodes canonical JSON. A match does not establish authorship."},
-        {"id":"protocol","group":"contracts","label":"critx-protocol","description":"Checks lifecycle records across selected views and reads saved review judgments. Dispatch credit requires separately supplied host bindings."},
-        {"id":"regen","group":"contracts","label":"ReGen","description":"regen-core and regen-formats supply artifact contracts and report maps. Optional regen-db reads supplied streams; regen-build verifies transformation receipts."}
-      ],
-      "edges":[
-        {"id":"bind","from":"cert","to":"wire","label":"Bytes"},
-        {"id":"validate","from":"cert","to":"protocol","label":"Records"},
-        {"id":"map","from":"cert","to":"regen","label":"Formats"}
+      "edges": [
+        {"id": "disk", "from": "cli", "to": "examine", "label": "Files"},
+        {"id": "stdio", "from": "mcp", "to": "examine", "label": "Request"},
+        {"id": "memory", "from": "rust", "to": "examine", "label": "Views"},
+        {"id": "dispatch", "from": "examine", "to": "readers", "label": "Reader ID"},
+        {"id": "evaluate", "from": "examine", "to": "result", "label": "Findings"},
+        {"id": "bind", "from": "readers", "to": "wire", "label": "Bytes"},
+        {"id": "validate", "from": "readers", "to": "protocol", "label": "Records"},
+        {"id": "map", "from": "readers", "to": "regen", "label": "Formats"}
       ]
     }
   ]
 }
 ```
 
-## Separate production from assessment
+## Division of responsibilities across the CritX ecosystem
 
-Workflow can inspect a draft in its workspace and prepare the files for delivery. CERT has its own assurance-case reader. The [single-case command](/cert/assurance-cases/#case-check) evaluates the delivered graph against inventoried originals. It takes no credit from the author’s inspection result. A [set](/cert/reference/#assurance-set) adds explicit bindings between independently maintained cases.
+- **ReGen 2.2** performs deterministic two-way format conversions and multi-hop chains across documents, requirements, and deployment, IaC, or configuration-management formats, models startup waves statically, and renders four-depth trace and architecture diagrams.
+- **CritX Workflow 0.2** orchestrates runner and verification-infrastructure setup (`critx-workflow infra`, consuming ReGen's deployment transformations), executes frozen plans via `critx-runners`, dispatches isolated cross-family critics (`critx-workflow delegate`), records line-bound Review Studio judgments and lossless conversation context, and packages `critx-workflow handoff` directories.
+- **CritX CERT 0.3** depends only on `critx-wire`, `critx-protocol`, and ReGen's format/verification crates, never on Workflow or runner binaries. It evaluates inventories, packets, GSN `/2` cases and `/1` sets, test/coverage/SARIF/SBOM reports, durable handoff journals, and ReGen conversion or deployment receipts completely offline.
 
-The seven [examination purposes](/cert/reference/) share `critx.examination/1`. A text view or JUnit report presents that examination; changing the presentation cannot supply a missing observation.
+## Separate byte identity, population coverage, and view isolation
 
-## Compare file identity and coverage separately
+1. **Byte identity vs content coverage.** `audit` confirms that `list.json` and `suite.xml` match their sealed digests without parsing test cases; `test --preset required-tests-passed` then joins `suite.xml` against the independent population in `list.json` so omitted binary `B` cannot vanish from both sides ([see the ground-tool challenge](/cert/setup/#tool)).
+2. **Multi-view isolation.** When a reviewer judges revision 1 of `src/lib.rs` while CI tests revision 2, [separate `BindingViews`](/cert/inputs/) (`Delivery`, `Baseline`, `Attempt`, and `Inputs`) keep logical keys stable while binding each stage to its exact bytes. CERT refuses missing baseline originals rather than substituting delivery files (`AC-04-3`).
+3. **In-memory archive and stream inspection.** Optional `archive` verification hashes regular tar or `.tar.zst` members directly in memory without extracting files or following links, and `db-snapshots` validates exported ReGen streams without opening database connections.
 
-An [inventory](term:inventory) answers which bytes arrived. `audit` can match `list.json` and `suite.xml` without reading a test name. If the reader built its expected population from the report, any omitted binary would disappear from both sides of the comparison. [Compare the saved list with the report](/cert/setup/#tool) and inspect both rows for B.
+## Choose an integration surface
 
-## Bind each revision in its own view
-
-A reviewer may judge the first fix while CI checks its successor. A single directory would let the newer file replace the judged revision. [Separate views](/cert/inputs/) keep the logical key stable and bind each occurrence to its own bytes. Missing baseline input stops validation. A valid binding without a selected content reader can instead leave a required row unchecked.
-
-## Preserve the original attempt
-
-Running the producer again would answer a new question about a different attempt. Workflow records plans, distributed runs and recovery; ReGen transforms artifacts and renders records. CERT compares supplied originals and reports what remains unknown. [Compare two recorded attempts](/cert/workflows/#durable) to see how a missing environment observation limits that comparison.
-
-Foundation’s `critx-protocol` library interprets saved judgments. You can build and run CERT without Workflow. Optional archive inspection reads regular members without restoring them; the database reader takes exported streams, never a connection. A refused input returns a diagnostic instead of a partial examination.
-
-## Choose an integration boundary
-
-| If you have | Start here | Keep with the result |
+| Environment | Entry point | Artifacts to archive together |
 | --- | --- | --- |
-| Original files in a checkout | [CLI and MCP](/cert/integrate/) | Each view’s inventory, the selection and the originals |
-| An agent with a bounded artifact set | [MCP request limits](/cert/integrate/#limits) | The structured examination or the refusal, not just displayed text |
-| A Rust application holding the bytes | [Library API](/cert/library/) | Canonical bytes and the bindings used to read them |
+| CI runners and auditor workstations | [CLI (`critx-cert`)](/cert/integrate/) | Each view's `inventory.json`, caller selection flags, canonical JSON output, and originals |
+| Coding agents and MCP harnesses | [Stdio server (`critx-cert-mcp`)](/cert/integrate/#case-check-mcp) | `structuredContent` canonical examination or refusal JSON (`<= 8 MiB` incoming stdio frame limit and `64 MiB` response ceiling) |
+| Native Rust verifiers | [Library crate (`critx_cert`)](/cert/library/) | `Examination::canonical_bytes()` and the `BindingViews` digests used to evaluate them |
 
-See [dependencies and features](/cert/features/) to choose a build. Compare the [product argument](/cert/product-case/) with the [verification scope](/cert/testing/) before relying on a reader for a safety-related decision.
+Check [Crate features and limits](/cert/features/) to configure your build, and review [CERT's own assurance case](/cert/product-case/) alongside [Verification and formal bounds](/cert/testing/) before qualifying a reader for safety-critical decisions.
