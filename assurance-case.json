@@ -640,12 +640,12 @@
       "kind": "solution",
       "evidence": {
         "path": ".github/workflows/release.yml",
-        "sha256": "sha256:b523b1a072d3cd7c1ae2f1d601c558c29a7ac5bee8ed444389cc46c32af7fe78",
+        "sha256": "sha256:2ba6ab33fa652aad595b4d1a8ae2d885ce26efc0d3d8834a61821f6ae89ec23f",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
       },
-      "statement": "The release job checks the tagged case. It resolves registry checksums, packages the crate and publishes from a separate staging directory. The installed CLI checks the case in the original checkout.",
+      "statement": "Rehearsal checks the case with the checkout build and the CLI installed offline from the sealed crate. Publication requires the full CI matrix at the tagged commit and checks the case again with the CLI installed from crates.io.",
       "status": "supported",
       "undeveloped": false,
       "uninstantiated": false
@@ -1085,7 +1085,7 @@
         },
         {
           "path": "docs/content/en/pages/product-case.md",
-          "sha256": "sha256:028d42d5f4a5c003aee5dbfbb825be07f7b494937f73dd85bd93747234ff08bd"
+          "sha256": "sha256:2789c042ef3aa414a503dccb0379d15bc8ccf1d52804f8dc356737c27970df01"
         },
         {
           "path": "docs/content/en/pages/reference.md",

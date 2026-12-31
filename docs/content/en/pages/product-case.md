@@ -16,7 +16,9 @@ CERT’s [product argument](/cert/artifacts/cert-product-case.json) links each e
 python3 -B ci/cert_gate.py case --repo . --cert target/debug/critx-cert
 ```
 
-The gate checks the case and cited files against size and digest limits, stages the originals and evaluates the full argument. The release workflow runs the gate against the tagged checkout before publication and again with the installed CLI. It resolves registry checksums, packages the crate and publishes from a separate staging directory. This preserves the lockfile cited by the case.
+The gate checks the case and cited files against size and digest limits, stages the originals and evaluates the full argument. Rehearsal resolves registry checksums in a separate source directory to preserve the lockfile cited by the case. It checks the same originals with the checkout build and the CLI installed offline from the packaged crate.
+
+Publication requires a successful run of the full CI matrix at the tagged commit. The workflow verifies the transfer against the sealed inventory, compares any requested rebuild and uploads the sealed archive unchanged. After verifying the registry download, it installs the CLI from crates.io and checks the case again.
 
 ## What revision 32 covers
 
