@@ -4,6 +4,7 @@
 import argparse
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
 import gzip
 import hashlib
 import http.client
@@ -13,6 +14,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+import struct
 import subprocess
 import sys
 import tarfile
@@ -532,6 +534,160 @@ def redact(text):
     return text
 
 
+API = "https://crates.io/api/v1/crates"
+INDEX = "https://index.crates.io"
+STATIC = "https://static.crates.io/crates"
+ERRORS = (ValueError, KeyError, TypeError, AttributeError, OSError, http.client.HTTPException,
+          subprocess.CalledProcessError, RecursionError, EOFError)
+
+
+def indexed_checksum(version):
+    data = get(f"{INDEX}/{index_path(NAME)}", optional=True)
+    if data is None:
+        return None
+    require(data, "empty sparse index")
+    checksums = {}
+    for line in data.splitlines():
+        row = decode(line)
+        number = row["vers"]
+        require(row["name"] == NAME and isinstance(number, str) and number and number not in checksums
+                and re.fullmatch(DIGEST, row["cksum"]), "invalid or duplicate sparse index entry")
+        checksums[number] = row["cksum"]
+    return checksums.get(version, "")
+
+
+def confirmed(version, data, checksum):
+    require(checksum == sha256(data), "index checksum differs from sealed archive")
+    served = get(f"{STATIC}/{NAME}/{NAME}-{version}.crate", limit=MAX_CRATE, optional=True)
+    if served is None:
+        return False
+    require(served == data, "download differs from sealed archive")
+    return True
+
+
+def crate_present(version, data, owner):
+    checksum = indexed_checksum(version)
+    api = get(f"{API}/{NAME}", optional=True)
+    require((api is None) == (checksum is None), "registry and sparse index disagree on crate")
+    if api is None:
+        return False
+    value = decode(api)
+    require(value["crate"]["id"] == NAME, "wrong crate returned by registry")
+    if owner:
+        users = decode(get(f"{API}/{NAME}/owners"))["users"]
+        require(owner in {user["login"] for user in users}, "CRATES_IO_OWNER is not a registry owner")
+    versions = value["versions"]
+    require(isinstance(versions, list) and versions and all(isinstance(v["num"], str) and v["num"] for v in versions),
+            "invalid registry versions")
+    matches = [v for v in versions if v["num"] == version]
+    require(len(matches) == int(bool(checksum)), "registry and sparse index disagree on version")
+    if not matches:
+        return False
+    require(matches[0].get("checksum", checksum) == checksum, "registry and sparse index disagree on checksum")
+    require(confirmed(version, data, checksum), "indexed crate unavailable for download")
+    return True
+
+
+def settle(path):
+    value = load_inventory(read_file(path, MIB))
+    entry = value["files"][0]
+    child = value["children"][0]["id"]
+    print("child\tverdict\treason")
+    try:
+        data = check_bytes(entry, read_file(path.parent / entry["key"], MAX_CRATE))
+        present = crate_present(value["version"], data, os.environ.get("CRATES_IO_OWNER"))
+    except ERRORS as error:
+        print(redact(f"{child}\theld\t{error}"))
+        raise
+    print(child, "applied" if present else "open", "identical archive" if present else "version absent", sep="\t")
+
+
+def retry_delay(headers):
+    raw = headers.get("Retry-After", "").strip()
+    if re.fullmatch(r"[0-9]{1,9}", raw):
+        return int(raw) + 1
+    if raw:
+        require(len(raw) <= 64, "invalid Retry-After")
+        try:
+            return max(1, int(parsedate_to_datetime(raw).timestamp() - time.time()) + 1)
+        except (ValueError, OverflowError, TypeError, OSError):
+            raise ValueError("invalid Retry-After") from None
+    return 65
+
+
+def write_crate(d, meta, data, owner, mark):
+    token = os.environ.get("CRATES_IO_TOKEN", "")
+    require(re.fullmatch(r"[A-Za-z0-9_.~+/=-]{16,512}", token), "missing or malformed CRATES_IO_TOKEN")
+    headers = {"Authorization": token, "Accept": "application/json", "Content-Type": "application/octet-stream"}
+    encoded = json.dumps(meta, separators=(",", ":")).encode()
+    body = struct.pack("<I", len(encoded)) + encoded + struct.pack("<I", len(data)) + data
+    for attempt in range(1, 7):
+        def before_send():
+            mark("SEND", d.children, str(attempt))
+            d.check_time()
+
+        check_tag(d)
+        try:
+            status, response, reply = request(f"{API}/new", headers, MIB, body=body, before_send=before_send)
+        except (OSError, http.client.HTTPException):
+            # An ambiguous write is settled by reading. Never resend it on a lost response.
+            break
+        if status != 429:
+            if status < 500:
+                if status != 200:
+                    return "refused", f"HTTP {status}"
+                result = decode(reply)
+                require(isinstance(result, dict), "malformed registry response")
+                if result.get("errors"):
+                    return "refused", "registry reported upload errors"
+            break
+        delay = retry_delay(response)
+        if attempt == 6 or delay > 900 or time.time() + delay >= d.expires.timestamp():
+            return "refused", "HTTP 429 exceeds retry budget or dispatch expiry"
+        print(f"HTTP 429. Waiting {delay} seconds before checking the registry again.", flush=True)
+        time.sleep(delay)
+        d.check_time()
+        if crate_present(d.version, data, owner):
+            return "applied", "read back after HTTP 429"
+
+    for poll in range(60):
+        if poll:
+            time.sleep(5)
+        checksum = indexed_checksum(d.version)
+        if checksum and confirmed(d.version, data, checksum):
+            return "applied", ""
+    raise ValueError("upload unconfirmed after index wait. Read the destination with settle")
+
+
+def publish_crates(d, meta, data, owner):
+    run = "run=" + os.environ["GITHUB_RUN_ID"]
+
+    def mark(event, *words):
+        line = redact(" ".join((event, d.correlation, *words)).strip())
+        print(line, flush=True)
+        if summary := os.environ.get("GITHUB_STEP_SUMMARY"):
+            with open(summary, "a", encoding="utf-8") as out:
+                print(f"- `{line}`", file=out)
+
+    status = "stopped"
+    mark("BEGIN", "crates", run, "attempt=1", f"inventory={d.inventory_sha256}", f"children={d.children}")
+    try:
+        mark("START", d.children)
+        try:
+            if crate_present(d.version, data, owner):
+                outcome, detail = "already-present-identical", ""
+            else:
+                outcome, detail = write_crate(d, meta, data, owner, mark)
+        except ERRORS as error:
+            mark("END", d.children, "failed", type(error).__name__)
+            raise
+        mark("END", d.children, outcome, detail)
+        require(outcome in ("applied", "already-present-identical"), detail)
+        status = "completed"
+    finally:
+        mark("FINISH", "crates", status, run)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="action", required=True)
@@ -549,7 +705,12 @@ def main(argv=None):
     compare = commands.add_parser("compare-rebuild")
     compare.add_argument("directory", type=Path)
     compare.add_argument("rebuilt", type=Path)
+    commands.add_parser("settle").add_argument("inventory", type=Path)
+    for name in ("preflight", "publish-crates"):
+        commands.add_parser(name).add_argument("directory", type=Path)
     args = parser.parse_args(argv)
+    if args.action == "settle":
+        return settle(args.inventory)
     if args.action == "seal-crates":
         return seal_crates(args.version, args.directory, not args.no_install)
     if args.action == "inventory":
@@ -565,11 +726,19 @@ def main(argv=None):
         return fetch_bundle(d, args.directory)
     if args.action == "compare-rebuild":
         return compare_rebuild(d, args.directory, args.rebuilt)
+    owner = os.environ.get("CRATES_IO_OWNER", "")
+    require(owner.strip() and owner == owner.strip(), "set CRATES_IO_OWNER in the release environment")
+    data = load_sealed(args.directory, d)
+    meta = metadata(data, d.version)
+    if args.action == "preflight":
+        present = crate_present(d.version, data, owner)
+        print(f"Preflight {d.children}: {'already written' if present else 'not written yet'}")
+    elif args.action == "publish-crates":
+        publish_crates(d, meta, data, owner)
 
 
 if __name__ == "__main__":
     try:
         main()
-    except (ValueError, KeyError, TypeError, AttributeError, OSError, http.client.HTTPException,
-            subprocess.CalledProcessError) as error:
+    except ERRORS as error:
         sys.exit(redact(f"Release stopped: {error}"))

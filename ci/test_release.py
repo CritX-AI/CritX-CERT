@@ -3,12 +3,15 @@
 
 from contextlib import redirect_stdout
 from dataclasses import replace
+from http.server import BaseHTTPRequestHandler, HTTPServer
 import io
 import json
 import os
+import struct
 import tarfile
 from pathlib import Path
 import tempfile
+from threading import Thread
 import unittest
 from unittest.mock import patch
 
@@ -273,3 +276,149 @@ version = "1.0.0"''')):
                 r.populate(home, overlay, lock)
             with self.assertRaisesRegex(ValueError, "index mismatch"):
                 r.populate(home, overlay, {("syn", "3.0.9"): (r.SOURCE, r.sha256(b"other"))})
+
+
+class RegistryTests(unittest.TestCase):
+    def setUp(self):
+        self.directory = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.crate = archive()
+        (self.directory / KEY).write_bytes(self.crate)
+        self.token = "synthetic-token-for-loopback"
+        self.summary = self.directory.parent / (self.directory.name + "-summary")
+        self.addCleanup(self.summary.unlink, missing_ok=True)
+        self.enterContext(patch.dict(os.environ, context() | dict(CRATES_IO_TOKEN=self.token,
+            CRATES_IO_OWNER="fixture", GH_TOKEN="synthetic-github", GITHUB_STEP_SUMMARY=str(self.summary)), clear=True))
+        with redirect_stdout(io.StringIO()) as digest:
+            r.main(["inventory", str(self.directory), "--commit", COMMIT, "--version", VERSION])
+        self.inputs = dict(PUBLISH, inventory_sha256=digest.getvalue().strip())
+        os.environ["DISPATCH_INPUTS"] = json.dumps(self.inputs)
+        self.enterContext(patch.object(r, "check_checkout"))
+        self.tag = self.enterContext(patch.object(r, "check_tag"))
+        self.log = self.enterContext(redirect_stdout(io.StringIO()))
+        self.sleep = self.enterContext(patch.object(r.time, "sleep"))
+        self.puts = []
+        self.replies = []
+        self.api = self.checksum = self.static = None
+        self.owner = "fixture"
+        case = self
+
+        class Handler(BaseHTTPRequestHandler):
+            def log_message(self, *_):
+                pass
+
+            def answer(self, status, data, **headers):
+                self.send_response(status)
+                for key, value in headers.items():
+                    self.send_header(key, value)
+                self.end_headers()
+                self.wfile.write(data if isinstance(data, bytes) else json.dumps(data).encode())
+
+            def do_GET(self):
+                if "Authorization" in self.headers:
+                    return self.answer(403, {})
+                if self.path == "/api/v1/crates/critx-cert":
+                    versions = [dict(num="0.2.0")]
+                    if case.api:
+                        versions.append(dict(num=VERSION, checksum=case.api))
+                    return self.answer(200, dict(crate=dict(id="critx-cert"), versions=versions))
+                if self.path == "/api/v1/crates/critx-cert/owners":
+                    return self.answer(200, dict(users=[dict(login=case.owner)]))
+                if self.path == "/index/cr/it/critx-cert":
+                    rows = [dict(name="critx-cert", vers="0.2.0", cksum="e" * 64)]
+                    if case.checksum:
+                        rows.append(dict(name="critx-cert", vers=VERSION, cksum=case.checksum))
+                    return self.answer(200, "\n".join(map(json.dumps, rows)).encode())
+                if self.path == f"/crates/critx-cert/{KEY}" and case.static:
+                    return self.answer(200, case.static)
+                return self.answer(404, {})
+
+            def do_PUT(self):
+                if self.path != "/api/v1/crates/new" or self.headers.get("Authorization") != case.token:
+                    return self.answer(403, {})
+                body = self.rfile.read(int(self.headers["Content-Length"]))
+                size, = struct.unpack_from("<I", body)
+                length, = struct.unpack_from("<I", body, 4 + size)
+                data = body[8 + size:]
+                case.puts.append((json.loads(body[4:4 + size]), length, data))
+                if case.replies:
+                    status, headers = case.replies.pop(0)
+                    return self.answer(status, {"errors": [{"detail": case.token}]}, **headers)
+                case.checksum = case.api = r.sha256(data)
+                case.static = data
+                return self.answer(200, {"ok": True})
+
+        server = HTTPServer(("127.0.0.1", 0), Handler)
+        self.addCleanup(server.server_close)
+        thread = Thread(target=server.serve_forever, kwargs=dict(poll_interval=0.01))
+        thread.start()
+        self.addCleanup(thread.join)
+        self.addCleanup(server.shutdown)
+        base = f"http://127.0.0.1:{server.server_port}"
+        self.enterContext(patch.multiple(r, API=base + "/api/v1/crates", INDEX=base + "/index", STATIC=base + "/crates"))
+
+    def invoke(self, command):
+        path = self.directory / "inventory.json" if command == "settle" else self.directory
+        r.main([command, str(path)])
+
+    def test_preflight_publish_readback_and_idempotence(self):
+        self.invoke("settle")
+        self.invoke("preflight")
+        self.assertIn(f"{CHILD}\topen", self.log.getvalue())
+        self.assertIn("not written yet", self.log.getvalue())
+        self.assertFalse(self.puts)
+        self.invoke("publish-crates")
+        self.invoke("settle")
+        self.invoke("preflight")
+        self.invoke("publish-crates")
+        self.assertEqual(self.puts, [(r.metadata(self.crate, VERSION), len(self.crate), self.crate)])
+        self.assertIn(f"{CHILD}\tapplied", self.log.getvalue())
+        self.assertIn("already written", self.log.getvalue())
+        self.assertIn("already-present-identical", self.log.getvalue())
+        lines = self.summary.read_text().splitlines()
+        self.assertEqual([line.split()[1][1:] for line in lines],
+                         "BEGIN START SEND END FINISH BEGIN START END FINISH".split())
+        self.assertIn("inventory=" + self.inputs["inventory_sha256"], lines[0])
+        self.assertIn(f"SEND {PUBLISH['correlation']} {CHILD} 1", lines[2])
+        self.assertIn("crates completed run=42", lines[4])
+
+    def test_owner_divergence_and_conflicting_destination_are_held(self):
+        correct, wrong = r.sha256(self.crate), "b" * 64
+        for self.owner, self.api, self.checksum, self.static in [
+                ("other", None, None, None), ("fixture", correct, None, None), ("fixture", None, correct, self.crate),
+                ("fixture", wrong, correct, self.crate), ("fixture", wrong, wrong, self.crate),
+                ("fixture", correct, correct, b"other"), ("fixture", correct, correct, None)]:
+            for cmd in ("preflight", "publish-crates", "settle"):
+                with self.subTest(cmd=cmd, owner=self.owner, checksum=self.checksum), self.assertRaises(ValueError):
+                    self.invoke(cmd)
+        self.assertIn(f"{CHILD}\theld", self.log.getvalue())
+        self.assertFalse(self.puts)
+
+    def test_rate_limit_rechecks_tag_and_preserves_bytes(self):
+        self.replies.append((429, {"retry-after": "4"}))
+        self.invoke("publish-crates")
+        self.sleep.assert_called_once_with(5)
+        self.assertEqual(len(self.puts), 2)
+        self.assertEqual(self.puts[0], self.puts[1])
+        self.assertEqual(self.tag.call_count, 2)
+        self.assertIn(f"SEND {PUBLISH['correlation']} {CHILD} 2", self.log.getvalue())
+        with patch.object(r.time, "time", return_value=0):
+            self.assertEqual(r.retry_delay({"Retry-After": "Thu, 01 Jan 1970 00:01:00 GMT"}), 61)
+
+    def test_refusal_and_secret_redaction(self):
+        self.assertEqual(r.redact(self.token + " synthetic-github"), "*** ***")
+        self.replies.extend([(429, {"Retry-After": "9000"}), (403, {})])
+        for _ in range(2):
+            with self.assertRaises(ValueError):
+                self.invoke("publish-crates")
+        self.sleep.assert_not_called()
+        self.assertEqual(len(self.puts), 2)
+        self.assertIn("refused", self.log.getvalue())
+        self.assertIn("crates stopped", self.log.getvalue())
+        self.assertNotIn(self.token, self.log.getvalue() + self.summary.read_text())
+
+    def test_expiry_at_send_prevents_upload(self):
+        with patch.object(r.Dispatch, "check_time", side_effect=[None, ValueError("expired")]), \
+                self.assertRaisesRegex(ValueError, "expired"):
+            self.invoke("publish-crates")
+        self.assertFalse(self.puts)
+        self.assertIn(f"{CHILD} failed", self.log.getvalue())
