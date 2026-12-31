@@ -909,7 +909,7 @@
       "cites": [
         {
           "path": "docs/requirements.md",
-          "sha256": "sha256:2998b9d177c856d75b33b19febe15b8dee4b806586b398bd33f312f80b412cb3"
+          "sha256": "sha256:b0c1415d81b3dcc95ac2f3653c95f7b65fd67bc864d86db6bda069be38e98513"
         },
         {
           "path": "examples/instrumentation-equivalence/coverage.jsonl",
