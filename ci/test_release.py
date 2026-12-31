@@ -2,6 +2,7 @@
 """Release protocol tests use synthetic dispatches and local destinations only."""
 
 from contextlib import redirect_stdout
+from dataclasses import replace
 import io
 import json
 import os
@@ -123,3 +124,72 @@ class MatrixTests(unittest.TestCase):
             self.assertIn("unavailable", log.getvalue())
             self.assertEqual(output.read_text(), "crates=false\nrebuild_crates=false\n" * 2 +
                              "crates=true\nrebuild_crates=true\n")
+
+
+class InventoryTests(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.directory = Path(directory.name)
+        self.enterContext(patch.dict(os.environ, GITHUB_REPOSITORY=REPO.lower()))
+        self.crate = b"sealed bytes"
+        (self.directory / KEY).write_bytes(self.crate)
+        with redirect_stdout(io.StringIO()) as digest:
+            r.main(["inventory", str(self.directory), "--commit", COMMIT, "--version", VERSION, "--repository", REPO])
+        self.data = (self.directory / "inventory.json").read_bytes()
+        self.dispatch = r.parse_dispatch(dict(PUBLISH, inventory_sha256=digest.getvalue().strip()))
+
+    def test_inventory_binding_and_rebuild(self):
+        d = self.dispatch
+        self.assertEqual(r.load_sealed(self.directory, d), self.crate)
+        with self.assertRaisesRegex(ValueError, "digest"):
+            r.load_inventory(self.data.rstrip(), d)
+        for changes in (dict(version="1.0.0"), dict(commit="0" * 40), dict(rebuild="")):
+            with self.assertRaises(ValueError):
+                r.load_inventory(self.data, replace(d, **changes))
+        with patch.dict(os.environ, GITHUB_REPOSITORY="other/project"), self.assertRaises(ValueError):
+            r.load_inventory(self.data, d)
+        with tempfile.TemporaryDirectory() as tmp, redirect_stdout(io.StringIO()):
+            rebuilt = Path(tmp)
+            (rebuilt / KEY).write_bytes(self.crate)
+            r.compare_rebuild(d, self.directory, rebuilt)
+            (rebuilt / KEY).write_bytes(b"other")
+            with self.assertRaisesRegex(ValueError, "rebuild"):
+                r.compare_rebuild(d, self.directory, rebuilt)
+        (self.directory / KEY).write_bytes(b"sealed byteS")
+        with self.assertRaisesRegex(ValueError, "digest"):
+            r.load_sealed(self.directory, d)
+
+    def test_refuse_ambiguous_inventory(self):
+        original = json.loads(self.data)
+        self.assertEqual(original["format"], "regen.release-inventory/1")
+        self.assertEqual(original["children"][0]["id"], CHILD)
+        entry, child = original["files"][0], original["children"][0]
+        for change in (dict(files=[]), dict(files=[entry, entry]), dict(children=[child, child]),
+                       dict(files=[dict(entry, length=True)]), dict(files=[dict(entry, reproducible=1)]),
+                       dict(files=[dict(entry, key="../outside")]), dict(format="other"), dict(extra=True),
+                       dict(children=[dict(child, cksum="e" * 64)]), dict(children=[dict(child, id="other")])):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                r.load_inventory(json.dumps(original | change).encode())
+        for data in (b'{"format":"other",' + self.data[1:], b'{"a":NaN}', b" " * (r.MIB + 1)):
+            with self.assertRaises(ValueError):
+                r.load_inventory(data)
+
+    def test_unpublished_draft_and_both_asset_bindings(self):
+        draft = dict(id=123, draft=True, tag_name="transfer")
+        inventory = dict(id=456, name="inventory.json", state="uploaded", size=len(self.data))
+        crate = dict(id=457, name=KEY, state="uploaded", size=len(self.crate))
+        destination = self.directory / "transfer"
+        for release, assets, data in [(dict(draft, draft=False), [inventory, crate], self.crate),
+                                      (draft, [inventory, crate, crate], self.crate),
+                                      (draft, [dict(inventory, id=1), crate], self.crate),
+                                      (draft, [inventory, dict(crate, digest="wrong")], self.crate),
+                                      (draft, [inventory, crate], self.crate[:-1]),
+                                      (draft, [inventory, crate], b"sealed byteS")]:
+            with patch.object(r, "github", side_effect=[release, assets, self.data, data]), self.assertRaises(ValueError):
+                r.fetch_bundle(self.dispatch, destination)
+            self.assertFalse(destination.exists())
+        with patch.object(r, "github", side_effect=[draft, [crate, inventory], self.data, self.crate]), \
+                redirect_stdout(io.StringIO()):
+            r.fetch_bundle(self.dispatch, destination)
+        self.assertEqual(r.load_sealed(destination, self.dispatch), self.crate)

@@ -241,6 +241,110 @@ def gate(d):
         print(f"rebuild_crates={str(bool(d.rebuild)).lower()}", file=output)
 
 
+INVENTORY = "inventory.json"
+FORMAT = "regen.release-inventory/1"
+DEFAULT_REPO = "CritX-AI/CritX-CERT"
+
+
+def read_file(path, limit):
+    with path.open("rb") as stream:
+        return read_limited(stream, limit)
+
+
+def document(repo, version, commit, length, digest):
+    require(re.fullmatch(VERSION, version) and re.fullmatch(SHA, commit), "invalid inventory version or commit")
+    require(re.fullmatch(r"[A-Za-z0-9-]+/[A-Za-z0-9._-]+", repo), "invalid inventory repository")
+    require(type(length) is int and 0 < length <= MAX_CRATE, "invalid crate length")
+    require(re.fullmatch(DIGEST, digest), "invalid crate checksum")
+    key = f"{NAME}-{version}.crate"
+    return dict(format=FORMAT, repository=repo, version=version, commit=commit,
+                files=[dict(key=key, length=length, sha256=digest)],
+                children=[dict(id=f"crate:{NAME}@{version}", kind="crate", file=key,
+                               name=NAME, version=version, cksum=digest)])
+
+
+def make_inventory(directory, version, commit, repo):
+    require(re.fullmatch(VERSION, version), "invalid crate version")
+    key = f"{NAME}-{version}.crate"
+    require({p.name for p in directory.iterdir()} - {INVENTORY} == {key}, "expected only the CERT archive")
+    crate = read_file(directory / key, MAX_CRATE)
+    value = document(repo, version, commit, len(crate), sha256(crate))
+    value["files"][0]["reproducible"] = True
+    data = (json.dumps(value, indent=2) + "\n").encode()
+    (directory / INVENTORY).write_bytes(data)
+    print(sha256(data))
+
+
+def load_inventory(data, d=None):
+    """Match the entire single-crate schema, including the child's redundant identities."""
+    require(len(data) <= MIB, "inventory exceeds 1 MiB")
+    if d:
+        require(sha256(data) == d.inventory_sha256, "inventory digest differs from dispatch")
+    value = decode(data)
+    try:
+        entry, = value["files"]
+        expected = document(value["repository"], value["version"], value["commit"], entry["length"], entry["sha256"])
+        if "reproducible" in entry:
+            require(type(entry["reproducible"]) is bool, "expected boolean reproducible")
+            expected["files"][0]["reproducible"] = entry["reproducible"]
+        require(value == expected, "expected a single bound CERT crate child and file")
+    except (KeyError, TypeError):
+        raise ValueError("malformed release inventory") from None
+    if d or "GITHUB_REPOSITORY" in os.environ:
+        require(value["repository"].lower() == repository().lower(), "inventory names another repository")
+    if d:
+        require((value["version"], value["commit"]) == (d.version, d.commit), "wrong inventory version or commit")
+        require(not entry.get("reproducible") or d.rebuild == entry["key"], "missing required rebuild")
+    return value
+
+
+def check_bytes(entry, data):
+    require(len(data) == entry["length"] and sha256(data) == entry["sha256"],
+            f"{entry['key']} differs from sealed length or digest")
+    return data
+
+
+def load_sealed(directory, d):
+    entry = load_inventory(read_file(directory / INVENTORY, MIB), d)["files"][0]
+    require({p.name for p in directory.iterdir()} == {INVENTORY, entry["key"]}, "unexpected sealed files")
+    return check_bytes(entry, read_file(directory / entry["key"], MAX_CRATE))
+
+
+def fetch_bundle(d, directory):
+    release_id, asset_id = map(int, d.bundle.split("/"))
+    release = github(f"releases/{release_id}")
+    require(release["id"] == release_id and release["draft"] is True and release["tag_name"] != f"v{d.version}",
+            "transfer must be a separate unpublished draft")
+    assets = github(f"releases/{release_id}/assets?per_page=100")
+    require(isinstance(assets, list) and len(assets) == 2 and assets[0]["id"] != assets[1]["id"],
+            "expected one inventory and one crate asset")
+    by_name = {asset["name"]: asset for asset in assets}
+    require(by_name.get(INVENTORY, {}).get("id") == asset_id, "inventory asset does not belong to this draft")
+
+    def download(name, limit, digest):
+        asset = by_name.get(name)
+        require(asset and type(asset["id"]) is int and asset["id"] > 0 and asset["state"] == "uploaded"
+                and type(asset["size"]) is int and 0 < asset["size"] <= limit
+                and asset.get("digest") in (None, "sha256:" + digest), f"invalid {name} transfer metadata")
+        data = github(f"releases/assets/{asset['id']}", asset_limit=limit)
+        return check_bytes(dict(key=name, length=asset["size"], sha256=digest), data)
+
+    data = download(INVENTORY, MIB, d.inventory_sha256)
+    entry = load_inventory(data, d)["files"][0]
+    crate = download(entry["key"], entry["length"], entry["sha256"])
+    check_bytes(entry, crate)
+    directory.mkdir(parents=True)
+    (directory / entry["key"]).write_bytes(crate)
+    (directory / INVENTORY).write_bytes(data)
+    print(f"Verified {entry['key']} and inventory {d.inventory_sha256}")
+
+
+def compare_rebuild(d, sealed, rebuilt):
+    require(d.rebuild and read_file(rebuilt / d.rebuild, MAX_CRATE) == load_sealed(sealed, d),
+            "requested rebuild differs from sealed crate")
+    print(f"{d.rebuild} matches the sealed archive byte for byte.")
+
+
 def redact(text):
     for key in ("CRATES_IO_TOKEN", "CARGO_REGISTRY_TOKEN", "GH_TOKEN", "GITHUB_TOKEN"):
         secret = os.environ.get(key)
@@ -253,12 +357,29 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="action", required=True)
     commands.add_parser("gate")
+    inventory = commands.add_parser("inventory")
+    inventory.add_argument("directory", type=Path)
+    inventory.add_argument("--version", required=True)
+    inventory.add_argument("--commit", required=True)
+    inventory.add_argument("--repository", default=os.environ.get("GITHUB_REPOSITORY", DEFAULT_REPO))
+    commands.add_parser("fetch-bundle").add_argument("directory", type=Path)
+    compare = commands.add_parser("compare-rebuild")
+    compare.add_argument("directory", type=Path)
+    compare.add_argument("rebuilt", type=Path)
     args = parser.parse_args(argv)
+    if args.action == "inventory":
+        return make_inventory(args.directory, args.version, args.commit, args.repository)
     d = parse_dispatch(decode(os.environ["DISPATCH_INPUTS"].encode()))
     check_run_context(d, os.environ)
     check_checkout(d)
     if args.action == "gate":
         return gate(d)
+    require(d.mode == "publish", "expected publication dispatch")
+    if args.action == "fetch-bundle":
+        check_tag(d)
+        return fetch_bundle(d, args.directory)
+    if args.action == "compare-rebuild":
+        return compare_rebuild(d, args.directory, args.rebuilt)
 
 
 if __name__ == "__main__":
