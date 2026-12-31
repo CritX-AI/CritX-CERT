@@ -6,6 +6,7 @@ from dataclasses import replace
 import io
 import json
 import os
+import tarfile
 from pathlib import Path
 import tempfile
 import unittest
@@ -193,3 +194,82 @@ class InventoryTests(unittest.TestCase):
                 redirect_stdout(io.StringIO()):
             r.fetch_bundle(self.dispatch, destination)
         self.assertEqual(r.load_sealed(destination, self.dispatch), self.crate)
+
+
+def archive(manifest=None, extra=()):
+    if manifest is None:
+        manifest = f'[package]\nname="critx-cert"\nversion="{VERSION}"\nreadme="README.crates.md"\n'
+    data = io.BytesIO()
+    with tarfile.open(fileobj=data, mode="w:gz") as crate:
+        for name, value in [("Cargo.toml", manifest), ("README.crates.md", "Example"), *extra]:
+            entry = tarfile.TarInfo(f"{KEY[:-6]}/{name}")
+            entry.size = len(value.encode())
+            crate.addfile(entry, io.BytesIO(value.encode()))
+    return data.getvalue()
+
+
+class SealTests(unittest.TestCase):
+    def test_metadata_and_index_cover_cert_dependencies(self):
+        manifest = (r.ROOT / "Cargo.toml").read_text()
+        version = r.tomllib.loads(manifest)["package"]["version"]
+        manifest = manifest.replace(f'version = "{version}"', f'version = "{VERSION}"', 1)
+        manifest += '\n[build-dependencies]\nalias = {package="real", version="1.2.3"}\n'
+        data = archive(manifest)
+        meta = r.metadata(data, VERSION)
+        self.assertEqual(meta["readme"], "Example")
+        deps = {d["name"]: d for d in meta["deps"]}
+        self.assertEqual(deps["critx-wire"]["version_req"], "=0.4.0")
+        self.assertEqual(deps["regen-build"]["version_req"], "=2.2.0")
+        self.assertEqual(deps["libc"]["version_req"], "^0.2")
+        self.assertTrue(deps["regen-db"]["optional"])
+        self.assertFalse(deps["critx-protocol"]["default_features"])
+        self.assertEqual(deps["winapi-util"]["target"], "cfg(windows)")
+        self.assertEqual(deps["syn"]["kind"], "dev")
+        self.assertEqual(deps["real"]["explicit_name_in_toml"], "alias")
+        index = r.index_row(meta, r.sha256(data))
+        self.assertEqual(index["cksum"], r.sha256(data))
+        alias, = (d for d in index["deps"] if d["name"] == "alias")
+        self.assertEqual((alias["package"], alias["req"], alias["kind"]), ("real", "^1.2.3", "build"))
+        self.assertEqual(r.index_path("critx-cert"), "cr/it/critx-cert")
+        with self.assertRaisesRegex(ValueError, "crates.io dependency"):
+            r.metadata(archive(manifest.replace('package="real"', 'path="local"')), VERSION)
+
+    def test_refuse_wrong_and_ambiguous_packages(self):
+        for data in (b"not gzip", archive("bad"), archive(extra=[("Cargo.toml", "again")]),
+                     archive(extra=[("../other", "x")]), archive('''[package]
+name = "other"
+version = "1.0.0"''')):
+            with self.assertRaises(ValueError):
+                r.metadata(data, VERSION)
+
+    def test_only_siblings_gain_registry_checksums(self):
+        key = ("critx-wire", "0.4.0")
+        other = ("other", "1.0.0")
+        before = {(r.NAME, VERSION): (None, None), key: (None, None), other: (r.SOURCE, "a" * 64)}
+        after = before | {key: (r.SOURCE, "b" * 64)}
+        r.check_resolution(before, after, VERSION)
+        for changed in (before, after | {other: (r.SOURCE, "c" * 64)}, after | {key: ("git", "a" * 64)},
+                        after | {("other", "2.0.0"): (r.SOURCE, "d" * 64)}):
+            with self.assertRaises(ValueError):
+                r.check_resolution(before, changed, VERSION)
+
+    def test_cache_index_and_lock_must_all_match(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            overlay = home / "overlay"
+            path = home / "registry/index/index.crates.io-test/.cache/3/s/syn"
+            path.parent.mkdir(parents=True)
+            row = json.dumps(dict(name="syn", vers="3.0.9", cksum=r.sha256(b"cache"))).encode()
+            path.write_bytes(b"\x03\x02\0\0\0etag\0003.0.9\0" + row + b"\0")
+            crate = home / "registry/cache/index.crates.io-test/syn-3.0.9.crate"
+            crate.parent.mkdir(parents=True)
+            crate.write_bytes(b"cache")
+            lock = {("syn", "3.0.9"): (r.SOURCE, r.sha256(b"cache"))}
+            r.populate(home, overlay, lock)
+            self.assertEqual((overlay / "index/3/s/syn").read_bytes(), row + b"\n")
+            self.assertEqual((overlay / crate.name).read_bytes(), b"cache")
+            crate.write_bytes(b"other")
+            with self.assertRaisesRegex(ValueError, "cache mismatch"):
+                r.populate(home, overlay, lock)
+            with self.assertRaisesRegex(ValueError, "index mismatch"):
+                r.populate(home, overlay, {("syn", "3.0.9"): (r.SOURCE, r.sha256(b"other"))})

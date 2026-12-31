@@ -4,14 +4,19 @@
 import argparse
 from dataclasses import dataclass
 from datetime import datetime, timezone
+import gzip
 import hashlib
 import http.client
+import io
 import json
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
+import tarfile
+import tempfile
 import time
 import tomllib
 from urllib.parse import urlsplit
@@ -345,6 +350,180 @@ def compare_rebuild(d, sealed, rebuilt):
     print(f"{d.rebuild} matches the sealed archive byte for byte.")
 
 
+# Cargo's normalized package manifest supplies both the local index and the PUT metadata.
+SOURCE = "registry+https://github.com/rust-lang/crates.io-index"
+FEATURES = "cli,mcp,archive,review-graph,db-snapshots,transformation-receipts"
+
+
+def metadata(data, version):
+    """Read the sealed manifest and README without extracting transfer members."""
+    require(len(data) <= MAX_CRATE, "crate exceeds 10 MiB")
+    prefix = f"{NAME}-{version}/"
+    files = {}
+    try:
+        with gzip.GzipFile(fileobj=io.BytesIO(data)) as compressed:
+            raw = read_limited(compressed, 40 * MIB)
+        with tarfile.open(fileobj=io.BytesIO(raw), mode="r:") as archive:
+            for member in archive:
+                path = member.name.removeprefix(prefix)
+                require(len(files) < 4096 and member.name.startswith(prefix)
+                        and member.isreg() and not member.issparse() and 0 <= member.size <= MAX_CRATE
+                        and not {"", ".", ".."}.intersection(path.split("/")) and "\\" not in path
+                        and path not in files, "invalid, duplicate or oversized crate member")
+                files[path] = archive.extractfile(member).read()
+        manifest = tomllib.loads(files["Cargo.toml"].decode())
+        package = manifest["package"]
+        require((package["name"], package["version"]) == (NAME, version), "wrong crate name or version")
+        readme = package["readme"]
+        description = files[readme].decode()
+    except (OSError, EOFError, tarfile.TarError, UnicodeError, KeyError, TypeError, tomllib.TOMLDecodeError):
+        raise ValueError("unreadable CERT archive, package manifest or README") from None
+
+    deps = []
+    for target, table in [(None, manifest), *manifest.get("target", {}).items()]:
+        for section, kind in (("dependencies", "normal"), ("build-dependencies", "build"), ("dev-dependencies", "dev")):
+            for alias, spec in table.get(section, {}).items():
+                if isinstance(spec, str):
+                    spec = {"version": spec}
+                require(spec.keys() <= {"version", "features", "default-features", "optional", "package"}
+                        and "version" in spec, "expected a crates.io dependency in the normalized manifest")
+                req = spec["version"]
+                # CERT uses exact or caret requirements. Cargo omits the caret in Cargo.toml.
+                require(re.fullmatch(r"[=^]?[0-9]+(?:\.[0-9]+){0,2}(?:-[A-Za-z0-9.-]+)?", req),
+                        "unsupported CERT dependency requirement")
+                deps.append(dict(name=spec.get("package", alias), version_req="^" + req if req[0].isdigit() else req,
+                                 features=spec.get("features", []), optional=spec.get("optional", False),
+                                 default_features=spec.get("default-features", True), target=target, kind=kind,
+                                 registry=None, explicit_name_in_toml=alias if "package" in spec else None))
+    return dict(name=NAME, vers=version, deps=deps, features=manifest.get("features", {}),
+                authors=package.get("authors", []), description=package.get("description"),
+                documentation=package.get("documentation"), homepage=package.get("homepage"),
+                readme=description, readme_file=readme, keywords=package.get("keywords", []),
+                categories=package.get("categories", []), license=package.get("license"),
+                license_file=package.get("license-file"), repository=package.get("repository"),
+                badges={}, links=package.get("links"), rust_version=package.get("rust-version"))
+
+
+def index_row(meta, checksum):
+    deps = []
+    for dep in meta["deps"]:
+        row = {k: dep[k] for k in ("name", "features", "optional", "default_features", "target", "kind")}
+        row["req"] = dep["version_req"]
+        if dep["explicit_name_in_toml"]:
+            row["package"], row["name"] = row["name"], dep["explicit_name_in_toml"]
+        deps.append(row)
+    return dict(name=NAME, vers=meta["vers"], deps=deps, cksum=checksum, features=meta["features"],
+                yanked=False, links=meta["links"], rust_version=meta["rust_version"], v=2)
+
+
+def index_path(name):
+    name = name.lower()
+    if len(name) <= 2:
+        return f"{len(name)}/{name}"
+    if len(name) == 3:
+        return f"3/{name[0]}/{name}"
+    return f"{name[:2]}/{name[2:4]}/{name}"
+
+
+def snapshot(lock):
+    entries = tomllib.loads(lock.read_text("utf-8"))["package"]
+    result = {(p["name"], p["version"]): (p.get("source"), p.get("checksum")) for p in entries}
+    require(len(entries) == len(result), "ambiguous package identity in Cargo.lock")
+    return result
+
+
+def check_resolution(before, after, version):
+    siblings = tomllib.loads((ROOT / "ci/cargo-siblings.toml").read_text("utf-8"))["patch"]["crates-io"]
+    require(before.keys() == after.keys() and (NAME, version) in before, "locked package or version changed")
+    for key, original in before.items():
+        if original == (None, None) and key[0] in siblings:
+            source, checksum = after[key]
+            require(source == SOURCE and re.fullmatch(DIGEST, checksum or ""), f"missing registry binding for {key}")
+        else:
+            require(after[key] == original, f"locked source or checksum changed for {key}")
+
+
+def populate(home, overlay, locked):
+    """Copy only locked archives and their matching sparse index records into a fresh local registry."""
+    index, = (home / "registry/index").glob("index.crates.io-*")
+    for (name, version), (source, checksum) in sorted(locked.items()):
+        if name == NAME:
+            continue
+        require(source == SOURCE, f"unexpected source for {name}")
+        archive = home / "registry/cache" / index.name / f"{name}-{version}.crate"
+        with archive.open("rb") as stream:
+            require(hashlib.file_digest(stream, "sha256").hexdigest() == checksum, f"cache mismatch for {name}")
+        path = index_path(name)
+        cache = read_file(index / ".cache" / path, 16 * MIB)
+        require(cache[:1] == b"\x03", "unsupported Cargo sparse cache")
+        # A five-byte header precedes the validator and NUL-separated version/JSON pairs.
+        parts = cache[5:].split(b"\0")
+        line, = (row for ver, row in zip(parts[1::2], parts[2::2]) if ver == version.encode())
+        entry = decode(line)
+        require((entry["name"], entry["vers"], entry["cksum"]) == (name, version, checksum),
+                f"index mismatch for {name}")
+        dest = overlay / "index" / path
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        with dest.open("ab") as stream:
+            stream.write(line + b"\n")
+        shutil.copyfile(archive, overlay / archive.name)
+
+
+def seal_crates(version, directory, install):
+    """Resolve registry bindings outside the checkout, then package and install offline."""
+    require(re.fullmatch(VERSION, version), "invalid crate version")
+    if __package__:
+        from .check_package import unpack
+    else:
+        from check_package import unpack
+
+    with tempfile.TemporaryDirectory(prefix="cert-seal-", dir=os.environ.get("RUNNER_TEMP")) as tmp:
+        work = Path(tmp).resolve()
+        stage, home, overlay = work / "stage", work / "cargo", work / "registry"
+        stage.mkdir()
+        subprocess.run(["git", "archive", "--format=tar", "--output", work / "source.tar", "HEAD"], cwd=ROOT, check=True)
+        subprocess.run(["tar", "-xf", work / "source.tar"], cwd=stage, check=True)
+        env = dict(os.environ, CARGO_HOME=str(home), CARGO_REGISTRIES_CRATES_IO_PROTOCOL="sparse")
+
+        def cargo(*args):
+            subprocess.run(["cargo", *args], cwd=stage, env=env, check=True)
+
+        lock = stage / "Cargo.lock"
+        original = snapshot(lock)
+        cargo("update", "--workspace")
+        resolved = snapshot(lock)
+        check_resolution(original, resolved, version)
+        cargo("fetch", "--locked")
+        populate(home, overlay, resolved)
+        config = work / "offline.toml"
+        config.write_text('[source.crates-io]\nreplace-with = "sealed"\n[source.sealed]\n'
+                          f'local-registry = {json.dumps(str(overlay))}\n[net]\noffline = true\n', encoding="utf-8")
+        cargo("--config", config, "package", "--locked", "--offline", "--no-verify", "--registry", "crates-io",
+              "-p", NAME, "--target-dir", work / "target")
+        archive = work / "target/package" / f"{NAME}-{version}.crate"
+        source = unpack(archive, work / "checked", vcs=False)
+        require(sum(p.is_file() for p in source.rglob("*")) >= 89, "unexpectedly small CERT archive")
+        require(snapshot(source / "Cargo.lock") == resolved, "packaged Cargo.lock drift")
+        data = read_file(archive, MAX_CRATE)
+        row = index_row(metadata(data, version), sha256(data))
+        index = overlay / "index" / index_path(NAME)
+        index.parent.mkdir(parents=True, exist_ok=True)
+        index.write_text(json.dumps(row) + "\n", encoding="utf-8")
+        shutil.copyfile(archive, overlay / archive.name)
+        if install:
+            root = work / "installed"
+            cargo("--config", config, "install", NAME, "--version", f"={version}", "--locked", "--offline",
+                  "--features", FEATURES, "--root", root)
+            binary = root / "bin/critx-cert"
+            require(subprocess.check_output([binary, "--version"], text=True).strip() == f"{NAME} {version}",
+                    "unexpected installed CERT version")
+            subprocess.run([sys.executable, "-B", "ci/cert_gate.py", "case", "--cert", binary, "--repo", "."],
+                           cwd=ROOT, check=True)
+        directory.mkdir(parents=True)
+        shutil.copyfile(archive, directory / archive.name)
+        print(f"Sealed {archive.name} sha256:{row['cksum']}")
+
+
 def redact(text):
     for key in ("CRATES_IO_TOKEN", "CARGO_REGISTRY_TOKEN", "GH_TOKEN", "GITHUB_TOKEN"):
         secret = os.environ.get(key)
@@ -357,6 +536,10 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="action", required=True)
     commands.add_parser("gate")
+    seal = commands.add_parser("seal-crates")
+    seal.add_argument("version")
+    seal.add_argument("directory", type=Path)
+    seal.add_argument("--no-install", action="store_true")
     inventory = commands.add_parser("inventory")
     inventory.add_argument("directory", type=Path)
     inventory.add_argument("--version", required=True)
@@ -367,6 +550,8 @@ def main(argv=None):
     compare.add_argument("directory", type=Path)
     compare.add_argument("rebuilt", type=Path)
     args = parser.parse_args(argv)
+    if args.action == "seal-crates":
+        return seal_crates(args.version, args.directory, not args.no_install)
     if args.action == "inventory":
         return make_inventory(args.directory, args.version, args.commit, args.repository)
     d = parse_dispatch(decode(os.environ["DISPATCH_INPUTS"].encode()))
