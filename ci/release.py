@@ -24,6 +24,7 @@ import tomllib
 from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
+CHECKOUT_LOCK = ROOT / "Cargo.lock"
 NAME = "critx-cert"
 WORKFLOW = ".github/workflows/release.yml"
 GITHUB = "https://api.github.com"
@@ -35,6 +36,8 @@ DIGEST = r"[0-9a-f]{64}"
 ID = r"[1-9][0-9]{0,19}"
 JOBS = {"library-msrv", "guidelines", "x86_64-unknown-linux-gnu",
         "aarch64-apple-darwin", "x86_64-pc-windows-msvc"}
+ERRORS = (ValueError, KeyError, TypeError, AttributeError, OSError, http.client.HTTPException,
+          subprocess.CalledProcessError, RecursionError, EOFError)
 
 
 def require(condition, message):
@@ -212,9 +215,9 @@ def full_matrix(commit):
                       f"&per_page=100&page={page}")["workflow_runs"]
         require(isinstance(runs, list) and len(runs) <= 100, "invalid CI run listing")
         for run in runs:
-            if (not passed(run) or run.get("head_sha") != commit or not isinstance(run.get("event"), str)
-                    or not run["event"]
-                    or run["event"] == "pull_request"):
+            event = run.get("event")
+            if (not passed(run) or run.get("head_sha") != commit
+                    or not isinstance(event, str) or event in ("", "pull_request")):
                 continue
             require(type(run["id"]) is int and run["id"] > 0, "invalid CI run ID")
             require(time.monotonic() < deadline, "CI lookup timed out")
@@ -232,7 +235,7 @@ def gate(d):
         check_tag(d)
     try:
         run = full_matrix(d.commit)
-    except (OSError, http.client.HTTPException, ValueError, KeyError, TypeError, AttributeError) as error:
+    except ERRORS as error:
         if d.mode == "publish":
             raise
         print(f"ci.yml status unavailable ({type(error).__name__}). Continuing rehearsal.")
@@ -320,7 +323,8 @@ def load_sealed(directory, d):
 def fetch_bundle(d, directory):
     release_id, asset_id = map(int, d.bundle.split("/"))
     release = github(f"releases/{release_id}")
-    require(release["id"] == release_id and release["draft"] is True and release["tag_name"] != f"v{d.version}",
+    require(type(release["id"]) is int and release["id"] == release_id and release["draft"] is True
+            and isinstance(release["tag_name"], str) and release["tag_name"] not in ("", f"v{d.version}"),
             "transfer must be a separate unpublished draft")
     assets = github(f"releases/{release_id}/assets?per_page=100")
     require(isinstance(assets, list) and len(assets) == 2 and assets[0]["id"] != assets[1]["id"],
@@ -357,7 +361,7 @@ SOURCE = "registry+https://github.com/rust-lang/crates.io-index"
 FEATURES = "cli,mcp,archive,review-graph,db-snapshots,transformation-receipts"
 
 
-def metadata(data, version):
+def metadata(data, version, *, original=None):
     """Read the sealed manifest and README without extracting transfer members."""
     require(len(data) <= MAX_CRATE, "crate exceeds 10 MiB")
     prefix = f"{NAME}-{version}/"
@@ -378,8 +382,11 @@ def metadata(data, version):
         require((package["name"], package["version"]) == (NAME, version), "wrong crate name or version")
         readme = package["readme"]
         description = files[readme].decode()
+        if original is not None:
+            # A transfer may omit a rebuild. The published CLI still needs the checked dependency set.
+            check_resolution(original, snapshot(files["Cargo.lock"]), version)
     except (OSError, EOFError, tarfile.TarError, UnicodeError, KeyError, TypeError, tomllib.TOMLDecodeError):
-        raise ValueError("unreadable CERT archive, package manifest or README") from None
+        raise ValueError("unreadable CERT archive, manifest, lockfile or README") from None
 
     deps = []
     for target, table in [(None, manifest), *manifest.get("target", {}).items()]:
@@ -427,8 +434,8 @@ def index_path(name):
     return f"{name[:2]}/{name[2:4]}/{name}"
 
 
-def snapshot(lock):
-    entries = tomllib.loads(lock.read_text("utf-8"))["package"]
+def snapshot(data):
+    entries = tomllib.loads(data.decode("utf-8"))["package"]
     result = {(p["name"], p["version"]): (p.get("source"), p.get("checksum")) for p in entries}
     require(len(entries) == len(result), "ambiguous package identity in Cargo.lock")
     return result
@@ -491,9 +498,9 @@ def seal_crates(version, directory, install):
             subprocess.run(["cargo", *args], cwd=stage, env=env, check=True)
 
         lock = stage / "Cargo.lock"
-        original = snapshot(lock)
+        original = snapshot(lock.read_bytes())
         cargo("update", "--workspace")
-        resolved = snapshot(lock)
+        resolved = snapshot(lock.read_bytes())
         check_resolution(original, resolved, version)
         cargo("fetch", "--locked")
         populate(home, overlay, resolved)
@@ -505,7 +512,7 @@ def seal_crates(version, directory, install):
         archive = work / "target/package" / f"{NAME}-{version}.crate"
         source = unpack(archive, work / "checked", vcs=False)
         require(sum(p.is_file() for p in source.rglob("*")) >= 89, "unexpectedly small CERT archive")
-        require(snapshot(source / "Cargo.lock") == resolved, "packaged Cargo.lock drift")
+        require(snapshot((source / "Cargo.lock").read_bytes()) == resolved, "packaged Cargo.lock drift")
         data = read_file(archive, MAX_CRATE)
         row = index_row(metadata(data, version), sha256(data))
         index = overlay / "index" / index_path(NAME)
@@ -537,8 +544,6 @@ def redact(text):
 API = "https://crates.io/api/v1/crates"
 INDEX = "https://index.crates.io"
 STATIC = "https://static.crates.io/crates"
-ERRORS = (ValueError, KeyError, TypeError, AttributeError, OSError, http.client.HTTPException,
-          subprocess.CalledProcessError, RecursionError, EOFError)
 
 
 def indexed_checksum(version):
@@ -729,7 +734,7 @@ def main(argv=None):
     owner = os.environ.get("CRATES_IO_OWNER", "")
     require(owner.strip() and owner == owner.strip(), "set CRATES_IO_OWNER in the release environment")
     data = load_sealed(args.directory, d)
-    meta = metadata(data, d.version)
+    meta = metadata(data, d.version, original=snapshot(CHECKOUT_LOCK.read_bytes()))
     if args.action == "preflight":
         present = crate_present(d.version, data, owner)
         print(f"Preflight {d.children}: {'already written' if present else 'not written yet'}")

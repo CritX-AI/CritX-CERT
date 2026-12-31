@@ -81,7 +81,8 @@ class DispatchTests(unittest.TestCase):
     def test_peel_and_refuse_moved_tag(self):
         tag = {"object": dict(type="tag", sha="e" * 40)}
         target = {"object": dict(type="commit", sha=COMMIT)}
-        with patch.object(r, "github", side_effect=[tag, target, target, tag, {"object": dict(type="commit", sha="f"*40)}]):
+        moved = {"object": dict(type="commit", sha="f" * 40)}
+        with patch.object(r, "github", side_effect=[tag, target, target, tag, moved]):
             r.check_tag(r.parse_dispatch(PUBLISH))
             r.check_tag(r.parse_dispatch(PUBLISH))
             with self.assertRaisesRegex(ValueError, "remote tag"):
@@ -255,6 +256,10 @@ version = "1.0.0"''')):
                         after | {("other", "2.0.0"): (r.SOURCE, "d" * 64)}):
             with self.assertRaises(ValueError):
                 r.check_resolution(before, changed, VERSION)
+        with self.assertRaisesRegex(ValueError, "lockfile"):
+            r.metadata(archive(), VERSION, original=before)
+        with self.assertRaisesRegex(ValueError, "package or version"):
+            r.metadata(archive(extra=[("Cargo.lock", "package = []")]), VERSION, original=before)
 
     def test_cache_index_and_lock_must_all_match(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -280,12 +285,16 @@ version = "1.0.0"''')):
 
 class RegistryTests(unittest.TestCase):
     def setUp(self):
-        self.directory = Path(self.enterContext(tempfile.TemporaryDirectory()))
-        self.crate = archive()
+        work = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.directory = work / "sealed"
+        self.directory.mkdir()
+        lock = work / "Cargo.lock"
+        lock.write_text(f'[[package]]\nname = "critx-cert"\nversion = "{VERSION}"\n')
+        self.enterContext(patch.object(r, "CHECKOUT_LOCK", lock))
+        self.crate = archive(extra=[("Cargo.lock", lock.read_text())])
         (self.directory / KEY).write_bytes(self.crate)
         self.token = "synthetic-token-for-loopback"
-        self.summary = self.directory.parent / (self.directory.name + "-summary")
-        self.addCleanup(self.summary.unlink, missing_ok=True)
+        self.summary = work / "summary"
         self.enterContext(patch.dict(os.environ, context() | dict(CRATES_IO_TOKEN=self.token,
             CRATES_IO_OWNER="fixture", GH_TOKEN="synthetic-github", GITHUB_STEP_SUMMARY=str(self.summary)), clear=True))
         with redirect_stdout(io.StringIO()) as digest:
