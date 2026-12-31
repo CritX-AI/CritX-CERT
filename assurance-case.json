@@ -1153,7 +1153,7 @@
         },
         {
           "path": "Cargo.toml",
-          "sha256": "sha256:9005965bea65f600a600b009f2e612f093a9a4ef7d1d294d7f2727707043a277"
+          "sha256": "sha256:991d4db795604826cca0421ffbf51916c34b4feddd4257c71d7c14fe113ea827"
         },
         {
           "path": "build.rs",

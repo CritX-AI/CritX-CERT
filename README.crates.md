@@ -1,18 +1,18 @@
 # CritX CERT
 
-CritX CERT checks a delivery offline against the results you require. A CI job can report success after it skips a test suite. CERT compares the saved report with an independent test list and identifies each missing, disabled, or failed case.
+**Exposing theater, demonstrating rigor.** [CritX CERT 0.3.0 (Ares⁻¹)](https://critx.ai/cert/) checks a delivery offline against the results you require. A CI job can report success after it skips a test suite. CERT compares the saved report with an independent test list and identifies each missing, disabled, or failed case.
 
-For a supplier handoff, check the original files against the inventory, then follow requirements to tests, coverage and assurance arguments. The CLI, MCP server and Rust examiner check recorded evidence offline without running its producers.
+For a supplier handoff, check the original files against the inventory, then trace requirements to tests, coverage, and assurance arguments. The CLI, MCP server, and Rust library share a read-only examiner that records each obligation and its outcome in `critx.examination/1`.
 
-[CritX Foundation](https://critx.ai/foundation/) supplies the byte bindings in `critx.inventory/1`, the Assurance-Driven Design handoff in `critx.add-bundle/2` and the step declarations in `critx.verification-recipe/1`. Its [Wire and Protocol readers](https://github.com/CritX-AI/CritX-Foundation) enforce the record formats and input limits.
+[CritX Foundation 0.4.0](https://critx.ai/foundation/) defines the byte bindings in `critx.inventory/1`, the Assurance-Driven Design handoff in `critx.add-bundle/2`, and the step declarations in `critx.verification-recipe/1`. Its [Wire and Protocol readers](https://github.com/CritX-AI/CritX-Foundation) enforce the record formats and input limits.
 
-For an [ADD handoff](https://critx.ai/cert/reference/#add-bundle), CERT 0.3.0 uses Foundation 0.4.0 to resolve the observed repository graph (`critx.repo-graph/2`) and optional architectural overlay (`critx.repo-graph-overlay/1`). CERT checks the cited sources and byte ranges against the supplied inventory, including captures transported as ordered chunks. Keep earlier sealed handoffs with their original reader.
+For an [ADD handoff](https://critx.ai/cert/reference/#add-bundle), CERT resolves the observed repository graph (`critx.repo-graph/2`) and optional architectural overlay (`critx.repo-graph-overlay/1`). CERT checks the cited sources and byte ranges against the supplied inventory, including captures transported as ordered chunks. Keep earlier sealed handoffs with their original reader.
 
 CERT checks environment floors separately from scaled channel budgets in [target measurements](https://critx.ai/cert/repeat-verification/#target-observations) (`critx.target-measurement/1`). For `critx.instrumentation-equivalence/1`, it compares behavior across paired uninstrumented and instrumented traces and checks probe overhead against any declared timing budget.
 
-For [ReGen 2.2 transformation records](https://critx.ai/cert/transformation-receipts/), `report` and `assess` check the structure of `regen.transformation-metrics/2` and `regen.element-trace/2`. The `verify` command checks `regen.roundtrip/2`, `critx.workload-review/2` and `critx.rollout-review/1` against the supplied originals bound by `critx.inventory/1`. With the `transformation-receipts` feature, `verify` also checks `critx-cert-transformation-input/1` against those originals.
+For [ReGen 2.2.0 transformation records](https://critx.ai/cert/transformation-receipts/), `report` and `assess` check the structure of `regen.transformation-metrics/2` and `regen.element-trace/2`. The `verify` command checks `regen.roundtrip/2`, `critx.workload-review/2`, and `critx.rollout-review/1` against the supplied originals bound by `critx.inventory/1`. With the `transformation-receipts` feature, `verify` also checks `critx-cert-transformation-input/1` against those originals.
 
-[Compliance readers](https://critx.ai/cert/reference/#evidence-records) cover JUnit and Open Test Reporting results, SARIF findings, CycloneDX 1.5 and 1.6 software bills of materials, and source coverage. The [optional `db-snapshots` reader](https://critx.ai/cert/features/) checks exported database snapshots offline.
+[Evidence readers](https://critx.ai/cert/reference/#evidence-records) cover JUnit and Open Test Reporting results, SARIF findings, CycloneDX 1.5 and 1.6 software bills of materials, and source coverage. The [optional `db-snapshots` reader](https://critx.ai/cert/features/) checks exported database snapshots offline.
 
 ## Check C, C++ and Rust verification results
 
@@ -23,7 +23,7 @@ critx-cert verify verification.json --reader critx.verification-recipe/1 --input
 critx-cert repeat verification.json --input delivery/inventory.json --step cpp-tests --allow-exec --tool ctest=/opt/verification/bin/ctest
 ```
 
-CERT reads CTest, Cppcheck, Clang-Tidy, CBMC and Kani reports directly. [Repeat verification steps](https://critx.ai/cert/repeat-verification/) explains the expected evidence, including discovery, lint baselines and mechanical agreement. Only the CLI’s `repeat` command starts a producer. It runs the selected tool on a verified copy, checks input digests again and compares fresh results with recorded outcomes.
+CERT reads CTest, Cppcheck, Clang-Tidy, CBMC, and Kani reports directly. [Repeat verification steps](https://critx.ai/cert/repeat-verification/) explains the expected evidence, including discovery, lint baselines, and mechanical agreement. Only the CLI’s `repeat --allow-exec` command starts a producer. It runs the selected tool on a verified copy, rechecks input digests, and compares fresh results with recorded outcomes.
 
 ## Install from crates.io
 
@@ -118,5 +118,5 @@ Use `--format json` to retain the `critx.examination/1` record in CI.
 | Exit | Meaning                                                                                            |
 | ---- | -------------------------------------------------------------------------------------------------- |
 | `0`  | All required obligations passed.                                                                   |
-| `1`  | At least one required obligation is unmet or unknown. Inspect the cited evidence.                  |
+| `1`  | At least one required obligation failed, stayed unknown, or went unchecked. Inspect the evidence.  |
 | `2`  | CERT refused the input, found a usage error or could not deliver the output. Check the diagnostic. |
