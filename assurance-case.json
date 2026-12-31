@@ -1117,7 +1117,7 @@
         },
         {
           "path": "examples/README.md",
-          "sha256": "sha256:61ce10554d306c096c23d55699702c2d3f6636443a40120fb99e69cfd40c49f0"
+          "sha256": "sha256:f731227bd34bd8bc05ea6ef8a4c5cca33f8b0a51a8b60f2c4fa2df73a2e841c8"
         },
         {
           "path": "examples/report-inputs/prepare.py",

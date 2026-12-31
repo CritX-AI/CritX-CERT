@@ -1,10 +1,10 @@
 # Examine a recorded delivery
 
-This directory holds offline evidence bundles for CritX CERT 0.3.0 (Ares⁻¹), spanning CritX Foundation 0.4.0 inventories and Assurance-Driven Design handoffs, target-measurement and instrumentation-equivalence traces, Dialectical GSN `/2` cases, ReGen 2.2.0 transformation receipts, and wire-packet exchanges. CERT examines the supplied bytes against caller-selected expectations without invoking upstream producers or granting domain acceptance (`AoU-5` in CritX Guidelines 1.3.0).
+This directory holds offline evidence bundles for CritX CERT 0.3.0 (Ares⁻¹), spanning CritX Foundation 0.4.0 inventories and Assurance-Driven Design handoffs, target-measurement and instrumentation-equivalence traces, Dialectical GSN `/2` cases, ReGen 2.2.0 transformation receipts, and wire-packet exchanges. CERT examines the supplied bytes against caller-selected expectations without invoking upstream producers (`CX-ADD-SEPARATION`), granting domain acceptance (`CX-ADD-BUNDLE-GATE`), or authorizing external publication (`AoU-5` in CritX Guidelines 1.3.0).
 
 ## Read the walkthrough and reproduce its findings
 
-The [CERT manual](../docs/content/en/pages/integrations.md) pairs the Isolette assurance argument and the S-CORE exchange in one chapter; [build the manual offline](../docs/content/en/pages/testing.md#build-the-manual) and open `integrations/index.html`. The [system stories](../docs/content/en/pages/examples.md) trace deliveries produced by the [CritX Workflow 0.2.0 example projects](https://critx.ai/workflow/examples/).
+The [CERT manual](../docs/content/en/pages/integrations.md) pairs the Isolette assurance argument and the S-CORE exchange in one chapter; follow [Verification and formal bounds](../docs/content/en/pages/testing.md) to build the manual offline and open `integrations/index.html`. The [system stories](../docs/content/en/pages/examples.md) trace deliveries produced by the [CritX Workflow 0.2.0 example projects](https://critx.ai/workflow/examples/).
 
 Install the full-featured published CLI from crates.io, then compare the recorded examinations with fresh output from the repository root (or pass `--cert /path/to/critx-cert` to test a locally built binary):
 
