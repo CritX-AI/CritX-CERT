@@ -6,8 +6,8 @@
     "subject": "CritX CERT 0.3.0 inventory, handoff, packet, review, report, verification recipe, target measurement, instrumentation equivalence, run, archive, workload and assurance case examiners, the MCP transport and the CLI repeat command",
     "root_goal": "G1",
     "revision": {
-      "number": 31,
-      "predecessor_sha256": "sha256:8416fd2b7a6f6aa9fc1777ee22120c9b80e71df33ad43620fcc24e9fb3d7bb95"
+      "number": 32,
+      "predecessor_sha256": "sha256:f68c4e23a7ee409cd56f076aceb12ebcc8faa092235679bc1e66e86d3b2ca82c"
     },
     "modules": []
   },
@@ -532,7 +532,7 @@
       "kind": "solution",
       "evidence": {
         "path": "tests/verification.rs",
-        "sha256": "sha256:40e78de13b2420651c926f95f9b0c28438e2c7ddc63c2be6b8ff32d5341cca2e",
+        "sha256": "sha256:17a4b78e813e005b2baf2ed7d81376c3577b5383e904069f9b4796bd84877064",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
@@ -556,7 +556,7 @@
       "kind": "solution",
       "evidence": {
         "path": "src/repeat.rs",
-        "sha256": "sha256:7f84fa9aae058227bc445c4853befff599cf8f0887ae2ee7b3d164cfac0d63ab",
+        "sha256": "sha256:dbff36ec6629353fa1e85a8afab7cc51f29b86f2343fb5666ad04d27f9b27d75",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
@@ -670,7 +670,7 @@
       "kind": "solution",
       "evidence": {
         "path": "src/repeat.rs",
-        "sha256": "sha256:7f84fa9aae058227bc445c4853befff599cf8f0887ae2ee7b3d164cfac0d63ab",
+        "sha256": "sha256:dbff36ec6629353fa1e85a8afab7cc51f29b86f2343fb5666ad04d27f9b27d75",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
@@ -700,7 +700,7 @@
       "kind": "solution",
       "evidence": {
         "path": "src/frontend.rs",
-        "sha256": "sha256:9d4cf482099aa7410ecd49aa655a8d10bb83f120df3ace11193e5da13cf468a0",
+        "sha256": "sha256:a8e32185772f05533112d23ca3d0f200feebbc1fa227b979d5fec92aa2c5e96e",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
@@ -893,7 +893,7 @@
       "kind": "solution",
       "evidence": {
         "path": "docs/artifact-catalog.json",
-        "sha256": "sha256:1c11f8427cfbf98ec4588642d5aadf0c5bb0ea67f58ede2fd2c4748fd1c62704",
+        "sha256": "sha256:e96206869857b9acedb6010d8a8631425fdbbdaae5f68b8ea3d286fc0db80db4",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
@@ -1085,7 +1085,7 @@
         },
         {
           "path": "docs/content/en/pages/product-case.md",
-          "sha256": "sha256:71dc7af30d5d5998f9843d6a42c1b0c4b8ad494618006949bcbac85706b297e0"
+          "sha256": "sha256:028d42d5f4a5c003aee5dbfbb825be07f7b494937f73dd85bd93747234ff08bd"
         },
         {
           "path": "docs/content/en/pages/reference.md",
@@ -1093,7 +1093,7 @@
         },
         {
           "path": "docs/content/en/pages/repeat-verification.md",
-          "sha256": "sha256:69a0c23c629bfe966370f4ac7d342821f7a74721e394bdb785e075b689f50ac4"
+          "sha256": "sha256:66f85af5308fab59a6f58525adc886449c0c45599823f1baa2c7479b35c7b159"
         },
         {
           "path": "docs/content/en/pages/scenarios.md",
@@ -1346,7 +1346,7 @@
       "uninstantiated": false,
       "evidence": {
         "path": "src/repeat.rs",
-        "sha256": "sha256:7f84fa9aae058227bc445c4853befff599cf8f0887ae2ee7b3d164cfac0d63ab",
+        "sha256": "sha256:dbff36ec6629353fa1e85a8afab7cc51f29b86f2343fb5666ad04d27f9b27d75",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
