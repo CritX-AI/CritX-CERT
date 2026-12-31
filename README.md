@@ -150,7 +150,9 @@ Pass `--config ci/cargo-siblings.toml` so Cargo maps both sibling libraries loca
 
 ## Build and run
 
-Run the commands for your shell from the CERT checkout root to compile the CLI and MCP server with the pinned Rust toolchain and prepend both binaries to `PATH`:
+On the first build, Cargo fetches missing crates if you are online. To build offline, run `cargo --config ci/cargo-siblings.toml fetch --locked` while connected, then add `--offline` to the build command below (`AoU-3`).
+
+Run the commands for your shell from the CERT checkout root to compile the CLI and MCP server with the pinned Rust toolchain and prepend both binaries to `PATH`.
 
 **Windows PowerShell 5.1 or PowerShell 7**
 

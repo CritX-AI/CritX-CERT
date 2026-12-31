@@ -26,7 +26,9 @@ Run these checks during local development and release-candidate validation for C
 
 Published `.crate` releases resolve CritX Foundation 0.4.0 (`critx-wire`, `critx-protocol`) and ReGen 2.2.0 (`regen-core`, `regen-formats`, `regen-db`, `regen-build`) from crates.io, so downstream users install companion binaries and containers directly from public registries (`cargo install critx-cert --locked --features cli`, `cargo install regen-cli --locked` or `ghcr.io/critx-ai/regen:v2.2.0`, and `cargo install critx-workflow critx-runners --locked`).
 
-Inside a Git source checkout, the committed lockfiles (`Cargo.lock`, `proofs/kani/Cargo.lock`, and `fuzz/Cargo.lock`) resolve CritX Foundation 0.4.0 (`../critx-foundation` at `v0.4.0`) and ReGen 2.2.0 (`../ReGen` at `v2.2.0`) as local sibling path dependencies; release staging strips those path patches only when packaging `.crate` archives. Any `--locked` Cargo command run directly in a Git checkout therefore requires both sibling checkouts and [ci/cargo-siblings.toml](cargo-siblings.toml) (`AoU-3`). CI activates the overlay once per checkout before running Cargo, `cargo-deny`, `ci/lint-sites.py`, and Python checks:
+For locked builds, the root and `fuzz/` workspaces use [ci/cargo-siblings.toml](cargo-siblings.toml) to resolve both sibling checkouts, `../critx-foundation` at `v0.4.0` and `../ReGen` at `v2.2.0` (`AoU-3`). The standalone `proofs/kani/` workspace needs only Foundation. Its [own overlay](../proofs/kani/cargo-siblings.toml) maps `critx-wire` to that checkout.
+
+CI activates the root overlay once per checkout before running Cargo, `cargo-deny`, `ci/lint-sites.py`, and Python checks.
 
 ```sh
 mkdir -p .cargo && cp ci/cargo-siblings.toml .cargo/config.toml
@@ -56,11 +58,11 @@ CARGO_BUILD_BUILD_DIR="${CARGO_TARGET_DIR:-$PWD/target}/kani" cargo --locked --o
 
 ## Running a fuzz campaign
 
-Because `fuzz/Cargo.lock` also resolves Foundation and ReGen through local sibling paths, ensure `.cargo/config.toml` is copied from `ci/cargo-siblings.toml` at the repository root (or pass `--config PATH` with an overlay whose paths resolve from `fuzz/`). From the repository root on an `x86_64` Linux host with a Clang libFuzzer runtime installed, target either a single reader or the full suite:
+From the repository root on `x86_64` Linux with the Clang libFuzzer runtime installed, select one reader or the full suite. The runner resolves `--config` to an absolute path before starting Cargo in `fuzz/`. Cargo resolves the overlay's relative paths from the repository root, two levels above `ci/cargo-siblings.toml`.
 
 ```sh
-python3 fuzz/run.py junit --output /tmp/cert-junit-candidate
-python3 fuzz/run.py all --jobs 4 --output /tmp/cert-all-candidate
+python3 -B fuzz/run.py --config ci/cargo-siblings.toml junit --output /tmp/cert-junit-candidate
+python3 -B fuzz/run.py --config ci/cargo-siblings.toml all --jobs 4 --output /tmp/cert-all-candidate
 ```
 
 Always point `--output` at a new directory. Use `--seconds 60` for a quick change check; the default campaign runs three 1,200-second sessions per target while preserving each evolved corpus, and parallel execution yields the same campaign structure. Budget 8 GiB of RAM for compilation and 1,536 MiB per fuzzer process plus headroom (8 GiB for four concurrent workers). To enforce host resource limits, append `--runner` followed by your runner prefix and limits so the wrapper applies to both compilation and each fuzz batch.
