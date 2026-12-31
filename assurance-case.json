@@ -999,7 +999,7 @@
         },
         {
           "path": "docs/content/en/pages/examples.md",
-          "sha256": "sha256:822cd1dd554d1e294b7276f771ddf6f203fb61628fd48e96a56a4923e6a56b41"
+          "sha256": "sha256:762925f7f30f42491d7b031da754f325ce19e773005bc20b68db1b311df7222f"
         },
         {
           "path": "docs/content/en/pages/examples/amr.md",
@@ -1077,7 +1077,7 @@
         },
         {
           "path": "docs/content/en/pages/integrations.md",
-          "sha256": "sha256:d9e3e3404088cc621f05a85e86e07fdefab44b3f5c931d37ca37535a111e49ff"
+          "sha256": "sha256:4ab3791386e899fd8ab815db411f6bed840c7b1810760e83cfa9f664b15739d1"
         },
         {
           "path": "docs/content/en/pages/library.md",

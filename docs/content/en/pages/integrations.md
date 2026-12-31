@@ -23,7 +23,7 @@ Each integration pairs pinned upstream specifications or headers with local evid
 
 ## Trace integration claims to CERT obligations
 
-Select an integration in the diagram below and choose **Open** (or press **Shift+Enter**) to inspect which artifacts CERT verifies directly and which system, service, review, or storage assumptions remain open.
+Select an integration node to compare the artifacts CERT verifies directly with the system, service, review, or storage obligations that remain open. Use **Up to …** to return or switch projects under **All views** in the diagram header.
 
 ```regen-diagram
 {
@@ -125,55 +125,21 @@ Select an integration in the diagram below and choose **Open** (or press **Shift
 
 | Workbench | Primary CERT command | Key finding |
 | --- | --- | --- |
-| [Isolette](/cert/examples/isolette/) | `critx-cert assess case.json --input examples/isolette-assurance/inventory.json --policy policy.json` | 16 obligations pass (structure, bindings, Kani proof, nextest, Clippy); `completeness` is `Unknown` due to undeveloped `G5` and `G6` (exit `1`). |
+| [Isolette](/cert/examples/isolette/) | `critx-cert assess case.json --input examples/isolette-assurance/inventory.json --policy policy.json` | 16 checks pass, including all 12 file bindings. [Two undeveloped goals](#g5) leave `completeness` `Unknown` (exit `1`). |
 | [cFS monitor](/cert/examples/cfs-monitor/) | `critx-cert verify coverage.json --input inventory.json --reader critx.coverage-report/1` | Source-bound branch counts (80/80) check out on the two C files, while `sarif@2.1.0` surfaces six `cppcheck` locations and 17 cFE services remain stubbed. |
 | [F Prime Health](/cert/examples/fprime-health/) | `critx-cert verify trace.json --input inventory.json --reader critx.trace-plan/1` | Enforces `origin: "recorded"` on `HTH-002` -> `ISF-HTH-002`; pairs with `critx.review/1` to flag `WarningTlm`'s early return at `HealthTester.cpp:181`. |
 | [S-CORE delivery](/cert/examples/score-delivery/) | `critx-cert analyze packet.json --input examples/score-exchange/inventory.json --reader critx-wire.packet/1 ...` | 94 of 96 obligations pass across 45 occurrences; missing signature receipt and plan-content reader leave two rows `not_checked` (exit `1`). |
 
-:::heading level=2 id=isolette
-Isolette: alarm hysteresis and undeveloped system goals
-:::
-
-Cooling an INSPECTA incubator thermostat model from 103 to 102 °F with the alarm active previously cleared the alarm prematurely. A bounded Kani proof (`monitor_dispatch`), ten `nextest` cases, and Clippy close the software branches in `examples/isolette-assurance/case.json`, yet CERT exits `1` because two system goals remain undeveloped. [Open the interactive Isolette workbench](/cert/examples/isolette/).
-
 :::heading level=3 id=g5
-G5: installed alarm delivery under regulator faults
+Why the Isolette system claim stays open
 :::
 
-Monitor and Regulate share one temperature sensor in the single-sensor architecture. Closing `G5` requires target fault-injection evidence showing that sensor readings, mode selection, and physical caregiver annunciation remain valid under regulator faults.
+Monitor and Regulate share a temperature sensor. For `G5`, fault injection on the installed system must show that readings and mode selection remain valid under regulator faults and that the alarm reaches the caregiver. For `G6`, the assessor needs clinical justification for the thresholds and measurements of detection, notification, and response times.
 
-:::heading level=3 id=g6
-G6: clinical thresholds and caregiver response margin
-:::
-
-Integer model bounds (−128 to 134 °F) neither justify clinical alarm thresholds nor measure elapsed detection, notification, and caregiver intervention times.
-
-:::heading level=3 id=assessment
-Why `assess` reports `Unknown` completeness
-:::
-
-Because `G5` and `G6` are `planned` and `undeveloped`, [`analyze.json`](/cert/artifacts/isolette-analysis.json) reports `support_beneath_incomplete` on `G1` and [`assess.json`](/cert/artifacts/isolette-assessment.json) keeps `completeness` `Unknown`. [Reproduce all three commands](/cert/examples/isolette/) from the CERT checkout.
-
-:::heading level=2 id=cfs-monitor
-cFS monitor: modular counter rollover vs flight services
-:::
-
-Advancing a 16-bit counter from 65,534 to 2 is a legal four-step increment (`REQ-MON-4`) or an unobserved cycle/reset. Fifteen GCC and Clang-sanitized host tests, 13 CBMC assertions, and 80 `gcov` branches verify the local monitor, while six `cppcheck` diagnostics and 17 stubbed NASA cFE service requirements hold flight integration. [Open the interactive cFS monitor workbench](/cert/examples/cfs-monitor/).
-
-:::heading level=2 id=fprime-health
-F Prime Health: GoogleTest markers vs reachable assertions
-:::
-
-Seven human-reviewed correspondences connect `HTH-001` through `HTH-007` in NASA F Prime's `Svc.Health` design to `ISF-HTH-*` markers across 11 passing GoogleTest cases. Inspecting `HealthTester.cpp` at line 181 reveals that `WarningTlm` returns before checking elapsed cycles or warning events. [Open the interactive F Prime Health workbench](/cert/examples/fprime-health/).
-
-:::heading level=2 id=score
-S-CORE delivery: ReqIF packet analysis and receiver policy
-:::
-
-In a simulated Eclipse S-CORE persistency exchange, the supplier updates `SUP_DEFAULT` so missing keys return a default while written zeros remain zero, carrying 104 typed values through ReqIF (`regen.transformation-metrics/2`). Analyzing [`packet.json`](/cert/artifacts/score-packet.json) with receiver-owned `pins.json` and `policy.json` passes 94 of 96 obligations and leaves signature and plan-content rows `not_checked`. [Open the interactive S-CORE delivery workbench](/cert/examples/score-delivery/).
+Both goals are `planned` and `undeveloped`. [`analyze.json`](/cert/artifacts/isolette-analysis.json) reports `support_beneath_incomplete` for the root goal `G1`, and [`assess.json`](/cert/artifacts/isolette-assessment.json) records `Unknown` for `completeness`.
 
 :::heading level=3 id=transfer-faults
-Five tampered transfers verified in CI
+Five tampered S-CORE transfers
 :::
 
-`examples/verify_examples.py` exercises five synthetic transfer faults ([`attacks/index.json`](/cert/artifacts/score-variants.json)) — swapped baseline ReqIF, omitted test receipt, same-length ReqIF edit, stale attestation digest, and script payload substitution — confirming that CERT refuses or fails closed on every altered bundle. [Inspect the fault matrix](/cert/examples/score-delivery/#transfer-faults) or [run the verifier](/cert/testing/#reproduce).
+The [fault matrix](/cert/examples/score-delivery/#transfer-faults) covers a swapped ReqIF baseline, an omitted test receipt, a same-length ReqIF edit, a stale attestation digest, and a script substituted for test output. [Run `examples/verify_examples.py`](/cert/testing/#reproduce) to check that `critx-cert analyze` exits `1` and reproduces the [expected findings and report digest](/cert/artifacts/score-variants.json) for each variant.

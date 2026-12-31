@@ -25,7 +25,7 @@ Each project links a revised safety requirement to recorded host tests and ident
 Trace host evidence to its limits
 :::
 
-Select a system in the diagram below and choose **Open** (or focus a box and press **Shift+Enter**) to drill into its requirement-to-test trace. **Still needed** marks the physical or target observation that no host run in the bundle supplies.
+Select a system node to trace a requirement to its host tests. **Still needed** marks the physical or target observation missing from the host results. Use **Up to …** to return or switch systems under **All views** in the diagram header.
 
 ```regen-diagram
 {
@@ -136,26 +136,4 @@ Use the [execution manifest](records/safety-workflows/evidence/manifest.json.txt
 | [A Scanner, Darkly](/cert/examples/medical/) | `critx-cert verify target-required.json --reader critx.target-measurement/1 --input examples/target-measurement/inventory.json` | All 13 host checks pass. The separate SIL example leaves the embedded timing observation `Unknown` (exit `1`). |
 | [A Maze of Shifting Floors](/cert/examples/amr/) | `critx-cert assurance-case-check case.json --input inventory.json` | Changed floor surfactant and overdue brake maintenance leave physical stopping trials and inspection goals undeveloped (exit `1`). |
 
-:::heading level=2 id=satellite
-Time Out of Orbit: spacecraft pointing handover
-:::
-
-Packets 8102 through 8106 pass every CRC while Tracker A repeats acquisition 4102 at eclipse entry. Six C monitor groups and one Python DMA simulation pass on the host, yet none establishes whether the flight driver suffered a descriptor race or whether gyro hold maintains pointing margin. [Open the interactive spacecraft workbench](/cert/examples/satellite/) or walk through the [step-by-step handover audit](/cert/setup/#system).
-
-:::heading level=2 id=automotive
-The Minority Retort: motorway planner arbitration
-:::
-
-Gateway middleware refreshes transport timestamps on an old trajectory while two planners disagree without time for driver takeover. Host tests verify the 30 ms capture-age boundary (`AUTO-SW-002`) and 1,024 fault histories, leaving target HSM queue latency under update load (`HSM-SM-02`) and common-cause channel separation open. [Open the interactive motorway workbench](/cert/examples/automotive/).
-
-:::heading level=2 id=medical
-A Scanner, Darkly: bedside MRI session gate
-:::
-
-After a middleware restart, new frames carry a previous acquisition epoch. The host run passes **13/13 checks** with exit `0`, covering four POSIX C clock checks and nine Rust checks for the `#![no_std]` crate `scanner_quality_gate`. Examine RTOS or HIL timing with `critx.target-measurement/1` and probe effects with `critx.instrumentation-equivalence/1`. Clinical validation still requires the integrated scanner and operator workflow. [Open the scanner workbench](/cert/examples/medical/).
-
-:::heading level=2 id=amr
-A Maze of Shifting Floors: factory stopping envelope
-:::
-
-A tote robot keeps its familiar route after a floor-cleaning change and a lapsed brake inspection. Eighteen Python tests confirm that measured speed dominates requested speed (`AMR-R03`), while physical stopping performance on the treated floor remains unmeasured. [Open the interactive robotics workbench](/cert/examples/amr/) or continue to the [open-source project assessments](/cert/integrations/).
+Follow the [spacecraft handover audit](/cert/setup/#system) step by step or compare [open-source project assessments](/cert/integrations/).
