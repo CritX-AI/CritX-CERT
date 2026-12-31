@@ -60,7 +60,7 @@ Select an integration node to compare the artifacts CERT verifies directly with 
       "size": "fit",
       "layout": {"kind": "architecture", "direction": "down"},
       "nodes": [
-        {"id": "kani", "label": "Dispatch proof", "technical": "REQ_MA_2..4", "data": {"kind": "component", "role": "input"}, "description": "Kani verifies upper-endpoint retention over -128..134 °F."},
+        {"id": "kani", "label": "Dispatch proof", "technical": "REQ_MA_2..4", "data": {"kind": "component", "role": "input"}, "description": "Kani checks one dispatch over -20..60 °C, including retention of the previous command at either alarm limit."},
         {"id": "tests", "label": "10 passes", "technical": "nextest.xml", "data": {"kind": "component", "role": "store"}, "description": "Covers upper-endpoint regression and startup resets."},
         {"id": "sys", "label": "G5 & G6 open", "technical": "Unknown", "data": {"kind": "component", "role": "external"}, "description": "Shared sensor fault tolerance, caregiver alarm delivery, and clinical response time remain undeveloped."}
       ],
@@ -134,7 +134,7 @@ Select an integration node to compare the artifacts CERT verifies directly with 
 Why the Isolette system claim stays open
 :::
 
-Monitor and Regulate share a temperature sensor. For `G5`, fault injection on the installed system must show that readings and mode selection remain valid under regulator faults and that the alarm reaches the caregiver. For `G6`, the assessor needs clinical justification for the thresholds and measurements of detection, notification, and response times.
+Monitor and Regulate share a temperature sensor. For `G5`, fault injection on the installed system must show that readings and mode selection remain valid under regulator faults and that the alarm reaches the caregiver. The dispatch proof covers whole-degree samples from −20 to 60 °C. For `G6`, the assessor still needs clinical justification for the thresholds and measurements of detection, notification, and response times.
 
 Both goals are `planned` and `undeveloped`. [`analyze.json`](/cert/artifacts/isolette-analysis.json) reports `support_beneath_incomplete` for the root goal `G1`, and [`assess.json`](/cert/artifacts/isolette-assessment.json) records `Unknown` for `completeness`.
 

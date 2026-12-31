@@ -893,7 +893,7 @@
       "kind": "solution",
       "evidence": {
         "path": "docs/artifact-catalog.json",
-        "sha256": "sha256:81c59bebfcb29e8bae72f3c27cd5eb0bfe564e87f10a57df661e72fd65221a77",
+        "sha256": "sha256:b044f3f88bb979180511bfcd212f827ca228c8d3e23011e31b8e73b5db4e866e",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
@@ -1019,7 +1019,7 @@
         },
         {
           "path": "docs/content/en/pages/examples/isolette.md",
-          "sha256": "sha256:61695c2cb06271e148cbe9fd29de8599721df947f2c137818fa1ccb14feb0ceb"
+          "sha256": "sha256:cc74a3071cca6b3711080b78be0f9ff27c3800cb99eb3e87116c5ab1388dc68f"
         },
         {
           "path": "docs/content/en/pages/examples/medical.md",
@@ -1077,7 +1077,7 @@
         },
         {
           "path": "docs/content/en/pages/integrations.md",
-          "sha256": "sha256:4ab3791386e899fd8ab815db411f6bed840c7b1810760e83cfa9f664b15739d1"
+          "sha256": "sha256:dec756f9f162ac641d3cc71888433d7fc47c6ab398b599b44bd044f3561c63f6"
         },
         {
           "path": "docs/content/en/pages/library.md",

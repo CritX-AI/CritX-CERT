@@ -1,6 +1,6 @@
 +++
 title = "Isolette: assess an alarm boundary"
-description = "An incubator thermostat model cools from 103 to 102 °F with the alarm active. Verify the corrected Kani dispatch proof and nextest suite with CERT, then trace why two undeveloped system goals keep completeness Unknown."
+description = "With limits of 35 and 39 °C, the incubator model keeps the alarm on as it cools from 40 to 39 °C and clears it at 38 °C. Trace why two system goals keep completeness Unknown."
 template = "page.html"
 slug = "examples/isolette"
 nav = "integrations"
@@ -14,14 +14,16 @@ assurance = ["critx-cert:G11", "critx-cert:G12", "assurance:DocCert"]
 
 ## Verify hysteresis at both temperature endpoints
 
-Move the temperature slider above from 103 to 102 °F while the alarm is active: the alarm remains on at the upper boundary and clears only at 101 °F inside the interval. Under `REQ_MA_3`, a whole-degree sample equal to either configured limit in Normal mode must retain the previous alarm command. A regression suite that always starts with the alarm off misses an early reset when cooling back onto the upper endpoint.
+With the alarm active and limits of 35 and 39 °C, move the temperature slider from 40 to 39 °C. The alarm stays on at the upper limit. Lower the temperature to 38 °C, strictly inside the interval, and the alarm clears.
+
+Under `REQ_MA_3`, a whole-degree sample equal to either configured limit in Normal mode must retain the previous alarm command. A regression suite that always starts with the alarm off misses an early reset when cooling back onto the upper endpoint.
 
 The [INSPECTA SysML thermostat](https://github.com/loonwerks/INSPECTA-models/tree/f5d1f5560fa76877fef2e687f0bd7c7214fbff4e/isolette/sysml) separates heater regulation from alarm monitoring, though a single-sensor configuration feeds one chamber reading to both channels. The [local requirements](../records/isolette/requirements.rst.txt) paraphrase Monitor and Regulate obligations using identifiers adapted from [FAA REMH, Appendix A](https://www.faa.gov/sites/faa.gov/files/aircraft/air_cert/design_approvals/air_software/AR-08-32.pdf).
 
-In the [baseline Kani counterexample](../records/isolette/before/kani.txt.txt) ([catalog copy](/cert/artifacts/isolette-before.txt)), limits of 101 and 102 °F with `sample = 102` and `previous = On` returned `Off`. Compare the [failing regression record](../records/isolette/regression.txt.txt), the [upper-endpoint patch](../records/isolette/change/upper-endpoint.patch.txt), the `#![forbid(unsafe_code)]` [`no_std` implementation](../records/isolette/crate/src/lib.rs.txt), and the [bounded proof harnesses](../records/isolette/crate/src/proofs.rs.txt).
+The [baseline Kani counterexample](../records/isolette/before/kani.txt.txt) ([catalog copy](/cert/artifacts/isolette-before.txt)) used limits of 39 and 40 °C. With `sample = 40` and `previous = On`, the monitor returned `Off`. Compare the [failing regression record](../records/isolette/regression.txt.txt), the [upper-endpoint patch](../records/isolette/change/upper-endpoint.patch.txt), the `#![forbid(unsafe_code)]` [`no_std` implementation](../records/isolette/crate/src/lib.rs.txt), and the [bounded proof harnesses](../records/isolette/crate/src/proofs.rs.txt).
 
 :::project-note kind=measurement
-**Recorded software checks and CERT assessment.** All ten [nextest cases](../records/isolette/delivery/nextest.xml.txt) passed after the fix, [Clippy](../records/isolette/delivery/clippy.jsonl.txt) exited cleanly with [mapped findings](../records/isolette/delivery/findings.json.txt), and all three [Kani 0.68.0 harnesses](../records/isolette/after/kani.txt.txt) ([catalog copy](/cert/artifacts/isolette-proof.txt)) verified single dispatches over −128 to 134 °F. In the [saved CERT assessment](../records/isolette/assess.json.txt) ([catalog copy](/cert/artifacts/isolette-assessment.json), SHA-256 `e67293585f0bddb776e5f283169bac9b2d4d4af79d04e48449bc95e56d49a0be`), 16 obligations pass while `completeness` stays `Unknown` because system goals `G5` and `G6` remain undeveloped.
+**Recorded software checks and CERT assessment.** All ten [nextest cases](../records/isolette/delivery/nextest.xml.txt) passed after the fix, and [Clippy](../records/isolette/delivery/clippy.jsonl.txt) exited cleanly with [mapped findings](../records/isolette/delivery/findings.json.txt). The three [Kani 0.68.0 harnesses](../records/isolette/after/kani.txt.txt) ([catalog copy](/cert/artifacts/isolette-proof.txt)) verified the limit constructors and single Monitor and Regulate dispatches for whole-degree samples from −20 to 60 °C. In the [saved CERT assessment](../records/isolette/assess.json.txt) ([catalog copy](/cert/artifacts/isolette-assessment.json), SHA-256 `67aa02dd3f295520a544f13474b4e3b43d5e49dc0f1d17a2f43268e38e37a608`), 16 obligations pass while `completeness` stays `Unknown` because system goals `G5` and `G6` remain undeveloped.
 :::
 
 ## Trace `HAZ_HOT` and `REQ_MA_3` through ReqIF and SysML v2
@@ -55,11 +57,11 @@ Inspect the [shipped GSN `/2` case](/cert/artifacts/isolette-case.json) ([corpus
         {"id": "G1", "label": "Protect the infant", "data": {"kind": "goal", "statement": "The incubator protects the infant against overheating and cooling without warning.", "status": "in_progress", "undeveloped": false}},
         {"id": "S1", "label": "Separate channels", "data": {"kind": "strategy", "statement": "Separate the Monitor decision from Regulate: the alarm does not read heater commands. Examine the shared sensor, mode selection and clinical response separately."}},
         {"id": "G2", "label": "Alarm dispatch proof", "data": {"kind": "goal", "statement": "For one Normal dispatch the monitor signals an excursion, retains its command at either limit and clears inside (REQ_MA_2 through REQ_MA_4).", "status": "supported", "undeveloped": false}},
-        {"id": "Sn1", "label": "Kani harness", "data": {"kind": "solution", "statement": "The corrected monitor_dispatch harness passed under Kani 0.68.0.", "status": "supported", "evidence": {"path": "evidence/kani.txt", "sha256": "7f04966ed614290fcc82f18ed77a8ba802b94fba423a7a068023318360f76bf1", "kind": "proof"}}},
+        {"id": "Sn1", "label": "Kani harness", "data": {"kind": "solution", "statement": "The corrected monitor_dispatch harness passed under Kani 0.68.0.", "status": "supported", "evidence": {"path": "evidence/kani.txt", "sha256": "65fc7f1c138084e3e08f565e99547586a6b117ce96d7661f76e15952f5537634", "kind": "proof"}}},
         {"id": "G3", "label": "Regression suite", "data": {"kind": "goal", "statement": "The corrected Monitor and Regulate tests pass, including the upper-limit regression (REQ_MA_3) and both startup resets (REQ_MA_1 and REQ_MHS_1).", "status": "supported", "undeveloped": false}},
-        {"id": "Sn2", "label": "Ten nextest passes", "data": {"kind": "solution", "statement": "The nextest JUnit record reports ten passes, five per decision.", "status": "supported", "evidence": {"path": "evidence/nextest.xml", "sha256": "df8873ab8d1e72aa7a0a17cf74daf4979d5e41f525d6d2a6c2aa3efd6287e6d3", "kind": "test"}}},
+        {"id": "Sn2", "label": "Ten nextest passes", "data": {"kind": "solution", "statement": "The nextest JUnit record reports ten passes, five per decision.", "status": "supported", "evidence": {"path": "evidence/nextest.xml", "sha256": "d7c1327fa04f5bd07b49a4b0adba3d11a836d595176c615ebdc5fd0a750a023a", "kind": "test"}}},
         {"id": "G4", "label": "Clippy completion", "data": {"kind": "goal", "statement": "Clippy finished successfully for the corrected Rust subject.", "status": "supported", "undeveloped": false}},
-        {"id": "Sn3", "label": "Mapped findings", "data": {"kind": "solution", "statement": "The mapped findings record includes the Clippy completion event.", "status": "supported", "evidence": {"path": "evidence/findings.json", "sha256": "47a20fd334d37d50950398220ee74b3f57d6a0f1391d01a25d9d7cdfce0d15da", "kind": "analysis"}}},
+        {"id": "Sn3", "label": "Mapped findings", "data": {"kind": "solution", "statement": "The mapped findings record includes the Clippy completion event.", "status": "supported", "evidence": {"path": "evidence/findings.json", "sha256": "dd9158d8c9171a86ed7867bd8cf89857262c009f410b64cf19ce7b8aa346f4f7", "kind": "analysis"}}},
         {"id": "G5", "label": "Installed alarm path", "data": {"kind": "goal", "statement": "The shared reading and selected modes remain valid under regulator faults, and the installed alarm reaches the caregiver.", "status": "planned", "undeveloped": true}},
         {"id": "G6", "label": "Clinical timing", "data": {"kind": "goal", "statement": "Alarm thresholds and response times keep the infant within clinically safe limits.", "status": "planned", "undeveloped": true}}
       ],
@@ -91,13 +93,13 @@ Inspect the [shipped GSN `/2` case](/cert/artifacts/isolette-case.json) ([corpus
 
 Run all three commands from the root of the CERT repository using the shipped `examples/isolette-assurance/` bundle.
 
-1. Audit the 12 files listed in `examples/isolette-assurance/inventory.json`. Expect exit `0` and 12 `bytes` `Pass: matched` rows; if any file fails with `missing_body` or `binding_mismatch`, restore the pinned original from `examples/isolette-assurance/sha256.json`.
+1. Audit the 12 files listed in `examples/isolette-assurance/inventory.json`. Expect exit `0` and 12 `bytes` rows marked `Pass: matched`. If a file fails with `missing_body` or `binding_mismatch`, restore the original from the same delivery and repeat the audit.
 
 ```sh
 critx-cert audit examples/isolette-assurance/inventory.json --format text
 ```
 
-2. Evaluate the receiver's four-criterion assessment policy against `case.json`. Expect exit `1` matching [`assess.json`](/cert/artifacts/isolette-assessment.json): `case-valid`, `structure`, and `evidence-binding` pass alongside 13 byte checks, while `completeness` is `Unknown`; on exit `2`, check that `--policy policy.json` names the inventory key rather than a shell path.
+2. Evaluate the receiver's four-criterion assessment policy against `case.json`. Expect exit `1` matching [`assess.json`](/cert/artifacts/isolette-assessment.json). The 12 byte checks, native validation, `case-valid`, `structure`, and `evidence-binding` pass, while `completeness` is `Unknown`. On exit `2`, check that `--policy policy.json` names the inventory key.
 
 ```sh
 critx-cert assess case.json --input examples/isolette-assurance/inventory.json --policy policy.json --format text

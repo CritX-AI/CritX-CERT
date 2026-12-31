@@ -119,7 +119,7 @@
       "family": "cert",
       "kind": "source",
       "source": "examples/isolette-assurance/evidence/counterexample.txt",
-      "summary": "The alarm cleared at 102 °F.",
+      "summary": "The alarm cleared at 40 °C.",
       "boundary": "Earlier edition only."
     },
     {

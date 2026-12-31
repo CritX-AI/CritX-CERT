@@ -4,7 +4,8 @@ https://github.com/loonwerks/INSPECTA-models/tree/f5d1f5560fa76877fef2e687f0bd7c
 The model credits Brian Larson and John Hatcliff as authors and Clint
 McKenzie for the SysML v2 translation. The six entries in provenance.json
 identify references only. No upstream SysML files are distributed here.
-The thermostat decisions and records come from the ReGen Isolette example.
+The local Celsius model adapts the ReGen Isolette thermostat decisions.
+The accompanying records cover this adaptation.
 This example has no affiliation with or endorsement from the upstream authors.
 
 BSD 3-Clause License

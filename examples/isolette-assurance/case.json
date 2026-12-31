@@ -49,7 +49,7 @@
     {
       "id": "C2",
       "kind": "context",
-      "statement": "Ordered limits and whole degrees Fahrenheit from -128 through 134, with either previous command. These are model bounds, not clinical thresholds.",
+      "statement": "The model uses ordered limits, whole-degree samples from −20 through 60 °C and either previous command. Clinical thresholds remain open in G6.",
       "status": "supported",
       "undeveloped": false,
       "uninstantiated": false
@@ -63,7 +63,7 @@
       "uninstantiated": false,
       "evidence": {
         "path": "evidence/kani.txt",
-        "sha256": "sha256:7f04966ed614290fcc82f18ed77a8ba802b94fba423a7a068023318360f76bf1",
+        "sha256": "sha256:65fc7f1c138084e3e08f565e99547586a6b117ce96d7661f76e15952f5537634",
         "kind": "formal",
         "dimension": "formally_proved",
         "property": "For one Normal dispatch the monitor signals an excursion, retains its command at either limit and clears inside (REQ_MA_2 through REQ_MA_4).",
@@ -88,7 +88,7 @@
       "uninstantiated": false,
       "evidence": {
         "path": "evidence/nextest.xml",
-        "sha256": "sha256:df8873ab8d1e72aa7a0a17cf74daf4979d5e41f525d6d2a6c2aa3efd6287e6d3",
+        "sha256": "sha256:d7c1327fa04f5bd07b49a4b0adba3d11a836d595176c615ebdc5fd0a750a023a",
         "kind": "observed",
         "dimension": "observed_execution",
         "property": "The corrected Monitor and Regulate tests pass, including the upper-limit regression (REQ_MA_3) and both startup resets (REQ_MA_1 and REQ_MHS_1).",
@@ -113,7 +113,7 @@
       "uninstantiated": false,
       "evidence": {
         "path": "evidence/findings.json",
-        "sha256": "sha256:47a20fd334d37d50950398220ee74b3f57d6a0f1391d01a25d9d7cdfce0d15da",
+        "sha256": "sha256:dd9158d8c9171a86ed7867bd8cf89857262c009f410b64cf19ce7b8aa346f4f7",
         "kind": "observed",
         "dimension": "observed_execution",
         "property": "Clippy finished successfully for the corrected Rust subject.",
@@ -129,7 +129,7 @@
       "uninstantiated": false,
       "evidence": {
         "path": "evidence/clippy.jsonl",
-        "sha256": "sha256:91f9ca9c3b9a16af3772660c1b40220fe4b772cb5d2455a70283a2a5dbb00b8d",
+        "sha256": "sha256:bc75ed2b68b4d808428f42c83642b8f577bb9897ab55ccd7e21f11820738b29d",
         "kind": "observed",
         "dimension": "observed_execution",
         "property": "Clippy finished successfully for the corrected Rust subject.",
