@@ -893,7 +893,7 @@
       "kind": "solution",
       "evidence": {
         "path": "docs/artifact-catalog.json",
-        "sha256": "sha256:b044f3f88bb979180511bfcd212f827ca228c8d3e23011e31b8e73b5db4e866e",
+        "sha256": "sha256:1c11f8427cfbf98ec4588642d5aadf0c5bb0ea67f58ede2fd2c4748fd1c62704",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
@@ -1085,7 +1085,7 @@
         },
         {
           "path": "docs/content/en/pages/product-case.md",
-          "sha256": "sha256:01066f064903dd3dee2ff2c2f83a854501c84120d585c68beccbbfbfa370c041"
+          "sha256": "sha256:71dc7af30d5d5998f9843d6a42c1b0c4b8ad494618006949bcbac85706b297e0"
         },
         {
           "path": "docs/content/en/pages/reference.md",
