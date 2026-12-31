@@ -4,7 +4,7 @@ use crate::{
     SealedArtifact, Selection, analysis, capabilities,
     declaration::{Originals, Verified},
     examine::invalid,
-    frontend::{self, Root, Source},
+    frontend::{self, Held, Root, Source},
     raw,
     verification_recipe::{self, Inspection, StepResult},
 };
@@ -14,6 +14,8 @@ use critx_protocol::verification::{
 };
 use critx_wire::{Digest, Sha256Hex};
 use serde_json::{Value, json};
+#[cfg(unix)]
+use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use std::{
     collections::{BTreeMap, BTreeSet},
     fs::{self, File},
@@ -34,6 +36,21 @@ fn work_error(_: io::Error) -> Refusal {
 }
 fn tool_error(_: io::Error) -> Refusal {
     invalid(TOOL)
+}
+
+fn stage_input(path: &Path, input: &frontend::InputFile) -> io::Result<()> {
+    let mut options = File::options();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    options.mode(0o600);
+    let mut file = options.open(path)?;
+    file.write_all(&input.bytes)?;
+    #[cfg(unix)]
+    {
+        let mode = if input.owner_executable { 0o700 } else { 0o600 };
+        file.set_permissions(fs::Permissions::from_mode(mode))?;
+    }
+    Ok(())
 }
 
 struct Workspace {
@@ -89,7 +106,7 @@ impl Workspace {
         step: &VerificationStep,
         number: Option<usize>,
         originals: &Verified<'_>,
-        set: &ArtifactSet<'_>,
+        files: &Held,
     ) -> ExamResult<PathBuf> {
         let dir = if let Some(n) = number {
             let path = self.path.join(format!("step-{n}"));
@@ -105,10 +122,7 @@ impl Workspace {
             }
             let path = dir.join(b.key.as_str());
             fs::create_dir_all(path.parent().ok_or_else(|| invalid(WORK))?).map_err(work_error)?;
-            let body = set.get(&b.key)?;
-            File::create_new(path)
-                .and_then(|mut file| file.write_all(body))
-                .map_err(work_error)?;
+            stage_input(&path, files.input(&b.key)?).map_err(work_error)?;
         }
         for destination in outputs {
             let path = dir.join(destination.as_str());
@@ -138,11 +152,8 @@ fn tools(args: &ArgMatches) -> ExamResult<BTreeMap<&str, &Path>> {
             return Err(invalid(TOOL));
         }
         #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            if meta.permissions().mode() & 0o111 == 0 {
-                return Err(invalid(TOOL));
-            }
+        if meta.permissions().mode() & 0o111 == 0 {
+            return Err(invalid(TOOL));
         }
         #[cfg(windows)]
         if !path
@@ -588,7 +599,7 @@ pub(crate) fn run(args: &ArgMatches) -> ExamResult<Examination> {
             plan.step,
             (plans.len() > 1).then_some(n + 1),
             &verified,
-            &set,
+            &files,
         )?;
         steps.push(repeat_step(plan, &dir, &original, &inspection, &mut out)?);
     }

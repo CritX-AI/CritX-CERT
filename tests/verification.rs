@@ -953,9 +953,13 @@ struct Run {
 #[cfg(all(unix, feature = "cli"))]
 impl Run {
     fn new(script: &str) -> Self {
+        let (files, recipe) = package("junit", PASS);
+        Self::with_package(script, files, recipe)
+    }
+
+    fn with_package(script: &str, mut files: Files, mut recipe: Value) -> Self {
         use std::{fs, os::unix::fs::PermissionsExt};
         let dir = Scratch::new("repetition");
-        let (mut files, mut recipe) = package("junit", PASS);
         recipe["steps"][0]["tool"]["args"] = json!(["no shell; $(false)"]);
         files.insert("unrelated".into(), b"other input".to_vec());
         recipe["inventory"] = json!(seal(&mut files));
@@ -1045,6 +1049,35 @@ fn repeat_requires_opt_in_verified_inventory_and_explicit_tools() {
     run.run(&args, 2);
     symlink("result", &file).unwrap();
     run.run(&args, 2);
+}
+
+#[cfg(all(unix, feature = "cli"))]
+/// Verifies: AC-14-4
+#[test]
+fn repeat_stages_owner_executable_inputs_with_private_modes() {
+    use std::{fs, os::unix::fs::PermissionsExt};
+    let (mut files, mut recipe) = package("junit", PASS);
+    let check = format!("#!/bin/sh\nprintf '%s' \"{PASS}\"\n").into_bytes();
+    let binding = Bytes::of(key("check"), &check);
+    files.insert("check".into(), check);
+    recipe["steps"][0]["inputs"]
+        .as_array_mut()
+        .unwrap()
+        .insert(0, json!(binding));
+    let run = Run::with_package("./check > out/fresh", files, recipe);
+    let original = run.dir.0.join("originals/check");
+    fs::set_permissions(&original, fs::Permissions::from_mode(0o755)).unwrap();
+    let result = run.run(
+        &["--allow-exec", "--tool", &run.tool, "--work-dir", "review"],
+        0,
+    );
+    let step = &result["options"]["steps"][0];
+    assert_eq!(step["execution"], "clean");
+    assert_eq!(step["verdict"], "IndependentParity");
+    let mode = |path| fs::metadata(path).unwrap().permissions().mode() & 0o7777;
+    assert_eq!(mode(original), 0o755);
+    assert_eq!(mode(run.dir.0.join("review/check")), 0o700);
+    assert_eq!(mode(run.dir.0.join("review/source.c")), 0o600);
 }
 
 #[cfg(all(unix, feature = "cli"))]
