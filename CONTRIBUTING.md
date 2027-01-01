@@ -8,11 +8,9 @@ Keep all tracked and fixture paths within 100 UTF-16 code units (`python3 ci/lin
 
 ## Checking first-use documentation
 
-Whenever you modify `README.md` or the first-run build examples, clone the Foundation and ReGen revisions pinned in `README.md` and run `py ci/first-use.py` on Windows or `python3 ci/first-use.py` on Linux and macOS. The harness executes the build and audit commands in your native shell and checks their exact output against the documented pages.
+After changing `README.md` or the first-run examples in `docs/content/en/pages/getting-started.md`, run `py ci/first-use.py` on Windows or `python3 ci/first-use.py` on Linux and macOS. The harness builds the CLI and MCP server from the locked crates.io dependencies in your native shell and compares the audit output with both pages.
 
-`ci/first-use.py` compares both revisions documented in `README.md` and `docs/content/en/pages/getting-started.md` against your local Git checkouts without running the clone commands; if a sibling is unpacked from a source archive without `.git` metadata, the script notes that the revision could not be compared. It also executes "Find a test missing from a report" in a temporary directory and checks both the printed output and the expected exit code 1.
-
-CI authenticates with `github.token` by default; set `CRITX_SIBLING_READ_TOKEN` when a sibling repository requires private read access.
+The harness also runs "Find a test missing from a report" in a temporary directory and checks the printed output and expected exit code 1.
 
 ## Reporting vulnerabilities
 

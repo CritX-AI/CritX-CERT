@@ -9,7 +9,7 @@
 
 CERT audits frozen transfer inventories, reconciles JUnit and CTest reports against independent discovery lists, and evaluates test reports, static-analysis outputs, and Dialectical GSN cases under bound policies or assessment presets (`assess`). Dedicated readers check Open Test Reporting event logs (`otr@1` in `test`) and CycloneDX SBOMs (`cyclonedx@1.6` in `verify`) alongside ReGen 2.2.0 transformation, workload, and rollout receipts. For C, C++, and Rust deliveries, CERT checks verification recipes, target measurements, instrumentation-equivalence traces, CritX Foundation 0.4.0 Assurance-Driven Design handoffs, and linked assurance sets. Only the CLI's opt-in `repeat --allow-exec` command invokes caller-selected tools on a verified copy; all other purposes read supplied artifacts without starting ambient producers.
 
-Read the manual at [critx.ai/cert](https://critx.ai/cert/), [install from crates.io](#install-from-cratesio), or [build from source](#get-the-source-libraries).
+Read the manual at [critx.ai/cert](https://critx.ai/cert/), [install from crates.io](#install-from-cratesio), or [build from source](#build-and-run).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/examination-flow-dark.svg">
@@ -49,7 +49,7 @@ Install the CLI alone from crates.io (library MSRV `1.98.1`; this checkout pins 
 cargo install critx-cert --locked --features cli
 ```
 
-To include the `critx-cert-mcp` stdio server and all optional readers, enable their features at installation:
+To install both the CLI and the `critx-cert-mcp` stdio server, run `cargo install --locked critx-cert --features cli,mcp`. To include all optional readers, use the full feature list.
 
 ```sh
 cargo install critx-cert --locked --features cli,mcp,archive,review-graph,db-snapshots,transformation-receipts
@@ -137,27 +137,16 @@ Use `--format json` to retain the canonical `critx.examination/1` record in CI.
 | `1` | At least one required obligation failed, stayed unknown, or went unchecked. Inspect the cited evidence. |
 | `2` | CERT refused the input, found a usage error, or could not write the output. If stderr reports an output delivery failure, discard partial output and check the destination; otherwise follow the refusal record's next action. |
 
-## Get the source libraries
-
-The repository's committed `Cargo.lock` resolves CritX Foundation 0.4.0 and ReGen 2.2.0 through local sibling paths (published crates.io installs resolve them from the registry instead). To build from a Git checkout, install `rustup` and your platform's native linker, then clone the pinned releases of [CritX Foundation](https://critx.ai/foundation/) and [ReGen](https://regen.critx.ai/) into sibling directories:
-
-```sh
-git clone --branch v0.4.0 --depth 1 https://github.com/CritX-AI/CritX-Foundation ../critx-foundation
-git clone --branch v2.2.0 --depth 1 https://github.com/CritX-AI/ReGen ../ReGen
-```
-
-Pass `--config ci/cargo-siblings.toml` so Cargo maps both sibling libraries locally and resolves remaining dependencies from the registry or offline cache (`AoU-3`); see [ci/README.md](ci/README.md) for copying [ci/cargo-siblings.toml](ci/cargo-siblings.toml) to `.cargo/config.toml` in CI.
-
 ## Build and run
 
-On the first build, Cargo fetches missing crates if you are online. To build offline, run `cargo --config ci/cargo-siblings.toml fetch --locked` while connected, then add `--offline` to the build command below (`AoU-3`).
+Install `rustup` and your platform's native linker. The CERT checkout pins Rust 1.100.1 in `rust-toolchain.toml`. Its `Cargo.lock` pins the crates.io versions and SHA-256 checksums for Foundation 0.4.0, ReGen 2.2.0, and the other dependencies.
 
-Run the commands for your shell from the CERT checkout root to compile the CLI and MCP server with the pinned Rust toolchain and prepend both binaries to `PATH`.
+From the checkout root, run the commands for your shell to build the CLI and MCP server and add them to `PATH`. For an offline build, run `cargo fetch --locked` while connected, then add `--offline` to the build command (`AoU-3`).
 
 **Windows PowerShell 5.1 or PowerShell 7**
 
 ```powershell
-cargo --config ci/cargo-siblings.toml build --locked --features cli,mcp
+cargo build --locked --features cli,mcp
 $target = if ($env:CARGO_TARGET_DIR) { $env:CARGO_TARGET_DIR } else { "$PWD\target" }
 $env:Path = "$target\debug;$env:Path"
 ```
@@ -165,7 +154,7 @@ $env:Path = "$target\debug;$env:Path"
 **macOS or Linux**
 
 ```sh
-cargo --config ci/cargo-siblings.toml build --locked --features cli,mcp
+cargo build --locked --features cli,mcp
 export PATH="${CARGO_TARGET_DIR:-$PWD/target}/debug:$PATH"
 ```
 
@@ -259,19 +248,19 @@ Audit, Report and Assess use the admission predicate in [examination completion]
 <details>
 <summary>Local repository checks</summary>
 
-From the repository root with the pinned sibling checkouts from [Get the source libraries](#get-the-source-libraries) in place, run the core test, traceability, first-use, assurance-case, and worked-example checks:
+From the repository root, run the core test, traceability, first-use, assurance-case, and worked-example checks:
 
 ```sh
-cargo --config ci/cargo-siblings.toml test --locked --no-default-features
-cargo --config ci/cargo-siblings.toml test --locked --all-features
+cargo test --locked --no-default-features
+cargo test --locked --all-features
 python3 -B ci/test_check_trace.py && python3 ci/check_trace.py
 python3 -B ci/test_first_use.py && python3 ci/first-use.py
-cargo --config ci/cargo-siblings.toml build --locked --all-features --bin critx-cert
+cargo build --locked --all-features --bin critx-cert
 python3 -B ci/cert_gate.py case --repo . --cert target/debug/critx-cert
 python3 examples/verify_examples.py --cert target/debug/critx-cert
 ```
 
-See [ci/README.md](ci/README.md) for activating `.cargo/config.toml` in CI and [Verification and formal bounds](https://critx.ai/cert/testing/) for the full six-configuration feature matrix and manual verification steps.
+See [ci/README.md](ci/README.md) for offline package and lint checks and [Verification and formal bounds](https://critx.ai/cert/testing/) for the full six-configuration feature matrix and manual verification steps.
 
 </details>
 
