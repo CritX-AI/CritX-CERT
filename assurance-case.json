@@ -6,8 +6,8 @@
     "subject": "CritX CERT 0.3.0 inventory, handoff, packet, review, report, verification recipe, target measurement, instrumentation equivalence, run, archive, workload and assurance case examiners, the MCP transport and the CLI repeat command",
     "root_goal": "G1",
     "revision": {
-      "number": 33,
-      "predecessor_sha256": "sha256:dbc3132c435ebe30261f2874c257064819242a039b11ce0faaf46f8aa2f02a2b"
+      "number": 34,
+      "predecessor_sha256": "sha256:3881b2af23e3a773a4ca4661e826c4b6795b8ae0d99e877f2ba89fc3e3e580d9"
     },
     "modules": []
   },
@@ -640,7 +640,7 @@
       "kind": "solution",
       "evidence": {
         "path": ".github/workflows/release.yml",
-        "sha256": "sha256:2ba6ab33fa652aad595b4d1a8ae2d885ce26efc0d3d8834a61821f6ae89ec23f",
+        "sha256": "sha256:497c7cc1b9d18f923fab5b65572484c2f86c1aded107e3b68edd83845a658734",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
@@ -893,7 +893,7 @@
       "kind": "solution",
       "evidence": {
         "path": "docs/artifact-catalog.json",
-        "sha256": "sha256:8e4f4c80cf24289098186189a2a1c099b54fae5050b2e7d774613e6b56a9dfc1",
+        "sha256": "sha256:45044a1a33085768e7dc3cfc39128a4f1c7d91d4c224a617471f6628aeb1f0c3",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
@@ -1039,11 +1039,11 @@
         },
         {
           "path": "docs/content/en/pages/features.md",
-          "sha256": "sha256:ecb9de74b93f8c24fa2f0aaef584d1fc01bfc099ee0576ce2aa5d14cfb36aafb"
+          "sha256": "sha256:f2b75ddf27f0de6e7fd9e381ddbc97b2ae3b99b38307d628a64c2f18fd8513b2"
         },
         {
           "path": "docs/content/en/pages/getting-started.md",
-          "sha256": "sha256:9ef1478c29b8df31b92452a8f0c7ffbdb0860023645bb74b1ca0d4c81902ce08"
+          "sha256": "sha256:eedd9af01155499127d42a6a9f365df071422af119fbb1d50e12e24998038910"
         }
       ],
       "statement": "The architecture, assumptions, operation guides and project examples document reader selection and the scope of each claim.",
@@ -1081,11 +1081,11 @@
         },
         {
           "path": "docs/content/en/pages/library.md",
-          "sha256": "sha256:42b43ab90454d9feefabef3c4034ba2bf9acb11f9188060eb1a490159739d583"
+          "sha256": "sha256:7294cd809976b421d0469d1c485afdf0662458117f011d220f3c503e7bc307b7"
         },
         {
           "path": "docs/content/en/pages/product-case.md",
-          "sha256": "sha256:7951a73d446a84e44046393fdc1b65c1bb8ff32321e2a1c741b5ab370a055e97"
+          "sha256": "sha256:fa3dda0dfc3d54678dd5683be73aadcf16399f5e74cd1ef892a1b0b37ca0fb73"
         },
         {
           "path": "docs/content/en/pages/reference.md",
@@ -1097,7 +1097,7 @@
         },
         {
           "path": "docs/content/en/pages/scenarios.md",
-          "sha256": "sha256:ef89410136c9b05ce74333e3d8f745c18e6782f484a4e01bb462cdccf164d480"
+          "sha256": "sha256:a8fbe66623fb9fa9f81f22978a61072c0467dc929e3e51aa73e78084f4c16e76"
         },
         {
           "path": "docs/content/en/pages/setup.md",
@@ -1105,7 +1105,7 @@
         },
         {
           "path": "docs/content/en/pages/testing.md",
-          "sha256": "sha256:4a80de2514870a5d5b95a21e03a0dee7347fee28444a2d584f634c87092dfabb"
+          "sha256": "sha256:9625f57a7627431c9787f3fc053132acb4db2f5dfc06872a2b86e2f6fbaafa6c"
         },
         {
           "path": "docs/content/en/pages/transformation-receipts.md",
@@ -1145,11 +1145,11 @@
       "cites": [
         {
           "path": ".github/workflows/ci.yml",
-          "sha256": "sha256:699b6c6a92c3f6f35a64129067ff68f0c47e0768a7ad025b6c22b5e4121c12dc"
+          "sha256": "sha256:d0313016659faf2411e00b13b32aa1da7051ad6312476ef3ed48745adca17740"
         },
         {
           "path": "Cargo.lock",
-          "sha256": "sha256:b3e3ba42b27de581e9b2e455ab8f78b3c1ad7b2da57231f471cc3697b06eb35b"
+          "sha256": "sha256:b4d5f8a7db1a165e675b581e58e9214c2d921616bbdc4d3773befc7bde6a2ed0"
         },
         {
           "path": "Cargo.toml",
@@ -1431,7 +1431,7 @@
       "uninstantiated": false,
       "evidence": {
         "path": "ci/check_package.py",
-        "sha256": "sha256:27ddd08a5b494f38274ef77470881dafc4062ccdad7636e403139e7932974350",
+        "sha256": "sha256:b22c834adb2fdb4ce28b346d75ef80a1ec5b33682a8d2e801fec4d9156eba49e",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
