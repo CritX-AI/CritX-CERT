@@ -6,8 +6,8 @@
     "subject": "CritX CERT 0.3.0 inventory, handoff, packet, review, report, verification recipe, target measurement, instrumentation equivalence, run, archive, workload and assurance case examiners, the MCP transport and the CLI repeat command",
     "root_goal": "G1",
     "revision": {
-      "number": 32,
-      "predecessor_sha256": "sha256:f68c4e23a7ee409cd56f076aceb12ebcc8faa092235679bc1e66e86d3b2ca82c"
+      "number": 33,
+      "predecessor_sha256": "sha256:dbc3132c435ebe30261f2874c257064819242a039b11ce0faaf46f8aa2f02a2b"
     },
     "modules": []
   },
@@ -893,7 +893,7 @@
       "kind": "solution",
       "evidence": {
         "path": "docs/artifact-catalog.json",
-        "sha256": "sha256:e96206869857b9acedb6010d8a8631425fdbbdaae5f68b8ea3d286fc0db80db4",
+        "sha256": "sha256:8e4f4c80cf24289098186189a2a1c099b54fae5050b2e7d774613e6b56a9dfc1",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
@@ -1085,7 +1085,7 @@
         },
         {
           "path": "docs/content/en/pages/product-case.md",
-          "sha256": "sha256:2789c042ef3aa414a503dccb0379d15bc8ccf1d52804f8dc356737c27970df01"
+          "sha256": "sha256:7951a73d446a84e44046393fdc1b65c1bb8ff32321e2a1c741b5ab370a055e97"
         },
         {
           "path": "docs/content/en/pages/reference.md",
@@ -1105,7 +1105,7 @@
         },
         {
           "path": "docs/content/en/pages/testing.md",
-          "sha256": "sha256:aec901c52979d797ff07740c3bcce1661fad44f4837b7e0b3b4d4d46ea11dab4"
+          "sha256": "sha256:4a80de2514870a5d5b95a21e03a0dee7347fee28444a2d584f634c87092dfabb"
         },
         {
           "path": "docs/content/en/pages/transformation-receipts.md",
@@ -1185,7 +1185,19 @@
         },
         {
           "path": "proofs/lean/CertKernels.lean",
-          "sha256": "sha256:cf11174fcb54af2f82ddd2a0713c01d66049deee189276bf8c6cb3a56c08aa5f"
+          "sha256": "sha256:75bf1fd65002ee33ae608102727aace80d5729c59f921c0ded3d1e8b7a6f8d29"
+        },
+        {
+          "path": "proofs/lean/Conformance.lean",
+          "sha256": "sha256:de963a2daddb1a28562191ed23e1d94d6ceca7ae6e1693b397ad60b36715665f"
+        },
+        {
+          "path": "proofs/lean/cases.tsv",
+          "sha256": "sha256:9f34c20e959b9deff766e625d0c48838491a63ce9a2f6eb8d9128003fd85e0d3"
+        },
+        {
+          "path": "proofs/lean/lean-toolchain",
+          "sha256": "sha256:302cd63c54178885b89e669f33b38f12f4dd7ae7e5cac537b3203e3768d8fb2b"
         },
         {
           "path": "proofs/proof-tools.toml",
@@ -1193,26 +1205,34 @@
         },
         {
           "path": "proofs/results.md",
-          "sha256": "sha256:2d43a1a4ee272e8d1801e78c8aee72b870a7fdfb06e0e9fe525e2b200a022dd2"
+          "sha256": "sha256:d5fa6a4f94fcf599f2da1ff094c60a1555ab3ff0b8442add9c27cdbc3a57ac12"
         },
         {
           "path": "src/attest.rs",
           "sha256": "sha256:c5fdabd3a6ba687f3076b00cdfbfe5f00f0af07a2c351df0b952b12e9579059b"
         },
         {
+          "path": "src/examination.rs",
+          "sha256": "sha256:51016088cc72910e27ceabdc81ef779a82133e007a0b4ebe4146889afcdc48c6"
+        },
+        {
           "path": "src/kernels.rs",
-          "sha256": "sha256:2de4095936a32e1e3ee0ee32ee973f72ab611daeb9fecb150de801a4fe94ce46"
+          "sha256": "sha256:5b98084036b58dc0ca8208cae1441288031e9540373d1c413b7ddc24d61574da"
         },
         {
           "path": "src/promotion.rs",
           "sha256": "sha256:76e11f2b729eabd330a42821c58d9546ec07e4f8e3516332b4e5ddb44af5a44e"
         },
         {
+          "path": "tests/lean_agreement.rs",
+          "sha256": "sha256:2f47124b70b0fde7e2e7695d494ae0511b1b4c17d188b74b58a5888dc86d8bb8"
+        },
+        {
           "path": "tests/proof_digests.rs",
-          "sha256": "sha256:0aabe261aaffde7947fb2d3cdd4b1f19607399bb198f54aac7b4884def583867"
+          "sha256": "sha256:5ed7f99900d07df9c85b2051f44fa4de11223cde653aa409c62f6c6490fe8613"
         }
       ],
-      "statement": "The Foundation pin and lockfiles identify the reader dependencies. On Linux x86_64, proofs/results.md records 29 Kani harnesses and 45 reached covers for src/attest.rs (unwind 4), src/promotion.rs (6) and src/kernels.rs (22 for negation and 1 for the three ADD checks). The copy harness uses four bytes. Parsers and signature verification lie outside the proofs. The Lean model has no mechanical tie to Rust. The AC-13-1 and AC-13-2 handoff and fuzz inputs sample the ADD reader.",
+      "statement": "The Foundation pin and lockfiles identify the reader dependencies. Examination completion uses the admission predicate for Audit, Report and Assess. Lean 4.33.0 and Rust agree on 518 inputs covering all mode and gate combinations, logical lists of length 0 through 4, negation, and ADD findings with counts 0 through 2 or an absent observation. On Linux x86_64, Kani 0.68.0 verified 29 harnesses and reached 45 covers. Unwind bounds are 4 for attestation, 6 for promotion, 22 for negation and 1 for the three ADD checks. The copy harness uses four bytes. Row classification, parsing, hashing, filesystem containment and signature verification lie outside the proofs. The AC-13-1 and AC-13-2 handoff and fuzz inputs sample the ADD reader.",
       "status": "supported",
       "undeveloped": false,
       "uninstantiated": false

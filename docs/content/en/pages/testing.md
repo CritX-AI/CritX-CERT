@@ -31,7 +31,9 @@ The tests use synthetic originals and local test executables. They exercise the 
 | Can simulated samples or coverage probes conceal a target gap? | `AC-14-5` and `AC-14-6` in `tests/observations.rs` and `tests/parity.rs` | Tests exact decimal limits, missing or reordered observations, behavioral differences, deadlines, overhead and environment levels on synthetic recordings. |
 | Can an unterminated request grow without bound? | `AC-14-1` in `src/mcp/stdio.rs` and `tests/mcp.rs` | Checks newline reset and rejection above 8 MiB before request decoding. |
 
-The ADD harnesses check outcome precedence, chunk ranges, length and digest comparisons, and the copy of every byte in a crossing span for a four-byte stream. `tests/add_bundle.rs` checks reconstruction across 256 KiB chunks, reordered data, repeated chunks and citations ending at EOF. The separate Lean model proves the stated outcome rules without establishing mechanical agreement with Rust.
+The ADD harnesses check outcome precedence, chunk ranges, length and digest comparisons, and the copy of every byte in a crossing span for a four-byte stream. `tests/add_bundle.rs` checks reconstruction across 256 KiB chunks, reordered data, repeated chunks and citations ending at EOF.
+
+`tests/lean_agreement.rs` compares the Rust kernels with 518 results from Lean 4.33.0. The comparison covers all 48 admission inputs, 245 logical inputs and 225 ADD inputs. It bounds lists at four operands and stale counts at two, including an absent observation. The proof boundary starts after CERT groups required outcomes into gates and decodes operands and findings.
 
 ## Run the feature-matrix and trace checks
 

@@ -1,6 +1,6 @@
 +++
 title = "CERT assurance case"
-description = "Inspect revision 32 of CERT’s assurance case and the evidence for offline examination, independent repetition, target measurements and probe effects."
+description = "Inspect revision 33 of CERT’s assurance case and the evidence for offline examination, independent repetition, target measurements and probe effects."
 template = "page.html"
 slug = "product-case"
 nav = "product-case"
@@ -20,9 +20,9 @@ The gate checks the case and cited files against size and digest limits, stages 
 
 Publication requires a successful run of the full CI matrix at the tagged commit. The workflow verifies the transfer against the sealed inventory, compares any requested rebuild and uploads the sealed archive unchanged. After verifying the registry download, it installs the CLI from crates.io and checks the case again.
 
-## What revision 32 covers
+## What revision 33 covers
 
-Revision 32 contains 11 counter-goals and 52 solutions. The case binds 42 distinct evidence files and 66 context citations. Start at `G1` for the claim and `S1` for the conditions for credit. Follow `G24` to distinguish host repetition from target measurements. `G25` covers the binding checks shared by both observation readers.
+Revision 33 contains 11 counter-goals and 52 solutions. The case binds 42 distinct evidence files and 71 context citations. Start at `G1` for the claim and `S1` for the conditions for credit. Follow `G24` to distinguish host repetition from target measurements. `G25` covers the binding checks shared by both observation readers.
 
 For an ADD delivery, follow `G14` to `G13`. The challenge `CG-ADD1` asks whether a matching inventory can hide a changed source or citation. `Sn14` checks the graph and overlay against each original. `Sn42` covers reconstruction when the delivery carries chunks. A missing chunk leaves the citation unknown. A conflicting digest fails the check even if the outer inventory matches. `Sn15` links to the adversarial tests and `C5` states the proof limits.
 
@@ -30,7 +30,9 @@ For a missing test, follow `G16` to `CG6`. The reconciliation logic in `Sn7` com
 
 For a decision, follow `G4` to `Sn5` for target coverage and `G11` to `Sn43` for the normative basis. `CG14` tests whether a renamed or missing lock or a citation without a matching original can preserve a recorded pass.
 
-The run recorded in `proofs/results.md` reached all 45 cover properties across 29 bounded Kani harnesses on Linux x86_64. `C5` binds the three production sources and the run record. The verification readers, process controls and MCP frame checks rely on design inspection and example tests at V2. See [verification and formal bounds](/cert/testing/) for the exercised conditions.
+`C5` binds the Lean model, generator, 518 cases, Rust comparison, production sources and run record. Audit, Report and Assess use the admission predicate when checking completion. [Lean and Rust agree](/cert/testing/) on all 16 combinations of the four gate values for each purpose. The proof starts after CERT classifies the required rows.
+
+The run in `proofs/results.md` reached all 45 cover properties across 29 bounded Kani harnesses on Linux x86_64. The verification readers, process controls and MCP frame checks rely on design inspection and example tests at V2.
 
 | Examiner claim | Fault the checks address |
 | --- | --- |
@@ -53,7 +55,7 @@ The measurement challenge `CG10` tests the inference behind `G20`. The [simulati
 ## Verify CERT's product case offline
 
 1. [Open the product case in the catalog explorer](/cert/artifacts/explore/cert-product-case/) and locate the `Sn22` binding for `tests/verification.rs`.
-2. From the CERT checkout, bind `assurance-case.json` and its 108 cited originals in a [local `critx.inventory/1` manifest](/cert/inputs/#local-inventory), then run the standalone case check and focused trace.
+2. From the CERT checkout, bind `assurance-case.json` and its 113 cited originals in a [local `critx.inventory/1` manifest](/cert/inputs/#local-inventory), then run the standalone case check and focused trace.
 
 ```sh
 critx-cert assurance-case-check assurance-case.json --input inventory.json --gsn G17 --format text
