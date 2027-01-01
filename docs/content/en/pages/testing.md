@@ -10,10 +10,10 @@ crumb = "Verification and formal bounds"
 assurance = ["critx-cert:G12", "critx-cert:G18", "critx-cert:G20", "assurance:DocCert"]
 +++
 
-A verification reader can accept a well-formed file and still miss an untested subject. Check that the examiner withholds credit for omitted members and that a repeated step cannot reuse a recorded file.
+A verification reader can accept a well-formed file and still miss an untested subject. Check that the examiner withholds credit for omitted members and that a repeated step cannot reuse a recorded file. Run `cargo fetch --locked` while connected to populate the cache for the offline tests.
 
 ```sh
-cargo --config ci/cargo-siblings.toml test --locked --offline --all-features --test verification --test tool_reports
+cargo test --locked --offline --all-features --test verification --test tool_reports
 ```
 
 The tests use synthetic originals and local test executables. They exercise the reader and comparison logic. A passing result supplies no new proof about a delivered C, C++ or Rust program.
@@ -37,12 +37,12 @@ The ADD harnesses check outcome precedence, chunk ranges, length and digest comp
 
 ## Run the feature-matrix and trace checks
 
-1. From the CERT repository root with the [pinned Foundation and ReGen checkouts](/cert/getting-started/) in place, run the pure library suite first, then exercise each shipped feature slice (`cli`, `mcp`, `cli,mcp,archive,review-graph`, `db-snapshots`, and `transformation-receipts`). Expect exit `0` across every slice:
+1. From the [CERT checkout](/cert/getting-started/) root, run the pure library suite first, then exercise each shipped feature slice (`cli`, `mcp`, `cli,mcp,archive,review-graph`, `db-snapshots`, and `transformation-receipts`). Expect exit `0` across every slice:
 
 ```sh
-cargo --config ci/cargo-siblings.toml test --locked --no-default-features
-cargo --config ci/cargo-siblings.toml test --locked --no-default-features --features cli,mcp,archive,review-graph
-cargo --config ci/cargo-siblings.toml test --locked --all-features
+cargo test --locked --no-default-features
+cargo test --locked --no-default-features --features cli,mcp,archive,review-graph
+cargo test --locked --all-features
 ```
 
 2. Run the requirement-to-test traceability matcher and first-use command verifier. Expect exit `0` confirming every `AC-*` row in `docs/requirements.md` matches its `#[test]` annotations and every documented first-use block matches live CLI output:

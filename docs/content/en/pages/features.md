@@ -14,7 +14,7 @@ Enabling `cli` builds `critx-cert` with the [strict GSN `/2` case gate](/cert/as
 
 ## Select binary and library targets
 
-`critx-cert` ships one Cargo package containing the `critx_cert` library and two binaries (`critx-cert` and `critx-cert-mcp`). After [cloning the pinned sibling repositories](/cert/getting-started/), compile with `cargo --config ci/cargo-siblings.toml build --locked`:
+`critx-cert` ships one Cargo package containing the `critx_cert` library and two binaries (`critx-cert` and `critx-cert-mcp`). From the [CERT checkout](/cert/getting-started/), append the flags for your target to `cargo build --locked`.
 
 | Target | Cargo feature flags | Included surface |
 | --- | --- | --- |
@@ -36,10 +36,10 @@ The default feature `command` exposes the `critx-cert` binary target so a bare `
 
 ## Verify the compiled reader set on your binary
 
-1. Build `critx-cert` with native transformation-receipt verification enabled. Expect exit `0` and the compiled binary in your target directory; if dependency resolution fails, check `../critx-foundation` and `../ReGen` tags against `ci/cargo-siblings.toml`:
+1. Build `critx-cert` with native transformation-receipt verification enabled. Expect exit `0` and the compiled binary in your target directory. If the offline cache lacks a dependency, run `cargo fetch --locked` while connected.
 
 ```sh
-cargo --config ci/cargo-siblings.toml build --locked --features cli,transformation-receipts
+cargo build --locked --features cli,transformation-receipts
 ```
 
 2. Query `capabilities` on that binary (or call `critx_cert_capabilities` over MCP) and confirm `critx-cert-transformation-input/1` is listed under `purposes.verify`. Note that `examination.checker` records the active reader feature set, so enabling extra features changes the canonical `checker` metadata even when obligation outcomes match:

@@ -34,11 +34,11 @@ LEAN_PATH="$build" lean --run Conformance.lean > "$build/cases.tsv"
 cmp cases.tsv "$build/cases.tsv"
 ```
 
-3. Run the Rust comparison and source checks with the [sibling overlay](../../ci/README.md). Both suites must pass. A discrepancy identifies a mismatched input or binding. Update a digest in the [proof record](../results.md) only after rerunning the affected checks.
+3. Run the Rust comparison and source checks after [fetching the locked dependencies](../../ci/README.md#fetch-locked-dependencies). Both suites must pass. A discrepancy identifies a mismatched input or binding. Update a digest in the [proof record](../results.md) only after rerunning the affected checks.
 
 ```sh
 cd ../..
-cargo --config ci/cargo-siblings.toml test --locked --offline --test lean_agreement --test proof_digests
+cargo test --locked --offline --test lean_agreement --test proof_digests
 ```
 
 ## Run the Kani harnesses

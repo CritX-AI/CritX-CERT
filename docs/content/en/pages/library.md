@@ -16,10 +16,10 @@ Import `critx_cert` (`--no-default-features`) when a Rust host already holds sea
 
 Keep [`BindingViews`](/cert/inputs/) (`Delivery`, `Baseline`, `Attempt`, and `Inputs`) isolated per stage, and select both `Purpose` and reader explicitly from your host requirements; an untrusted input's `format` field never selects the examination purpose (`AoU-6`).
 
-1. With the [pinned sibling sources](/cert/getting-started/) available, run the minimal read-only consumer example from the CERT checkout root. Expect exit `0` confirming that an explicitly empty inventory audit completes cleanly:
+1. Run the minimal read-only consumer example from the [CERT checkout](/cert/getting-started/) root. Expect exit `0` confirming that an explicitly empty inventory audit completes cleanly:
 
 ```sh
-cargo --config ci/cargo-siblings.toml run --locked --no-default-features --example read_only
+cargo run --locked --no-default-features --example read_only
 ```
 
 2. Construct `SealedArtifact` entries inside an `ArtifactSet` for `ViewId::Delivery`, ensuring `Selection.inventory` references the original `critx.inventory/1` bytes rather than a manifest synthesized from whichever files arrived.
