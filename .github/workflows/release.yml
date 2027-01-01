@@ -125,24 +125,14 @@ jobs:
         working-directory: .
         run: |
           echo "Server = https://archive.archlinux.org/repos/2026/11/08/\$repo/os/\$arch" > /etc/pacman.d/mirrorlist
-          pacman -Sy --noconfirm --needed base-devel git tar clang compiler-rt python curl ca-certificates
+          for attempt in {1..6}; do
+            if pacman --disable-download-timeout -Sy --noconfirm --needed base-devel git tar clang compiler-rt python curl ca-certificates; then break; fi
+            if (( attempt == 6 )); then exit 1; fi
+            sleep 15
+          done
           libc=$(getconf GNU_LIBC_VERSION)
           echo "::notice::$(uname -m) $libc"
           [[ $(uname -m) == x86_64 && $libc == 'glibc 2.44' ]] || { echo '::error::Expected x86_64 with glibc 2.44.'; exit 1; }
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
-        with:
-          repository: ${{ github.repository_owner }}/ReGen
-          ref: v2.2.0
-          path: ReGen
-          token: ${{ secrets.CRITX_SIBLING_READ_TOKEN || github.token }}
-          persist-credentials: false
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
-        with:
-          repository: ${{ github.repository_owner }}/critx-foundation
-          ref: v0.4.0
-          path: critx-foundation
-          token: ${{ secrets.CRITX_SIBLING_READ_TOKEN || github.token }}
-          persist-credentials: false
       - &cert
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
@@ -167,14 +157,14 @@ jobs:
           test "$(rustup show active-toolchain | cut -d' ' -f1)" = "$channel-$TARGET"
           printf 'CARGO_HOME=%s\nRUSTUP_HOME=%s\n' "$CARGO_HOME" "$RUSTUP_HOME" >> "$GITHUB_ENV"
           echo "$CARGO_HOME/bin" >> "$GITHUB_PATH"
-      - name: Test release handling and the unpacked sources with pinned siblings
+      - name: Test release handling and the unpacked sources offline
         run: |
           python3 -B -m unittest ci/test_release.py
-          cargo --config ci/cargo-siblings.toml fetch --locked --target "$TARGET"
-          python3 -B ci/check_package.py --siblings-dir ..
+          cargo fetch --locked
+          python3 -B ci/check_package.py
       - name: Examine the complete assurance case in the checkout
         run: |
-          cargo --config ci/cargo-siblings.toml build --locked --offline --bin critx-cert --features cli,mcp,archive,review-graph,transformation-receipts
+          cargo build --locked --offline --bin critx-cert --features cli,mcp,archive,review-graph,transformation-receipts
           python3 -B ci/cert_gate.py case --repo . --cert target/debug/critx-cert
       - name: Seal the staged crate and check its offline installation during rehearsal
         run: |
