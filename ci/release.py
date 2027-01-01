@@ -384,7 +384,7 @@ def metadata(data, version, *, original=None):
         description = files[readme].decode()
         if original is not None:
             # A transfer may omit a rebuild. The published CLI still needs the checked dependency set.
-            check_resolution(original, snapshot(files["Cargo.lock"]), version)
+            check_resolution(snapshot(files["Cargo.lock"]), version, original=original)
     except (OSError, EOFError, tarfile.TarError, UnicodeError, KeyError, TypeError, tomllib.TOMLDecodeError):
         raise ValueError("unreadable CERT archive, manifest, lockfile or README") from None
 
@@ -441,15 +441,17 @@ def snapshot(data):
     return result
 
 
-def check_resolution(before, after, version):
-    siblings = tomllib.loads((ROOT / "ci/cargo-siblings.toml").read_text("utf-8"))["patch"]["crates-io"]
-    require(before.keys() == after.keys() and (NAME, version) in before, "locked package or version changed")
-    for key, original in before.items():
-        if original == (None, None) and key[0] in siblings:
-            source, checksum = after[key]
-            require(source == SOURCE and re.fullmatch(DIGEST, checksum or ""), f"missing registry binding for {key}")
-        else:
-            require(after[key] == original, f"locked source or checksum changed for {key}")
+def check_resolution(locked, version, *, original=None):
+    root = (NAME, version)
+    require(root in locked and (original is None or locked.keys() == original.keys()),
+            "locked package or version changed")
+    require(locked[root] == (None, None), "expected a local CERT package")
+    for key, (source, checksum) in locked.items():
+        if key != root:
+            require(source == SOURCE and isinstance(checksum, str) and re.fullmatch(DIGEST, checksum),
+                    f"missing registry binding for {key}")
+    if original is not None:
+        require(locked == original, "locked source or checksum changed")
 
 
 def populate(home, overlay, locked):
@@ -479,7 +481,7 @@ def populate(home, overlay, locked):
 
 
 def seal_crates(version, directory, install):
-    """Resolve registry bindings outside the checkout, then package and install offline."""
+    """Verify the committed registry bindings, then package and install offline."""
     require(re.fullmatch(VERSION, version), "invalid crate version")
     if __package__:
         from .check_package import unpack
@@ -497,13 +499,10 @@ def seal_crates(version, directory, install):
         def cargo(*args):
             subprocess.run(["cargo", *args], cwd=stage, env=env, check=True)
 
-        lock = stage / "Cargo.lock"
-        original = snapshot(lock.read_bytes())
-        cargo("update", "--workspace")
-        resolved = snapshot(lock.read_bytes())
-        check_resolution(original, resolved, version)
+        locked = snapshot((stage / "Cargo.lock").read_bytes())
+        check_resolution(locked, version)
         cargo("fetch", "--locked")
-        populate(home, overlay, resolved)
+        populate(home, overlay, locked)
         config = work / "offline.toml"
         config.write_text('[source.crates-io]\nreplace-with = "sealed"\n[source.sealed]\n'
                           f'local-registry = {json.dumps(str(overlay))}\n[net]\noffline = true\n', encoding="utf-8")
@@ -512,7 +511,7 @@ def seal_crates(version, directory, install):
         archive = work / "target/package" / f"{NAME}-{version}.crate"
         source = unpack(archive, work / "checked", vcs=False)
         require(sum(p.is_file() for p in source.rglob("*")) >= 89, "unexpectedly small CERT archive")
-        require(snapshot((source / "Cargo.lock").read_bytes()) == resolved, "packaged Cargo.lock drift")
+        check_resolution(snapshot((source / "Cargo.lock").read_bytes()), version, original=locked)
         data = read_file(archive, MAX_CRATE)
         row = index_row(metadata(data, version), sha256(data))
         index = overlay / "index" / index_path(NAME)

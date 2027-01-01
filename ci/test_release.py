@@ -246,16 +246,22 @@ version = "1.0.0"''')):
             with self.assertRaises(ValueError):
                 r.metadata(data, VERSION)
 
-    def test_only_siblings_gain_registry_checksums(self):
-        key = ("critx-wire", "0.4.0")
+    def test_require_committed_registry_bindings_and_exact_packaged_lock(self):
+        root = (r.NAME, VERSION)
+        wire = ("critx-wire", "0.4.0")
         other = ("other", "1.0.0")
-        before = {(r.NAME, VERSION): (None, None), key: (None, None), other: (r.SOURCE, "a" * 64)}
-        after = before | {key: (r.SOURCE, "b" * 64)}
-        r.check_resolution(before, after, VERSION)
-        for changed in (before, after | {other: (r.SOURCE, "c" * 64)}, after | {key: ("git", "a" * 64)},
-                        after | {("other", "2.0.0"): (r.SOURCE, "d" * 64)}):
+        before = {root: (None, None), wire: (r.SOURCE, "b" * 64), other: (r.SOURCE, "a" * 64)}
+        r.check_resolution(before, VERSION)
+        r.check_resolution(before, VERSION, original=before)
+        for key in (wire, other):
+            for binding in ((None, None), ("git", "a" * 64), (r.SOURCE, None), (r.SOURCE, "a" * 63),
+                            (r.SOURCE, "g" * 64), (r.SOURCE, 1)):
+                with self.subTest(key=key, binding=binding), self.assertRaisesRegex(ValueError, "registry binding"):
+                    r.check_resolution(before | {key: binding}, VERSION)
+        for changed in (before | {other: (r.SOURCE, "c" * 64)}, before | {wire: (None, None)},
+                        before | {("other", "2.0.0"): (r.SOURCE, "d" * 64)}, before | {root: (r.SOURCE, "a" * 64)}):
             with self.assertRaises(ValueError):
-                r.check_resolution(before, changed, VERSION)
+                r.check_resolution(changed, VERSION, original=before)
         with self.assertRaisesRegex(ValueError, "lockfile"):
             r.metadata(archive(), VERSION, original=before)
         with self.assertRaisesRegex(ValueError, "package or version"):
