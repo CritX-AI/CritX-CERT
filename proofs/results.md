@@ -58,12 +58,21 @@ The three ADD harnesses use unwind 1. The outcome check varies missing and incon
 - `proofs/proof-tools.toml`: `600a1c0ff8368c8c432a282bc2942256a1821f962b67237daad3a8908f99d041`
 - `critx-wire` 0.4.0 `src/kernel/digest.rs` (attestation and promotion): `9177fd5933bf5cc83a5fe8fff84cafdaf81415e5347b47610070bdebdeee4bbb` from the Foundation `v0.4.0` checkout.
 
-## Lean model
+## Lean model and Rust agreement
 
-Lean 4.33.0 checked `lean CertKernels.lean` in `proofs/lean` (exit 0). The ADD model characterizes a pass and proves that failure dominates missing evidence and missing pins or citations preclude a pass. A positive observed or declared stale count fails the check, including a positive declaration when the observed count is unavailable. Each of the five axiom reports lists only `propext`. The model has no mechanical agreement check against Rust.
+Lean 4.33.0 checked all 11 theorems in `CertKernels.lean` on x86_64 Linux. The two admission and five ADD theorems depend only on `propext`. The four logical theorems use no axioms. Admission requires integrity in every mode. A logical error dominates any Boolean result. For ADD, failure dominates missing evidence, missing pins or citations preclude a pass and a positive observed or declared stale count fails the check.
 
-- `proofs/lean/CertKernels.lean`: `cf11174fcb54af2f82ddd2a0713c01d66049deee189276bf8c6cb3a56c08aa5f`
+[`Conformance.lean`](lean/Conformance.lean) reproduced [the table](lean/cases.tsv) byte for byte. The [agreement test](../tests/lean_agreement.rs) compiles `src/kernels.rs` by path, checks the table digest and compares each expected result with the Rust result. It rejects duplicate inputs, values outside the [finite domains](lean/README.md) and incorrect counts.
+
+On x86_64 Linux with Rust 1.100.1, all 518 cases agreed. The test covered all 48 admission inputs, 121 lists each for `all` and `any`, three negations, nine joins and 216 impact inputs. Both empty lists returned their Boolean identities. All 181 logical inputs containing an error returned an error.
+
+Under `CX-VERIFY-TIE`, the Lean conclusions transfer to Rust only for these gate values, lists of up to four operands, individual negations and findings with counts from zero to two or an absent observation. Row classification, parsing, JSON decoding, SHA-256 hashing, filesystem containment and signature verification lie outside the kernel proofs.
+
+- `proofs/lean/CertKernels.lean`: `75bf1fd65002ee33ae608102727aace80d5729c59f921c0ded3d1e8b7a6f8d29`
+- `proofs/lean/Conformance.lean`: `de963a2daddb1a28562191ed23e1d94d6ceca7ae6e1693b397ad60b36715665f`
+- `proofs/lean/cases.tsv`: `9f34c20e959b9deff766e625d0c48838491a63ce9a2f6eb8d9128003fd85e0d3`
 - `proofs/lean/lean-toolchain`: `302cd63c54178885b89e669f33b38f12f4dd7ae7e5cac537b3203e3768d8fb2b`
+- `tests/lean_agreement.rs`: `2f47124b70b0fde7e2e7695d494ae0511b1b4c17d188b74b58a5888dc86d8bb8`
 
 ## Source bindings
 

@@ -1,34 +1,66 @@
 # CERT formal kernels
 
-[`CertKernels.lean`](CertKernels.lean) independently models three kernel subsystems of CritX CERT 0.3.0 (Ares⁻¹) from [`src/kernels.rs`](../../src/kernels.rs): mode-specific report admission, fail-closed logical error propagation, and ADD graph-impact outcome precedence. The model depends only on Lean's pinned `Std` library.
+[The Lean model](CertKernels.lean) specifies mode admission, logical error propagation and ADD graph-impact precedence. [The generator](Conformance.lean) evaluates those definitions directly. The [Rust agreement test](../../tests/lean_agreement.rs) compiles the private [production kernels](../../src/kernels.rs) by path and checks each result in [the table](cases.tsv). The model uses only Lean 4.33.0 and its standard library.
 
-## Running the Lean model
+## Agreement domains
 
-`lean-toolchain` pins Lean **4.33.0**. After editing kernel logic or the model, run the type checker from the CERT checkout:
+| Operation | Inputs | Rust implementation | Cases |
+| --- | --- | --- | ---: |
+| `admit` | Report, Audit and Assess, each with all 16 combinations of integrity, native validity, policy coverage and criteria | `admit` | 48 |
+| `all` | Every list of zero to four operands | `LogicalAccumulator::new(true)`, `observe`, `finish` | 121 |
+| `any` | Every list of zero to four operands | `LogicalAccumulator::new(false)`, `observe`, `finish` | 121 |
+| `not` | Each single operand | `logical_not` | 3 |
+| `join` | Every pair of pin and citation findings | `combine` | 9 |
+| `impact` | Each pair, observed stale count absent or 0–2, declared count 0–2, both closure states | `combine` followed by `reconcile` with `contradicted = !closed` | 216 |
+
+The table has an LF-terminated header and 518 data rows. Each row gives the operation, comma-separated inputs in argument order and the expected result, separated by tabs. An empty operand field represents the empty list. Logical operands are `ok_true`, `ok_false` and `err`. The model abstracts error details into one value. Findings `pass`, `unknown` and `fail` correspond to `Match`, `MissingBody` and `BindingMismatch`. An absent observed count is `none`.
+
+[`Examination::complete`](../../src/examination.rs) groups unmet required rows into active gates. Audit checks integrity. Report also checks native outcomes. Assess requires all four gates. Every required row contributes to an active gate even when a caller chooses the criterion name. Optional rows leave the gates unchanged.
+
+## Reproduce the comparison
+
+1. From the repository root, compile the pinned model into a scratch directory. The two admission and five ADD theorems use only `propext`. The four logical theorems use no axioms. Investigate any other dependency before using the result.
 
 ```sh
 cd proofs/lean
-lean CertKernels.lean
+build=$(mktemp -d)
+lean -o "$build/CertKernels.olean" CertKernels.lean
 ```
 
-The five ADD theorems characterize a passing result and establish outcome precedence: a failure dominates missing evidence, a positive observed or declared stale count fails the check, missing pins or citations preclude a pass, and a missing citation alone leaves the outcome unknown. The recorded `#print axioms` output lists only `propext` for each theorem.
+2. Generate the table in the same shell and compare it byte for byte. Expect `cmp` to exit 0. If the bytes differ, inspect the model, generator and toolchain before replacing the table.
 
-## Running the Kani harnesses
+```sh
+LEAN_PATH="$build" lean --run Conformance.lean > "$build/cases.tsv"
+cmp cases.tsv "$build/cases.tsv"
+```
 
-The [proof record](../results.md) reports 29 bounded Rust harnesses (`V4` in CritX Guidelines 1.3.0) verified by Kani **0.68.0** alongside 45 satisfied `kani::cover!` properties. The proof crate compiles [`src/attest.rs`](../../src/attest.rs), [`src/kernels.rs`](../../src/kernels.rs), and [`src/promotion.rs`](../../src/promotion.rs) directly against the production `critx-wire` 0.4.0 digest type from CritX Foundation 0.4.0; [`proof-tools.toml`](../proof-tools.toml) pins the verifier versions.
+3. Run the Rust comparison and source checks with the [sibling overlay](../../ci/README.md). Both suites must pass. A discrepancy identifies a mismatched input or binding. Update a digest in the [proof record](../results.md) only after rerunning the affected checks.
 
-Because `proofs/kani/Cargo.lock` resolves `critx-wire` 0.4.0 through the pinned sibling checkout (`../critx-foundation` from the repository root), activate `proofs/kani/cargo-siblings.toml` before running locked Kani harnesses from `proofs/kani` (add `--offline` once crates are cached; see [ci/README.md](../../ci/README.md) for the repository's `ci/cargo-siblings.toml` overlay):
+```sh
+cd ../..
+cargo --config ci/cargo-siblings.toml test --locked --offline --test lean_agreement --test proof_digests
+```
+
+## Run the Kani harnesses
+
+The proof crate includes [attestation](../../src/attest.rs), [kernel](../../src/kernels.rs) and [promotion](../../src/promotion.rs) sources directly. It uses the production digest type from `critx-wire` 0.4.0 with default features disabled. [The tool manifest](../proof-tools.toml) pins Kani 0.68.0 and its nightly compiler.
+
+1. From the repository root, activate the proof crate’s Foundation overlay in a checkout without a local Cargo configuration.
 
 ```sh
 cd proofs/kani
-mkdir -p .cargo && cp cargo-siblings.toml .cargo/config.toml
-CARGO_BUILD_BUILD_DIR="${CARGO_TARGET_DIR:-$PWD/target}/kani" cargo --locked kani -j 2 --output-format=terse
+mkdir -p .cargo
+cp cargo-siblings.toml .cargo/config.toml
 ```
 
-## Proof scope and boundaries
+2. Run the locked harnesses. Expect 29 verified harnesses and 45 satisfied cover properties. Check failed assertions, unwinding and unreachable witnesses before crediting a result.
 
-`not_preserves_errors` checks fail-closed error propagation rather than successful Boolean negation. The admission harnesses exercise `admit` and `Mode`, which compile only under tests and Kani and are never called by any CERT purpose; consequently, neither those harnesses nor the Lean admission model establishes a property of a production CERT result.
+```sh
+CARGO_BUILD_BUILD_DIR="${CARGO_TARGET_DIR:-$PWD/target}/kani" cargo --locked --offline kani -j 2 --output-format=terse
+```
 
-The metric expression evaluator uses `LogicalAccumulator` and `logical_not`, and the ADD reader uses `combine` and `reconcile` to resolve graph-impact outcomes. No mechanical check links the Lean model to this Rust implementation, so the model does not claim `V5` equivalence. Neither the model nor the bounded harnesses prove JSON decoding, SHA-256 hashing, numeric comparisons, filesystem containment, native CritX Workflow 0.2.0 validators, runtime tailoring parsing, compiler/Kani/Lean soundness, or whole-program correspondence.
+## Proof boundaries
 
-Model and harness source files are never execution receipts, and a proof result over different source bytes establishes nothing about this checkout. In a source checkout, `tests/proof_digests.rs` (`cargo --config ci/cargo-siblings.toml test --locked --test proof_digests`) verifies the exact file digests listed in [the proof record](../results.md) (published packages omit `proofs/kani` and this test); update a recorded digest only after rerunning every proof it covers.
+The Lean theorems cover arbitrary operand lists and natural stale counts. Agreement transfers their conclusions to Rust only on the finite domains above (`CX-VERIFY-TIE`). Kani checks the assertions and bounds in each harness independently. Its negation harness checks error propagation. The agreement table also exercises both successful Boolean inputs.
+
+The proofs start with supplied gate values, decoded operands and findings. Row classification, parsers, JSON decoding, numeric metric comparisons, SHA-256 hashing, filesystem containment, signature verification and whole examinations lie outside the proofs. The published crate omits the proof workspaces and the two integration tests.

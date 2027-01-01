@@ -15,7 +15,7 @@ structure Admission where
   policyCoverageOk : Bool
   criteriaOk : Bool
 
-/-- Model of the test-only admission predicate, not of a CERT result. -/
+/-- Model of `kernels::admit` after CERT groups required rows into four gates. -/
 def admitted (input : Admission) : Bool :=
   match input.mode with
   | .report => input.integrityOk && input.nativeOk
@@ -136,6 +136,12 @@ theorem impact_stale_fails (p c : Finding) (s : Option Nat) (d : Nat) (closed : 
 theorem impact_missing_citation :
     impact .pass .unknown (some 0) 0 true = .unknown := by rfl
 
+#print axioms admitted_iff_required_checks
+#print axioms admitted_requires_integrity
+#print axioms foldAux_error_dominates
+#print axioms all_error_dominates
+#print axioms any_error_dominates
+#print axioms not_preserves_error
 #print axioms impact_pass_iff
 #print axioms impact_fail_dominates
 #print axioms impact_missing_cannot_pass

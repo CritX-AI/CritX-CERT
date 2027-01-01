@@ -31,7 +31,10 @@ fn recorded_proof_sources_match_this_checkout() -> Result<(), Box<dyn std::error
         input!("proofs/kani/Cargo.lock"),
         input!("proofs/proof-tools.toml"),
         input!("proofs/lean/CertKernels.lean"),
+        input!("proofs/lean/Conformance.lean"),
+        input!("proofs/lean/cases.tsv"),
         input!("proofs/lean/lean-toolchain"),
+        input!("tests/lean_agreement.rs"),
     ] {
         let digest = critx_wire::sha256_digest(bytes);
         let hex = digest.as_str().trim_start_matches("sha256:");
