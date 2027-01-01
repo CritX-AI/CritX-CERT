@@ -36,7 +36,7 @@ python3 -B ci/check_package.py
 CI checks the public Guidelines revision recorded in `critx-guidelines.lock`. To repeat the check with that revision in `../critx-guidelines`, install Workflow 0.2.0 from crates.io.
 
 ```sh
-cargo install critx-workflow --version 0.2.0 --locked --bin critx-workflow
+cargo install critx-workflow --version "=0.2.0" --locked --bin critx-workflow
 critx-workflow guidelines update --from ../critx-guidelines --check
 ```
 
