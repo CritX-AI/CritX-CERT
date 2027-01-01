@@ -1,6 +1,6 @@
 +++
 title = "CERT assurance case"
-description = "Inspect revision 34 of CERT’s assurance case and the evidence for offline examination, independent repetition, target measurements and probe effects."
+description = "Inspect revision 35 of CERT’s assurance case and the evidence for offline examination, independent repetition, target measurements and probe effects."
 template = "page.html"
 slug = "product-case"
 nav = "product-case"
@@ -20,9 +20,9 @@ The gate checks the case and cited files against size and digest limits, stages 
 
 Publication requires a successful run of the full CI matrix at the tagged commit. The workflow verifies the transfer against the sealed inventory, compares any requested rebuild and uploads the sealed archive unchanged. After verifying the registry download, it installs the CLI from crates.io and checks the case again.
 
-## What revision 34 covers
+## What revision 35 covers
 
-Revision 34 contains 11 counter-goals and 52 solutions. The case binds 42 distinct evidence files and 71 context citations. Start at `G1` for the claim and `S1` for the conditions for credit. Follow `G24` to distinguish host repetition from target measurements. `G25` covers the binding checks shared by both observation readers.
+Revision 35 contains 11 counter-goals and 52 solutions. The case binds 42 distinct evidence files and 71 context citations. Start at `G1` for the claim and `S1` for the conditions for credit. Follow `G24` to distinguish host repetition from target measurements. `G25` covers the binding checks shared by both observation readers.
 
 For an ADD delivery, follow `G14` to `G13`. The challenge `CG-ADD1` asks whether a matching inventory can hide a changed source or citation. `Sn14` checks the graph and overlay against each original. `Sn42` covers reconstruction when the delivery carries chunks. A missing chunk leaves the citation unknown. A conflicting digest fails the check even if the outer inventory matches. `Sn15` links to the adversarial tests and `C5` states the proof limits.
 

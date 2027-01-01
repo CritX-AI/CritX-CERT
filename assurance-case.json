@@ -6,8 +6,8 @@
     "subject": "CritX CERT 0.3.0 inventory, handoff, packet, review, report, verification recipe, target measurement, instrumentation equivalence, run, archive, workload and assurance case examiners, the MCP transport and the CLI repeat command",
     "root_goal": "G1",
     "revision": {
-      "number": 34,
-      "predecessor_sha256": "sha256:3881b2af23e3a773a4ca4661e826c4b6795b8ae0d99e877f2ba89fc3e3e580d9"
+      "number": 35,
+      "predecessor_sha256": "sha256:be163bcbb47bcc3a2fd930fd68ba20cf5a241500eb90c96d59ba14aa1d3f0825"
     },
     "modules": []
   },
@@ -893,7 +893,7 @@
       "kind": "solution",
       "evidence": {
         "path": "docs/artifact-catalog.json",
-        "sha256": "sha256:45044a1a33085768e7dc3cfc39128a4f1c7d91d4c224a617471f6628aeb1f0c3",
+        "sha256": "sha256:fb970654cfdd317efd395db3c368c66d7cc132e0fe8559a5da9842a0fd837e70",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
@@ -1043,7 +1043,7 @@
         },
         {
           "path": "docs/content/en/pages/getting-started.md",
-          "sha256": "sha256:eedd9af01155499127d42a6a9f365df071422af119fbb1d50e12e24998038910"
+          "sha256": "sha256:7c22cc36b9c9103279b85161c57a2f2ac923534a0582e16e554c09133660e878"
         }
       ],
       "statement": "The architecture, assumptions, operation guides and project examples document reader selection and the scope of each claim.",
@@ -1085,7 +1085,7 @@
         },
         {
           "path": "docs/content/en/pages/product-case.md",
-          "sha256": "sha256:fa3dda0dfc3d54678dd5683be73aadcf16399f5e74cd1ef892a1b0b37ca0fb73"
+          "sha256": "sha256:f2fbb7ae3ee87d1f2289d3261840d34968ff39d535240cbe2afae2dfe3bbed31"
         },
         {
           "path": "docs/content/en/pages/reference.md",
@@ -1145,7 +1145,7 @@
       "cites": [
         {
           "path": ".github/workflows/ci.yml",
-          "sha256": "sha256:d0313016659faf2411e00b13b32aa1da7051ad6312476ef3ed48745adca17740"
+          "sha256": "sha256:b389fc0107b679b3a06a2e1178c6c7a8b6b683d9db668420b4abafe9b9b4e875"
         },
         {
           "path": "Cargo.lock",
