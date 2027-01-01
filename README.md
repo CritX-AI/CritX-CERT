@@ -49,10 +49,10 @@ Install the CLI alone from crates.io (library MSRV `1.98.1`; this checkout pins 
 cargo install critx-cert --locked --features cli
 ```
 
-To install both the CLI and the `critx-cert-mcp` stdio server, run `cargo install --locked critx-cert --features cli,mcp`. To include all optional readers, use the full feature list.
+To install both the CLI and the `critx-cert-mcp` stdio server, run `cargo install --locked critx-cert --features "cli,mcp"`. To include all optional readers, use the full feature list.
 
 ```sh
-cargo install critx-cert --locked --features cli,mcp,archive,review-graph,db-snapshots,transformation-receipts
+cargo install critx-cert --locked --features "cli,mcp,archive,review-graph,db-snapshots,transformation-receipts"
 ```
 
 To embed the Rust library alone without CLI or async dependencies, run `cargo add critx-cert --no-default-features` in your project. Call `critx_cert::examine` with a purpose, selection, binding views, and limits inside `critx_cert::on_examination_stack`, then check `Examination::complete()` for the required outcomes.
@@ -146,7 +146,7 @@ From the checkout root, run the commands for your shell to build the CLI and MCP
 **Windows PowerShell 5.1 or PowerShell 7**
 
 ```powershell
-cargo build --locked --features cli,mcp
+cargo build --locked --features "cli,mcp"
 $target = if ($env:CARGO_TARGET_DIR) { $env:CARGO_TARGET_DIR } else { "$PWD\target" }
 $env:Path = "$target\debug;$env:Path"
 ```
@@ -154,7 +154,7 @@ $env:Path = "$target\debug;$env:Path"
 **macOS or Linux**
 
 ```sh
-cargo build --locked --features cli,mcp
+cargo build --locked --features "cli,mcp"
 export PATH="${CARGO_TARGET_DIR:-$PWD/target}/debug:$PATH"
 ```
 
@@ -176,7 +176,7 @@ bytes [evidence/schema-check.txt] Pass: matched
 bytes [policy.json] Pass: matched
 ```
 
-Because compiled reader capabilities are folded into the checker identity digest, `sha256:40ac491d...` corresponds to the default reader set (`--features cli` or `--features cli,mcp`); builds with all optional readers enabled (`archive,review-graph,db-snapshots,transformation-receipts`) produce `sha256:a6494095...` with identical obligation rows.
+Because compiled reader capabilities are folded into the checker identity digest, `sha256:40ac491d...` corresponds to the default reader set (`--features cli` or `--features "cli,mcp"`); builds with all optional readers enabled (`archive,review-graph,db-snapshots,transformation-receipts`) produce `sha256:a6494095...` with identical obligation rows.
 
 The audit identifies the files. Checking whether the release index generator resumes an interrupted build with an identical index requires examining the assurance argument separately.
 
@@ -221,7 +221,7 @@ test-coverage [["B","tests::parse"]] Fail: missing_result
 test-member [["B","tests::parse"]] Unknown: missing_member
 ```
 
-CERT exits with code `1`. The report records a failure and a passing retry for `A` on unchanged inputs and omits `B`, so coverage for `B` fails while its test outcome stays `Unknown`. As above, `sha256:38914070...` reflects the default reader set (`--features cli` or `--features cli,mcp`), whereas builds with all optional readers enabled (`archive,review-graph,db-snapshots,transformation-receipts`) produce `sha256:a3dc5f0b...` with identical obligation rows.
+CERT exits with code `1`. The report records a failure and a passing retry for `A` on unchanged inputs and omits `B`, so coverage for `B` fails while its test outcome stays `Unknown`. As above, `sha256:38914070...` reflects the default reader set (`--features cli` or `--features "cli,mcp"`), whereas builds with all optional readers enabled (`archive,review-graph,db-snapshots,transformation-receipts`) produce `sha256:a3dc5f0b...` with identical obligation rows.
 
 ## Role in the CritX suite
 

@@ -20,7 +20,7 @@ class FirstUseTests(unittest.TestCase):
                           for location, commands, _ in first_use["examples"](platform)
                           if location.endswith(": Build and run")]
                 self.assertEqual(builds, [
-                    (f"{page}: Build and run", b"cargo build --locked --features cli,mcp")
+                    (f"{page}: Build and run", b'cargo build --locked --features "cli,mcp"')
                     for page in first_use["EXAMPLES"]
                 ])
 

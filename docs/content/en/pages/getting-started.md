@@ -12,7 +12,7 @@ assurance = ["critx-cert:G1", "critx-cert:G3", "critx-cert:G12", "assurance:DocC
 
 Begin an assessment by fixing the claims, target configurations, and expected check populations independently of the producer's reports. You can [define the handoff contract before implementation starts](#new-project), [audit an existing artifact bundle](#existing-project), or [scale adoption incrementally](#stepwise-adoption). Once `critx-cert` is installed, you need only the delivered originals and their [`critx.inventory/1`](term:inventory) manifest; neither a Git repository nor a Workflow runtime is required on the assessing machine.
 
-Install the CLI and MCP server from crates.io with `cargo install --locked critx-cert --features cli,mcp`. To build from source, start at [Supported systems](#supported-systems). With an installed binary, run `critx-cert capabilities` to inspect compiled [purposes and readers](/cert/library/#readers). Unless noted otherwise, commands run identically in PowerShell and POSIX shells.
+Install the CLI and MCP server from crates.io with `cargo install --locked critx-cert --features "cli,mcp"`. To build from source, start at [Supported systems](#supported-systems). With an installed binary, run `critx-cert capabilities` to inspect compiled [purposes and readers](/cert/library/#readers). Unless noted otherwise, commands run identically in PowerShell and POSIX shells.
 
 :::note
 Optional harness and environment integrations are available in [CritX Integrations](https://github.com/CritX-AI/CritX-Integrations) for Antigravity, Claude Code, OMP, Codex, Mistral Vibe, and `herdr` shell panes (stdio `critx-cert-mcp` catalogs, cross-family review delegation presets, and artifact-review helpers). Every integration is optional; `critx-cert` and `critx-cert-mcp` examine frozen inventories standalone.
@@ -88,7 +88,7 @@ From the CERT checkout root, run `rustc -vV` to check that `rustup` selected Rus
 ### Windows PowerShell
 
 ```powershell
-cargo build --locked --features cli,mcp
+cargo build --locked --features "cli,mcp"
 $target = if ($env:CARGO_TARGET_DIR) { $env:CARGO_TARGET_DIR } else { "$PWD\target" }
 $env:Path = "$target\debug;$env:Path"
 ```
@@ -96,7 +96,7 @@ $env:Path = "$target\debug;$env:Path"
 ### macOS and Linux
 
 ```sh
-cargo build --locked --features cli,mcp
+cargo build --locked --features "cli,mcp"
 export PATH="${CARGO_TARGET_DIR:-$PWD/target}/debug:$PATH"
 ```
 
