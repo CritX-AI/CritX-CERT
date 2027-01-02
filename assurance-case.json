@@ -6,8 +6,8 @@
     "subject": "CritX CERT 0.3.0 inventory, handoff, packet, review, report, verification recipe, target measurement, instrumentation equivalence, run, archive, workload and assurance case examiners, the MCP transport and the CLI repeat command",
     "root_goal": "G1",
     "revision": {
-      "number": 31,
-      "predecessor_sha256": "sha256:8416fd2b7a6f6aa9fc1777ee22120c9b80e71df33ad43620fcc24e9fb3d7bb95"
+      "number": 36,
+      "predecessor_sha256": "sha256:ff52532421d9bbe7f82b83d60994f800525a649f0ffaaff8c963d58071aaf395"
     },
     "modules": []
   },
@@ -532,7 +532,7 @@
       "kind": "solution",
       "evidence": {
         "path": "tests/verification.rs",
-        "sha256": "sha256:40e78de13b2420651c926f95f9b0c28438e2c7ddc63c2be6b8ff32d5341cca2e",
+        "sha256": "sha256:17a4b78e813e005b2baf2ed7d81376c3577b5383e904069f9b4796bd84877064",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
@@ -556,7 +556,7 @@
       "kind": "solution",
       "evidence": {
         "path": "src/repeat.rs",
-        "sha256": "sha256:7f84fa9aae058227bc445c4853befff599cf8f0887ae2ee7b3d164cfac0d63ab",
+        "sha256": "sha256:dbff36ec6629353fa1e85a8afab7cc51f29b86f2343fb5666ad04d27f9b27d75",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
@@ -640,12 +640,12 @@
       "kind": "solution",
       "evidence": {
         "path": ".github/workflows/release.yml",
-        "sha256": "sha256:b523b1a072d3cd7c1ae2f1d601c558c29a7ac5bee8ed444389cc46c32af7fe78",
+        "sha256": "sha256:497c7cc1b9d18f923fab5b65572484c2f86c1aded107e3b68edd83845a658734",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
       },
-      "statement": "The release job checks the tagged case. It resolves registry checksums, packages the crate and publishes from a separate staging directory. The installed CLI checks the case in the original checkout.",
+      "statement": "Rehearsal checks the case with the checkout build and the CLI installed offline from the sealed crate. Publication requires the full CI matrix at the tagged commit and checks the case again with the CLI installed from crates.io.",
       "status": "supported",
       "undeveloped": false,
       "uninstantiated": false
@@ -670,7 +670,7 @@
       "kind": "solution",
       "evidence": {
         "path": "src/repeat.rs",
-        "sha256": "sha256:7f84fa9aae058227bc445c4853befff599cf8f0887ae2ee7b3d164cfac0d63ab",
+        "sha256": "sha256:dbff36ec6629353fa1e85a8afab7cc51f29b86f2343fb5666ad04d27f9b27d75",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
@@ -700,7 +700,7 @@
       "kind": "solution",
       "evidence": {
         "path": "src/frontend.rs",
-        "sha256": "sha256:9d4cf482099aa7410ecd49aa655a8d10bb83f120df3ace11193e5da13cf468a0",
+        "sha256": "sha256:a8e32185772f05533112d23ca3d0f200feebbc1fa227b979d5fec92aa2c5e96e",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
@@ -893,7 +893,7 @@
       "kind": "solution",
       "evidence": {
         "path": "docs/artifact-catalog.json",
-        "sha256": "sha256:1c11f8427cfbf98ec4588642d5aadf0c5bb0ea67f58ede2fd2c4748fd1c62704",
+        "sha256": "sha256:d864b9554232e4f0c670226e91c3c3adffec8e9610ae1f2c548b51f6fa99314a",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
@@ -909,7 +909,7 @@
       "cites": [
         {
           "path": "docs/requirements.md",
-          "sha256": "sha256:2998b9d177c856d75b33b19febe15b8dee4b806586b398bd33f312f80b412cb3"
+          "sha256": "sha256:b0c1415d81b3dcc95ac2f3653c95f7b65fd67bc864d86db6bda069be38e98513"
         },
         {
           "path": "examples/instrumentation-equivalence/coverage.jsonl",
@@ -1039,11 +1039,11 @@
         },
         {
           "path": "docs/content/en/pages/features.md",
-          "sha256": "sha256:ecb9de74b93f8c24fa2f0aaef584d1fc01bfc099ee0576ce2aa5d14cfb36aafb"
+          "sha256": "sha256:f2b75ddf27f0de6e7fd9e381ddbc97b2ae3b99b38307d628a64c2f18fd8513b2"
         },
         {
           "path": "docs/content/en/pages/getting-started.md",
-          "sha256": "sha256:9ef1478c29b8df31b92452a8f0c7ffbdb0860023645bb74b1ca0d4c81902ce08"
+          "sha256": "sha256:7c22cc36b9c9103279b85161c57a2f2ac923534a0582e16e554c09133660e878"
         }
       ],
       "statement": "The architecture, assumptions, operation guides and project examples document reader selection and the scope of each claim.",
@@ -1081,11 +1081,11 @@
         },
         {
           "path": "docs/content/en/pages/library.md",
-          "sha256": "sha256:42b43ab90454d9feefabef3c4034ba2bf9acb11f9188060eb1a490159739d583"
+          "sha256": "sha256:7294cd809976b421d0469d1c485afdf0662458117f011d220f3c503e7bc307b7"
         },
         {
           "path": "docs/content/en/pages/product-case.md",
-          "sha256": "sha256:71dc7af30d5d5998f9843d6a42c1b0c4b8ad494618006949bcbac85706b297e0"
+          "sha256": "sha256:34d1aa986bf7b27be984a5ce8c4240c132dfee340f8b839ccdd4e58076fd6958"
         },
         {
           "path": "docs/content/en/pages/reference.md",
@@ -1093,11 +1093,11 @@
         },
         {
           "path": "docs/content/en/pages/repeat-verification.md",
-          "sha256": "sha256:69a0c23c629bfe966370f4ac7d342821f7a74721e394bdb785e075b689f50ac4"
+          "sha256": "sha256:66f85af5308fab59a6f58525adc886449c0c45599823f1baa2c7479b35c7b159"
         },
         {
           "path": "docs/content/en/pages/scenarios.md",
-          "sha256": "sha256:ef89410136c9b05ce74333e3d8f745c18e6782f484a4e01bb462cdccf164d480"
+          "sha256": "sha256:a8fbe66623fb9fa9f81f22978a61072c0467dc929e3e51aa73e78084f4c16e76"
         },
         {
           "path": "docs/content/en/pages/setup.md",
@@ -1105,7 +1105,7 @@
         },
         {
           "path": "docs/content/en/pages/testing.md",
-          "sha256": "sha256:aec901c52979d797ff07740c3bcce1661fad44f4837b7e0b3b4d4d46ea11dab4"
+          "sha256": "sha256:9625f57a7627431c9787f3fc053132acb4db2f5dfc06872a2b86e2f6fbaafa6c"
         },
         {
           "path": "docs/content/en/pages/transformation-receipts.md",
@@ -1145,11 +1145,11 @@
       "cites": [
         {
           "path": ".github/workflows/ci.yml",
-          "sha256": "sha256:699b6c6a92c3f6f35a64129067ff68f0c47e0768a7ad025b6c22b5e4121c12dc"
+          "sha256": "sha256:b389fc0107b679b3a06a2e1178c6c7a8b6b683d9db668420b4abafe9b9b4e875"
         },
         {
           "path": "Cargo.lock",
-          "sha256": "sha256:b3e3ba42b27de581e9b2e455ab8f78b3c1ad7b2da57231f471cc3697b06eb35b"
+          "sha256": "sha256:b4d5f8a7db1a165e675b581e58e9214c2d921616bbdc4d3773befc7bde6a2ed0"
         },
         {
           "path": "Cargo.toml",
@@ -1185,7 +1185,19 @@
         },
         {
           "path": "proofs/lean/CertKernels.lean",
-          "sha256": "sha256:cf11174fcb54af2f82ddd2a0713c01d66049deee189276bf8c6cb3a56c08aa5f"
+          "sha256": "sha256:75bf1fd65002ee33ae608102727aace80d5729c59f921c0ded3d1e8b7a6f8d29"
+        },
+        {
+          "path": "proofs/lean/Conformance.lean",
+          "sha256": "sha256:de963a2daddb1a28562191ed23e1d94d6ceca7ae6e1693b397ad60b36715665f"
+        },
+        {
+          "path": "proofs/lean/cases.tsv",
+          "sha256": "sha256:9f34c20e959b9deff766e625d0c48838491a63ce9a2f6eb8d9128003fd85e0d3"
+        },
+        {
+          "path": "proofs/lean/lean-toolchain",
+          "sha256": "sha256:302cd63c54178885b89e669f33b38f12f4dd7ae7e5cac537b3203e3768d8fb2b"
         },
         {
           "path": "proofs/proof-tools.toml",
@@ -1193,26 +1205,34 @@
         },
         {
           "path": "proofs/results.md",
-          "sha256": "sha256:2d43a1a4ee272e8d1801e78c8aee72b870a7fdfb06e0e9fe525e2b200a022dd2"
+          "sha256": "sha256:d5fa6a4f94fcf599f2da1ff094c60a1555ab3ff0b8442add9c27cdbc3a57ac12"
         },
         {
           "path": "src/attest.rs",
           "sha256": "sha256:c5fdabd3a6ba687f3076b00cdfbfe5f00f0af07a2c351df0b952b12e9579059b"
         },
         {
+          "path": "src/examination.rs",
+          "sha256": "sha256:51016088cc72910e27ceabdc81ef779a82133e007a0b4ebe4146889afcdc48c6"
+        },
+        {
           "path": "src/kernels.rs",
-          "sha256": "sha256:2de4095936a32e1e3ee0ee32ee973f72ab611daeb9fecb150de801a4fe94ce46"
+          "sha256": "sha256:5b98084036b58dc0ca8208cae1441288031e9540373d1c413b7ddc24d61574da"
         },
         {
           "path": "src/promotion.rs",
           "sha256": "sha256:76e11f2b729eabd330a42821c58d9546ec07e4f8e3516332b4e5ddb44af5a44e"
         },
         {
+          "path": "tests/lean_agreement.rs",
+          "sha256": "sha256:2f47124b70b0fde7e2e7695d494ae0511b1b4c17d188b74b58a5888dc86d8bb8"
+        },
+        {
           "path": "tests/proof_digests.rs",
-          "sha256": "sha256:0aabe261aaffde7947fb2d3cdd4b1f19607399bb198f54aac7b4884def583867"
+          "sha256": "sha256:5ed7f99900d07df9c85b2051f44fa4de11223cde653aa409c62f6c6490fe8613"
         }
       ],
-      "statement": "The Foundation pin and lockfiles identify the reader dependencies. On Linux x86_64, proofs/results.md records 29 Kani harnesses and 45 reached covers for src/attest.rs (unwind 4), src/promotion.rs (6) and src/kernels.rs (22 for negation and 1 for the three ADD checks). The copy harness uses four bytes. Parsers and signature verification lie outside the proofs. The Lean model has no mechanical tie to Rust. The AC-13-1 and AC-13-2 handoff and fuzz inputs sample the ADD reader.",
+      "statement": "The Foundation pin and lockfiles identify the reader dependencies. Examination completion uses the admission predicate for Audit, Report and Assess. Lean 4.33.0 and Rust agree on 518 inputs covering all mode and gate combinations, logical lists of length 0 through 4, negation, and ADD findings with counts 0 through 2 or an absent observation. On Linux x86_64, Kani 0.68.0 verified 29 harnesses and reached 45 covers. Unwind bounds are 4 for attestation, 6 for promotion, 22 for negation and 1 for the three ADD checks. The copy harness uses four bytes. Row classification, parsing, hashing, filesystem containment and signature verification lie outside the proofs. The AC-13-1 and AC-13-2 handoff and fuzz inputs sample the ADD reader.",
       "status": "supported",
       "undeveloped": false,
       "uninstantiated": false
@@ -1346,7 +1366,7 @@
       "uninstantiated": false,
       "evidence": {
         "path": "src/repeat.rs",
-        "sha256": "sha256:7f84fa9aae058227bc445c4853befff599cf8f0887ae2ee7b3d164cfac0d63ab",
+        "sha256": "sha256:dbff36ec6629353fa1e85a8afab7cc51f29b86f2343fb5666ad04d27f9b27d75",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
@@ -1411,7 +1431,7 @@
       "uninstantiated": false,
       "evidence": {
         "path": "ci/check_package.py",
-        "sha256": "sha256:27ddd08a5b494f38274ef77470881dafc4062ccdad7636e403139e7932974350",
+        "sha256": "sha256:b22c834adb2fdb4ce28b346d75ef80a1ec5b33682a8d2e801fec4d9156eba49e",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"

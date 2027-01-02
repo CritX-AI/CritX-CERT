@@ -313,6 +313,8 @@ dependencies = [
 [[package]]
 name = "critx-protocol"
 version = "0.4.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1a19d3bc19f55563a07285d9e10bbd8baa23d4422917e80351e39832ebc94354"
 dependencies = [
  "critx-wire",
  "petgraph",
@@ -326,6 +328,8 @@ dependencies = [
 [[package]]
 name = "critx-wire"
 version = "0.4.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e718693f9e4513180489015701545d301ce528940a59d9a2f0e1333b1cd958ed"
 dependencies = [
  "semver",
  "serde",
@@ -1110,6 +1114,8 @@ dependencies = [
 [[package]]
 name = "regen-build"
 version = "2.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ff17d67940f2e16dfaea2a3a391d7c7534a4d7a392b4c1f5c66d6ce78aaf9a57"
 dependencies = [
  "regen-core",
  "regen-formats",
@@ -1121,6 +1127,8 @@ dependencies = [
 [[package]]
 name = "regen-core"
 version = "2.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e774a1f70e987246f62a37ee4b35d99ae508127ab73213bfcec295c1c72e3256"
 dependencies = [
  "serde",
  "serde_json",
@@ -1130,6 +1138,8 @@ dependencies = [
 [[package]]
 name = "regen-db"
 version = "2.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "58563e9c65b61bd97848eb5d071deb0c277103488a3151fdf18fcbcabb3ea377"
 dependencies = [
  "regen-core",
  "serde",
@@ -1139,6 +1149,8 @@ dependencies = [
 [[package]]
 name = "regen-formats"
 version = "2.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "05d551b3805d72eb690f45d1b827c4f08d4b649b2ca809d59031b2fa64424354"
 dependencies = [
  "regen-core",
  "regen-vendor-granit-parser",
@@ -1154,6 +1166,8 @@ dependencies = [
 [[package]]
 name = "regen-vendor-granit-parser"
 version = "2.0.0-regen.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "957c1a55835c71a71a4a0527f4e5b27994f0de2fe02b21b6b24d4a113555b659"
 dependencies = [
  "arraydeque",
  "smallvec",
@@ -1162,6 +1176,8 @@ dependencies = [
 [[package]]
 name = "regen-vendor-serde-saphyr"
 version = "2.0.0-regen.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4a558040a5176e687381402918b053b44ba30961671e1822ff88ce7989bf3856"
 dependencies = [
  "annotate-snippets",
  "base64",

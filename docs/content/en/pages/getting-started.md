@@ -12,7 +12,7 @@ assurance = ["critx-cert:G1", "critx-cert:G3", "critx-cert:G12", "assurance:DocC
 
 Begin an assessment by fixing the claims, target configurations, and expected check populations independently of the producer's reports. You can [define the handoff contract before implementation starts](#new-project), [audit an existing artifact bundle](#existing-project), or [scale adoption incrementally](#stepwise-adoption). Once `critx-cert` is installed, you need only the delivered originals and their [`critx.inventory/1`](term:inventory) manifest; neither a Git repository nor a Workflow runtime is required on the assessing machine.
 
-If you need to compile the binaries from source, start at [Supported systems](#supported-systems). With an installed binary, run `critx-cert capabilities` to inspect compiled [purposes and readers](/cert/library/#readers). Unless noted otherwise, commands run identically in PowerShell and POSIX shells.
+Install the CLI and MCP server from crates.io with `cargo install --locked critx-cert --features "cli,mcp"`. To build from source, start at [Supported systems](#supported-systems). With an installed binary, run `critx-cert capabilities` to inspect compiled [purposes and readers](/cert/library/#readers). Unless noted otherwise, commands run identically in PowerShell and POSIX shells.
 
 :::note
 Optional harness and environment integrations are available in [CritX Integrations](https://github.com/CritX-AI/CritX-Integrations) for Antigravity, Claude Code, OMP, Codex, Mistral Vibe, and `herdr` shell panes (stdio `critx-cert-mcp` catalogs, cross-family review delegation presets, and artifact-review helpers). Every integration is optional; `critx-cert` and `critx-cert-mcp` examine frozen inventories standalone.
@@ -79,31 +79,16 @@ CERT 0.3.0 builds offline against pinned Foundation 0.4.0 (`critx-wire`, `critx-
 | macOS 27, Apple silicon | Terminal (`zsh`) and Xcode Command Line Tools | `aarch64-apple-darwin` |
 | Linux x86_64, kernel 7.3, glibc 2.44 | POSIX shell, C compiler, and native linker | `x86_64-unknown-linux-gnu` |
 
-## Get the source libraries
-
-1. From the root of the CERT checkout, clone the pinned sibling tags for Foundation and ReGen. Expect two sibling directories (`../critx-foundation` and `../ReGen`); if either directory already exists, verify its checked-out tag matches the pin rather than overwriting local work:
-
-```sh
-git clone --branch v0.4.0 --depth 1 https://github.com/CritX-AI/CritX-Foundation ../critx-foundation
-git clone --branch v2.2.0 --depth 1 https://github.com/CritX-AI/ReGen ../ReGen
-```
-
-2. Confirm that `rustup` activates the repository's pinned toolchain inside the CERT directory. Expect `rustc 1.100.1` and the `host` triple matching your row above; if either differs, install the pinned toolchain before building:
-
-```sh
-rustc -vV
-```
-
-`ci/cargo-siblings.toml` maps both first-party siblings locally; pass `--offline` once the Cargo registry cache is populated (`AoU-3`).
-
 ## Build and run
+
+From the CERT checkout root, run `rustc -vV` to check that `rustup` selected Rust 1.100.1 and the host triple listed above. Cargo fetches dependencies from crates.io using the versions and checksums in `Cargo.lock`. For offline builds, run `cargo fetch --locked` while connected and add `--offline` to the build command (`AoU-3`).
 
 1. Run the block matching your shell to compile `critx-cert` and `critx-cert-mcp` and prepend the debug binary directory to `PATH` for the current session. Expect exit `0` and both executables under `target/debug` (with `.exe` on Windows); if linking fails, verify the native platform tools listed above.
 
 ### Windows PowerShell
 
 ```powershell
-cargo --config ci/cargo-siblings.toml build --locked --features cli,mcp
+cargo build --locked --features "cli,mcp"
 $target = if ($env:CARGO_TARGET_DIR) { $env:CARGO_TARGET_DIR } else { "$PWD\target" }
 $env:Path = "$target\debug;$env:Path"
 ```
@@ -111,7 +96,7 @@ $env:Path = "$target\debug;$env:Path"
 ### macOS and Linux
 
 ```sh
-cargo --config ci/cargo-siblings.toml build --locked --features cli,mcp
+cargo build --locked --features "cli,mcp"
 export PATH="${CARGO_TARGET_DIR:-$PWD/target}/debug:$PATH"
 ```
 

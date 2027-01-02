@@ -65,6 +65,8 @@ Select `critx.verification-recipe/1` explicitly with `verify`, `analyze` or `val
 | Bounded model checking | `cbmc-json`, `kani-json` | A successful overall result, verified properties and all requested unwinding and reachability checks. An unknown property leaves the step incomplete. |
 | Mechanical proof | `critx-proof-receipt/1` | A proved disposition, bound configuration and execution evidence, checked assumptions and the requested theorem IDs. V5 also requires a separate agreement result. |
 
+The `junit` and `nextest-junit` readers determine case outcomes from execution status and `failure`, `error` and `skipped` elements and do not treat optional XML `assertions` attributes as evidence of assertion counts.
+
 A successful SARIF invocation establishes `invocation_only` completion. The `artifacts` list can include inputs and outputs. Listing a file there supplies no evidence that the analyzer finished checking it. CERT records those paths in `reported_artifacts` and flags a nonempty list disjoint from the step inputs.
 
 Use `--scan-subject sensor.cc` on an offline recipe to require completion for a bound source. Repeat the option for each required source. Only a reader that reports completed subjects can establish `per_subject` completion. Inspect `completed_subjects` in the step detail. A standard SARIF invocation alone leaves this check unmet even when it reports no errors. Raw Clang-Tidy and Cppcheck diagnostics supply no positive completion signal in ReGen 2.2.

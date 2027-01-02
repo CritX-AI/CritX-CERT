@@ -109,7 +109,7 @@ def main():
     parser.add_argument("--jobs", type=int, default=1,
                         help=f"targets per batch (default: 1); budget N × {RSS_MIB:,} MiB RSS plus a margin")
     parser.add_argument("--output", type=Path, required=True, help="new campaign directory")
-    parser.add_argument("--config", type=Path, help="Cargo overlay for unpublished dependencies")
+    parser.add_argument("--config", type=Path, help="optional Cargo configuration file")
     parser.add_argument("--runner", nargs=argparse.REMAINDER, default=[], help="command prefix for each build and each batch session (last option)")
     argv = sys.argv[1:]
     # ArgumentParser treats a literal -- as its own separator even with REMAINDER.

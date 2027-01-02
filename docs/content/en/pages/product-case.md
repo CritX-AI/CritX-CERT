@@ -1,6 +1,6 @@
 +++
 title = "CERT assurance case"
-description = "Inspect revision 31 of CERT’s assurance case and the evidence for offline examination, independent repetition, target measurements and probe effects."
+description = "Inspect revision 36 of CERT’s assurance case and the evidence for offline examination, independent repetition, target measurements and probe effects."
 template = "page.html"
 slug = "product-case"
 nav = "product-case"
@@ -16,19 +16,25 @@ CERT’s [product argument](/cert/artifacts/cert-product-case.json) links each e
 python3 -B ci/cert_gate.py case --repo . --cert target/debug/critx-cert
 ```
 
-The gate checks the case and cited files against size and digest limits, stages the originals and evaluates the full argument. The release workflow runs the gate against the tagged checkout before publication and again with the installed CLI. It resolves registry checksums, packages the crate and publishes from a separate staging directory. This preserves the lockfile cited by the case.
+The gate checks the case and cited files against size and digest limits, stages the originals and evaluates the full argument. Rehearsal verifies the crates.io checksums in the committed lockfile and checks that the packaged lockfile retains the same versions, sources, and checksums. It checks the same originals with the checkout build and the CLI installed offline from the packaged crate.
 
-## What revision 31 covers
+Publication requires a successful run of the full CI matrix at the tagged commit. The workflow verifies the transfer against the sealed inventory, compares any requested rebuild and uploads the sealed archive unchanged. After verifying the registry download, it installs the CLI from crates.io and checks the case again.
 
-Revision 31 contains 11 counter-goals and 52 solutions. The case binds 42 distinct evidence files and 66 context citations. Start at `G1` for the claim and `S1` for the conditions for credit. Follow `G24` to distinguish host repetition from target measurements. `G25` covers the binding checks shared by both observation readers.
+## What revision 36 covers
 
-For an ADD delivery, follow `G14` to `G13`. The challenge `CG-ADD1` asks whether a matching inventory can hide a changed source or citation. `Sn14` checks the graph and overlay against each original. `Sn42` covers reconstruction when the delivery carries chunks. A missing chunk leaves the citation unknown. A conflicting digest fails the check even if the outer inventory matches. `Sn15` links to the adversarial tests and `C5` states the proof limits.
+Revision 36 contains 11 counter-goals and 52 solutions. The case binds 42 distinct evidence files and 71 context citations.
 
-For a missing test, follow `G16` to `CG6`. The reconciliation logic in `Sn7` compares discovery with reported cases. The counterexample in `Sn22` shows how a passing summary can hide an omission. In a recipe result, `population_checked: true` confirms that reconciliation ran. Inspect `missing_result` rows and step obligations for coverage. A test absent from both discovery and reporting still requires a separate check against the plan.
+CERT examines evidence offline and grants credit only when the originals are complete, apply to the claimed subject and satisfy the selected checks. Repeating a step on the host can establish agreement with a recorded result. A required device measurement still needs observations from the device. Both the measurement and instrumentation equivalence readers check the original bytes and the declared environment before crediting an observation.
 
-For a decision, follow `G4` to `Sn5` for target coverage and `G11` to `Sn43` for the normative basis. `CG14` tests whether a renamed or missing lock or a citation without a matching original can preserve a recorded pass.
+An ADD delivery can match a new inventory while its graph or overlay still cites an earlier source. CERT checks both against the originals. For a source delivered in chunks, CERT verifies chunk order, lengths and digests before checking the reconstructed bytes against the original binding. In `tests/add_bundle.rs`, a missing chunk leaves the citation unknown. A conflicting digest fails the check even if the outer inventory matches.
 
-The run recorded in `proofs/results.md` reached all 45 cover properties across 29 bounded Kani harnesses on Linux x86_64. `C5` binds the three production sources and the run record. The verification readers, process controls and MCP frame checks rely on design inspection and example tests at V2. See [verification and formal bounds](/cert/testing/) for the exercised conditions.
+When you supply a discovery list, CERT compares it with the reported tests. In `tests/verification.rs`, the same passing CTest report leaves the recipe incomplete once the list reveals an omitted test. In a recipe result, `population_checked: true` confirms that reconciliation ran. Inspect `missing_result` rows and step obligations for coverage. A test absent from both discovery and reporting still requires a separate check against the plan.
+
+When replaying a decision, CERT matches each result to the planned check and target and verifies the risk profile, policy and verifier inputs. In `tests/examination.rs`, duplicating a pass for one target leaves the other uncovered. Renaming the lock file alone preserves credit. The criterion remains `Unknown` if the historical lock is missing, the policy has changed or a citation lacks a matching original.
+
+The case binds the Lean model and generator, 518 comparison cases, the production sources and the run record. The comparison in `tests/lean_agreement.rs` includes the admission predicate that Audit, Report and Assess use to determine completion. [Lean and Rust agree](/cert/testing/) on all 16 combinations of the four gate values for each purpose. The proof starts after CERT classifies the required rows.
+
+The run in `proofs/results.md` reached all 45 cover properties across 29 bounded Kani harnesses on Linux x86_64. The verification readers, process controls and MCP frame checks rely on design inspection and example tests at V2.
 
 | Examiner claim | Fault the checks address |
 | --- | --- |
@@ -42,16 +48,18 @@ The run recorded in `proofs/results.md` reached all 45 cover properties across 2
 
 ## Inspect the counterevidence
 
-`CG11` tests V4 witness ownership and class. A harness name in a property ID cannot override an explicit owner. `CG12` tests whether a model checker can supply a theorem missing from the primary proof. The agreement must also use the same implementation, configuration and bounds. `CG13` changes the proof bound during repetition. A timestamp change alone preserves parity.
+For V4, each claimed property needs a satisfied reachability cover and a passing unwinding assertion from its harness. In `tests/verification.rs`, CERT rejects witnesses that name the expected harness in the property ID but explicitly belong to another harness. Ordinary assertions count as neither witness, even when their descriptions say otherwise.
 
-`CG15` tests whether an unrelated review can replace a GSN challenge. `Sn15` compares a clean review of the handoff source with a clean review of the same bytes under another key. Only the bound source earns challenge credit.
+For V5, the primary proof must establish every requested theorem. A model checker can report the same ID while the theorem remains unproved. The separate result must establish exhaustive agreement for the same model, implementation inputs, configuration and bounds. In the CLI repetition tests, changing a proof bound breaks parity even when the theorem IDs match. Changing only the timestamp preserves parity.
 
-The measurement challenge `CG10` tests the inference behind `G20`. The [simulation declaration](/cert/artifacts/cert-target-measurement.json) binds a stream within both channel budgets. [Requiring a device for the same stream](/cert/artifacts/cert-target-required.json) leaves the environment row `Unknown`. The trace in the [probe-effect example](/cert/artifacts/cert-probe-effect.json) keeps the deadline and changes one fault latch. The example verifier requires a behavior failure on that stimulus and a passing timing row. A generic refusal would fail the regression check.
+A review can replace a GSN challenge only if it applies to the handoff. The tests in `tests/add_bundle.rs` compare a clean review of the bound source with a clean review of identical bytes under another key. Only the review of the bound source earns challenge credit.
+
+The [simulation declaration](/cert/artifacts/cert-target-measurement.json) binds a stream within both channel budgets. [Requiring a device for the same stream](/cert/artifacts/cert-target-required.json) leaves the environment row `Unknown`. The trace in the [probe-effect example](/cert/artifacts/cert-probe-effect.json) keeps the deadline and changes one fault latch. The example verifier requires a behavior failure on that stimulus and a passing timing row. A generic refusal would fail the regression check.
 
 ## Verify CERT's product case offline
 
 1. [Open the product case in the catalog explorer](/cert/artifacts/explore/cert-product-case/) and locate the `Sn22` binding for `tests/verification.rs`.
-2. From the CERT checkout, bind `assurance-case.json` and its 108 cited originals in a [local `critx.inventory/1` manifest](/cert/inputs/#local-inventory), then run the standalone case check and focused trace.
+2. From the CERT checkout, bind `assurance-case.json` and its 113 cited originals in a [local `critx.inventory/1` manifest](/cert/inputs/#local-inventory), then run the standalone case check and focused trace.
 
 ```sh
 critx-cert assurance-case-check assurance-case.json --input inventory.json --gsn G17 --format text

@@ -1,10 +1,56 @@
 name: Release CERT
+run-name: Release CERT ${{ inputs.correlation }}
 on:
-  push:
-    tags: ['v[0-9]*.[0-9]*.[0-9]*']
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      version:
+        description: CERT version without the v prefix
+        required: true
+        type: string
+      mode:
+        description: Rehearse or publish the release
+        required: true
+        type: choice
+        options: [rehearse, publish]
+      correlation:
+        description: Effect digest and decimal claim fence
+        required: true
+        type: string
+      commit:
+        description: Full SHA of the checked commit
+        required: true
+        type: string
+      workflow_sha256:
+        description: SHA-256 of .github/workflows/release.yml at that commit
+        required: true
+        type: string
+      inventory_sha256:
+        description: Publish only. SHA-256 of the sealed inventory
+        type: string
+        default: ''
+      expires:
+        description: Publish only. UTC deadline in YYYY-MM-DDTHH:MM:SSZ
+        type: string
+        default: ''
+      children:
+        description: Publish only. Absent CERT crate child ID
+        type: string
+        default: ''
+      bundle:
+        description: Publish only. Transfer draft ID and inventory asset ID separated by a slash
+        type: string
+        default: ''
+      draft:
+        description: Publish only. Separate destination draft ID when supplied
+        type: string
+        default: ''
+      rebuild:
+        description: Publish only. Crate filename to rebuild and compare before upload
+        type: string
+        default: ''
 
 permissions:
+  actions: read
   contents: read
 concurrency:
   group: release-crates
@@ -13,67 +59,91 @@ concurrency:
 defaults:
   run:
     shell: bash
+env:
+  DISPATCH_INPUTS: ${{ toJSON(github.event.inputs) }}
+  VERSION: ${{ inputs.version }}
+  MODE: ${{ inputs.mode }}
+  CARGO_PROFILE_DEV_DEBUG: '0'
+  CARGO_PROFILE_TEST_DEBUG: '0'
 
 jobs:
-  publish:
-    environment: release
+  gate:
     runs-on: ubuntu-26.04
-    container: archlinux@sha256:97119fd9e21219b02b3c14ba256c9d3c0d031d07fc26c836c41ed793beeb5b74
-    timeout-minutes: 45
-    env:
+    timeout-minutes: 10
+    outputs:
+      crates: ${{ steps.check.outputs.crates }}
+      rebuild_crates: ${{ steps.check.outputs.rebuild_crates }}
+    steps:
+      - &checkout
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Check the dispatch, commit and standalone CI matrix
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -B ci/release.py gate
+
+  bundle:
+    needs: gate
+    if: inputs.mode == 'publish'
+    # GitHub requires write access to read an unpublished transfer draft.
+    permissions:
+      contents: write
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - *checkout
+      - name: Verify the transfer draft and every sealed file
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -B ci/release.py fetch-bundle sealed
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: sealed
+          path: sealed/
+          retention-days: 1
+          if-no-files-found: error
+
+  rehearse:
+    needs: [gate, bundle]
+    if: ${{ !cancelled() && needs.gate.result == 'success' && (inputs.mode == 'rehearse' || (needs.bundle.result == 'success' && needs.gate.outputs.rebuild_crates == 'true')) }}
+    runs-on: ubuntu-26.04
+    container: &arch archlinux@sha256:97119fd9e21219b02b3c14ba256c9d3c0d031d07fc26c836c41ed793beeb5b74
+    timeout-minutes: 90
+    env: &toolchain
       TARGET: x86_64-unknown-linux-gnu
       RUSTUP_SHA: b1c8cb14e30889e7e2999e6b69e62d9e9b9ffc0f4df8180564d306d9680e6c55
+    defaults: &build-defaults
+      run:
+        shell: bash
+        working-directory: critx-cert
     steps:
-      - name: Prepare Arch checkout tools
+      - &prepare
+        name: Prepare Arch checkout and build tools
+        working-directory: .
         run: |
           echo "Server = https://archive.archlinux.org/repos/2026/11/08/\$repo/os/\$arch" > /etc/pacman.d/mirrorlist
-          pacman -Sy --noconfirm --needed git tar jq clang compiler-rt python curl ca-certificates
+          for attempt in {1..6}; do
+            if pacman --disable-download-timeout -Sy --noconfirm --needed base-devel git tar clang compiler-rt python curl ca-certificates; then break; fi
+            if (( attempt == 6 )); then exit 1; fi
+            sleep 15
+          done
           libc=$(getconf GNU_LIBC_VERSION)
           echo "::notice::$(uname -m) $libc"
           [[ $(uname -m) == x86_64 && $libc == 'glibc 2.44' ]] || { echo '::error::Expected x86_64 with glibc 2.44.'; exit 1; }
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - &cert
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
-          repository: ${{ github.repository_owner }}/ReGen
-          ref: v2.2.0
-          path: ReGen
-          token: ${{ secrets.CRITX_SIBLING_READ_TOKEN || github.token }}
-          persist-credentials: false
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
-        with:
-          repository: ${{ github.repository_owner }}/critx-foundation
-          ref: v0.4.0
-          path: critx-foundation
-          token: ${{ secrets.CRITX_SIBLING_READ_TOKEN || github.token }}
-          persist-credentials: false
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
-        with:
+          ref: ${{ github.sha }}
           path: critx-cert
           persist-credentials: false
-
-      - name: Check release tag, manifest and registry configuration
-        working-directory: critx-cert
-        env:
-          CRATES_IO_OWNER: ${{ vars.CRATES_IO_OWNER }}
-          HAS_TOKEN: ${{ secrets.CRATES_IO_TOKEN != '' }}
+      - &rust
+        name: Install pinned Rust toolchain
         run: |
-          [[ $GITHUB_REF =~ ^refs/tags/v([0-9]+\.[0-9]+\.[0-9]+)$ ]] || {
-            echo '::error::Select a vMAJOR.MINOR.PATCH tag.'
-            exit 1
-          }
-          export VERSION="${BASH_REMATCH[1]}"
-          python3 - <<'PY'
-          import os, tomllib
-          with open("Cargo.toml", "rb") as manifest:
-              if tomllib.load(manifest)["package"]["version"] != os.environ["VERSION"]:
-                  raise SystemExit("Tag must match Cargo.toml package.version")
-          PY
-          : "${CRATES_IO_OWNER:?Set CRATES_IO_OWNER}"
-          [[ $HAS_TOKEN == true ]] || { echo '::error::Set CRATES_IO_TOKEN'; exit 1; }
-          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
-
-      - name: Install pinned Rust toolchain
-        working-directory: critx-cert
-        run: |
+          set -euo pipefail
+          git config --global --add safe.directory "$GITHUB_WORKSPACE/critx-cert"
           export CARGO_HOME="$RUNNER_TEMP/cargo" RUSTUP_HOME="$RUNNER_TEMP/rustup"
           export PATH="$CARGO_HOME/bin:$PATH"
           cd "$RUNNER_TEMP"
@@ -82,164 +152,89 @@ jobs:
           chmod +x rustup-init
           ./rustup-init -y --default-toolchain none --no-modify-path
           cd "$GITHUB_WORKSPACE/critx-cert"
+          rustup toolchain install
           channel=$(awk -F '"' '/^channel[[:space:]]*=/ { print $2 }' rust-toolchain.toml)
           test "$(rustup show active-toolchain | cut -d' ' -f1)" = "$channel-$TARGET"
           printf 'CARGO_HOME=%s\nRUSTUP_HOME=%s\n' "$CARGO_HOME" "$RUSTUP_HOME" >> "$GITHUB_ENV"
           echo "$CARGO_HOME/bin" >> "$GITHUB_PATH"
-
-      - name: Test the standalone archive with pinned siblings
-        working-directory: critx-cert
+      - name: Test release handling and the unpacked sources offline
         run: |
-          # Warm the offline checker without installing a persistent patch configuration.
-          python3 -B ci/cert_gate.py case --bindings-only --repo .
-          cargo --config ci/cargo-siblings.toml fetch --locked --target "$TARGET"
+          python3 -B -m unittest ci/test_release.py
+          cargo fetch --locked
           python3 -B ci/check_package.py
-
-      - name: Examine the complete assurance case before publication
-        working-directory: critx-cert
+      - name: Examine the complete assurance case in the checkout
         run: |
-          cargo --config ci/cargo-siblings.toml build --locked --offline --bin critx-cert --features cli,mcp,archive,review-graph,transformation-receipts
+          cargo build --locked --offline --bin critx-cert --features cli,mcp,archive,review-graph,transformation-receipts
           python3 -B ci/cert_gate.py case --repo . --cert target/debug/critx-cert
-
-      - name: Wait for first-party crates in the sparse index
+      - name: Seal the staged crate and check its offline installation during rehearsal
         run: |
-          cat > "$RUNNER_TEMP/index.py" <<'PY'
-          import json, os, re, sys, time
-          from urllib.error import HTTPError
-          from urllib.request import Request, urlopen
+          args=()
+          if [[ $MODE == publish ]]; then args+=(--no-install); fi
+          python3 -B ci/release.py seal-crates "$VERSION" "$RUNNER_TEMP/crates" "${args[@]}"
+      - name: Download the sealed crate for comparison
+        if: inputs.mode == 'publish'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with: &location
+          name: sealed
+          path: sealed
+      - name: Compare the rebuilt crate with the sealed bytes
+        if: inputs.mode == 'publish'
+        run: python3 -B ci/release.py compare-rebuild "$GITHUB_WORKSPACE/sealed" "$RUNNER_TEMP/crates"
 
-          def lookup(name, version):
-              url = f"https://index.crates.io/{name[:2]}/{name[2:4]}/{name}"
-              request = Request(url, headers={"User-Agent": "critx-cert release (https://github.com/CritX-AI/CritX-CERT)"})
-              try:
-                  with urlopen(request, timeout=15) as response:
-                      data = response.read(4194305)
-                      if response.status != 200 or not data or len(data) > 4194304:
-                          raise SystemExit(f"Unexpected index response for {name}")
-              except HTTPError as error:
-                  if error.code == 404:
-                      return None
-                  raise
-              found = None
-              for line in data.splitlines():
-                  row = json.loads(line)
-                  if (row["name"] != name or not isinstance(row["vers"], str) or not row["vers"]
-                          or not re.fullmatch("[0-9a-f]{64}", row["cksum"])):
-                      raise SystemExit(f"Invalid index row for {name}")
-                  if row["vers"] == version:
-                      if found is not None:
-                          raise SystemExit(f"Duplicate index entry for {name} {version}")
-                      found = row["cksum"]
-              return found
-
-          def wait(pending):
-              resolved = {}
-              for attempt in range(36):
-                  if attempt:
-                      time.sleep(5)
-                  for name, version in list(pending.items()):
-                      checksum = lookup(name, version)
-                      if checksum is not None:
-                          resolved[name] = checksum
-                          del pending[name]
-                  if not pending:
-                      return resolved
-              raise SystemExit(f"Timed out waiting for crates.io to index {pending}")
-
-          if sys.argv[1] == "dependencies":
-              wait({"critx-wire": "0.4.0", "critx-protocol": "0.4.0",
-                    "regen-core": "2.2.0", "regen-formats": "2.2.0",
-                    "regen-db": "2.2.0", "regen-build": "2.2.0"})
-          else:
-              version = os.environ["VERSION"]
-              if sys.argv[1] == "before":
-                  checksum = lookup("critx-cert", version)
-              else:
-                  checksum = wait({"critx-cert": version})["critx-cert"]
-              if checksum is None:
-                  with open(os.environ["GITHUB_OUTPUT"], "a") as output:
-                      print("publish=true", file=output)
-              elif checksum != os.environ["LOCAL_SHA256"]:
-                  raise SystemExit(f"Registry checksum differs for critx-cert {version}")
-          PY
-          python3 "$RUNNER_TEMP/index.py" dependencies
-
-      - name: Resolve patched packages without changing locked versions
-        working-directory: critx-cert
-        run: |
-          # Registry resolution changes Cargo.lock. Keep the case-bound tag intact.
-          stage="$RUNNER_TEMP/publish-stage"
-          mkdir "$stage"
-          git archive --format=tar HEAD | tar -xf - -C "$stage"
-          cd "$stage"
-          python3 - <<'PY'
-          import re, subprocess, tomllib
-
-          def snapshot():
-              with open("Cargo.lock", "rb") as lock:
-                  packages = tomllib.load(lock)["package"]
-              entries = {(p["name"], p["version"]): (p.get("source"), p.get("checksum"))
-                         for p in packages}
-              if len(entries) != len(packages):
-                  raise SystemExit("Ambiguous name and version in Cargo.lock")
-              return entries
-
-          before = snapshot()
-          subprocess.run(["cargo", "update", "--workspace"], check=True)
-          after = snapshot()
-          if before.keys() != after.keys():
-              raise SystemExit(f"Locked package set changed: {before.keys() ^ after.keys()}")
-          for key, original in before.items():
-              if key[0] == "critx-cert" or original != (None, None):
-                  if after[key] != original:
-                      raise SystemExit(f"Locked source or checksum changed for {key}")
-              else:
-                  source, checksum = after[key]
-                  if (source != "registry+https://github.com/rust-lang/crates.io-index"
-                          or not re.fullmatch("[0-9a-f]{64}", checksum or "")):
-                      raise SystemExit(f"Missing crates.io binding for {key}")
-          PY
-
-      - name: Verify the registry archive and check for an existing release
-        id: archive
-        working-directory: critx-cert
-        run: |
-          (cd "$RUNNER_TEMP/publish-stage" && cargo package --locked --no-verify -p critx-cert)
-          python3 -B - <<'PY'
-          import os, tempfile
-          from pathlib import Path
-          from ci.check_package import unpack
-
-          archive = Path(os.environ["RUNNER_TEMP"]) / f"publish-stage/target/package/critx-cert-{os.environ['VERSION']}.crate"
-          with tempfile.TemporaryDirectory() as directory:
-              source = unpack(archive, Path(directory), vcs=False)
-              count = sum(path.is_file() for path in source.rglob("*"))
-              if count < 89:
-                  raise SystemExit(f"Unexpectedly small release archive: {count} files")
-          PY
-          digest=$(sha256sum "$RUNNER_TEMP/publish-stage/target/package/critx-cert-${VERSION}.crate")
-          export LOCAL_SHA256="${digest%% *}"
-          echo "LOCAL_SHA256=$LOCAL_SHA256" >> "$GITHUB_ENV"
-          python3 "$RUNNER_TEMP/index.py" before
-
-      - name: Publish missing version
-        if: steps.archive.outputs.publish == 'true'
-        working-directory: critx-cert
+  compare:
+    needs: [gate, bundle, rehearse]
+    if: ${{ !cancelled() && inputs.mode == 'publish' && needs.gate.result == 'success' && needs.bundle.result == 'success' }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - name: Require a successful comparison when a rebuild was requested
         env:
+          REQUIRED: ${{ needs.gate.outputs.rebuild_crates }}
+          RESULT: ${{ needs.rehearse.result }}
+        run: |
+          if [[ $REQUIRED != false && $RESULT != success ]]; then
+            echo "::error::Required crate comparison did not succeed ($RESULT)."
+            exit 1
+          fi
+
+  preflight:
+    needs: [gate, bundle]
+    if: ${{ !cancelled() && inputs.mode == 'publish' && needs.gate.result == 'success' && needs.bundle.result == 'success' }}
+    environment: release
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - *checkout
+      - &sealed
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with: *location
+      - name: Read the crate owners, registry and sparse index
+        env:
+          CRATES_IO_OWNER: ${{ vars.CRATES_IO_OWNER }}
+        run: python3 -B ci/release.py preflight sealed
+
+  publish-crates:
+    needs: [gate, compare, preflight]
+    if: ${{ !cancelled() && needs.gate.result == 'success' && needs.compare.result == 'success' && needs.preflight.result == 'success' && needs.gate.outputs.crates == 'true' }}
+    environment: release
+    runs-on: ubuntu-26.04
+    container: *arch
+    timeout-minutes: 120
+    env: *toolchain
+    defaults: *build-defaults
+    steps:
+      - *prepare
+      - *cert
+      - *rust
+      - *sealed
+      - name: Upload the sealed archive unchanged and verify registry readback
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CRATES_IO_OWNER: ${{ vars.CRATES_IO_OWNER }}
           CRATES_IO_TOKEN: ${{ secrets.CRATES_IO_TOKEN }}
+        run: python3 -B ci/release.py publish-crates "$GITHUB_WORKSPACE/sealed"
+      - name: Examine the tagged case with the CLI installed from crates.io
         run: |
-          cd "$RUNNER_TEMP/publish-stage"
-          CARGO_REGISTRY_TOKEN="$CRATES_IO_TOKEN" cargo publish --locked -p critx-cert
-
-      - name: Verify published checksum
-        if: steps.archive.outputs.publish == 'true'
-        run: python3 "$RUNNER_TEMP/index.py" after
-
-      - name: Install the locked CLI from crates.io
-        working-directory: critx-cert
-        run: |
-          cargo install critx-cert --version "=${VERSION}" --locked --features cli,mcp,archive,review-graph,db-snapshots,transformation-receipts --root "$RUNNER_TEMP/installed"
-          actual=$("$RUNNER_TEMP/installed/bin/critx-cert" --version)
-          echo "$actual"
-          test "$actual" = "critx-cert $VERSION"
+          cargo install critx-cert --version "=$VERSION" --locked --features cli,mcp,archive,review-graph,db-snapshots,transformation-receipts --root "$RUNNER_TEMP/installed"
+          test "$("$RUNNER_TEMP/installed/bin/critx-cert" --version)" = "critx-cert $VERSION"
           python3 -B ci/cert_gate.py case --cert "$RUNNER_TEMP/installed/bin/critx-cert" --repo .

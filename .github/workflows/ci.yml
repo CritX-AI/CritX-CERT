@@ -4,7 +4,6 @@
 # ubuntu-26.04 runs an x64 Arch container with glibc 2.44 on the host kernel.
 # windows-2025-vs2026 runs Windows Server 2025 build 26100, not Windows 11.
 # xcode-27 runs macOS 27.0.1 on Apple silicon, matching the tested generation.
-# CRITX_SIBLING_READ_TOKEN (contents:read) is needed only where a sibling repository is private.
 
 name: Native suite checks
 on:
@@ -30,7 +29,6 @@ defaults:
     shell: bash
 
 env:
-  CRITX_FOUNDATION_SHA: b86812301dac7b67175e3c04f76fd519bd34865d
   PRODUCT: critx-cert
   # Preserve the profile checksum and exact fixture bytes in every checkout.
   GIT_CONFIG_COUNT: '1'
@@ -38,53 +36,15 @@ env:
   GIT_CONFIG_VALUE_0: 'false'
 
 jobs:
-  providers:
-    if: >-
+  library-msrv:
+    if: &requested >-
       github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
       (github.event_name == 'workflow_dispatch' && contains(fromJSON('["all","linux","windows","macos"]'), inputs.targets)) ||
       (github.event_name == 'push' && (startsWith(github.ref, 'refs/heads/ci/all/') || startsWith(github.ref, 'refs/heads/ci/linux/') ||
       startsWith(github.ref, 'refs/heads/ci/windows/') || startsWith(github.ref, 'refs/heads/ci/macos/')))
     runs-on: ubuntu-26.04
-    timeout-minutes: 10
-    # Resolve the release candidate once. Empty refs would check out a moving default branch.
-    outputs:
-      regen: ${{ steps.pins.outputs.REGEN_SHA }}
-      foundation: ${{ steps.pins.outputs.FOUNDATION_SHA }}
-      workflow: ${{ steps.pins.outputs.WORKFLOW_SHA }}
-    steps:
-      - name: Validate frozen sibling commits
-        id: pins
-        env:
-          REGEN_SHA: ${{ vars.CRITX_REGEN_SHA }}
-          FOUNDATION_SHA: ${{ env.CRITX_FOUNDATION_SHA }}
-          WORKFLOW_SHA: ${{ vars.CRITX_WORKFLOW_SHA }}
-        run: |
-          for key in REGEN_SHA FOUNDATION_SHA WORKFLOW_SHA; do
-            [[ ${!key} =~ ^[0-9a-f]{40}$ ]] || { echo "::error::$key must be a full commit SHA"; exit 1; }
-            echo "$key=${!key}" >> "$GITHUB_OUTPUT"
-          done
-
-  library-msrv:
-    needs: providers
-    runs-on: ubuntu-26.04
     timeout-minutes: 45
     steps:
-      - &regen
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
-        with:
-          repository: ${{ github.repository_owner }}/ReGen
-          ref: ${{ needs.providers.outputs.regen }}
-          path: ReGen
-          token: ${{ secrets.CRITX_SIBLING_READ_TOKEN || github.token }}
-          persist-credentials: false
-      - &foundation
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
-        with:
-          repository: ${{ github.repository_owner }}/critx-foundation
-          ref: ${{ needs.providers.outputs.foundation }}
-          path: critx-foundation
-          token: ${{ secrets.CRITX_SIBLING_READ_TOKEN || github.token }}
-          persist-credentials: false
       - &product
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         id: checkout
@@ -95,8 +55,6 @@ jobs:
         working-directory: ${{ env.PRODUCT }}
         run: |
           rustup toolchain install 1.98.1 --profile minimal
-          mkdir -p .cargo
-          cp ci/cargo-siblings.toml .cargo/config.toml
           cargo +1.98.1 fetch --locked
           exec > >(tee "$RUNNER_TEMP/library-msrv.log") 2>&1
           cargo +1.98.1 check --locked --offline --lib --no-default-features
@@ -112,44 +70,32 @@ jobs:
           path: ${{ runner.temp }}/library-msrv.log
 
   guidelines:
-    needs: providers
+    if: *requested
     runs-on: ubuntu-26.04
     timeout-minutes: 45
     steps:
-      - *regen
-      - *foundation
       - *product
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
-        with:
-          repository: ${{ github.repository_owner }}/critx-workflow
-          ref: ${{ needs.providers.outputs.workflow }}
-          path: critx-workflow
-          token: ${{ secrets.CRITX_SIBLING_READ_TOKEN || github.token }}
-          persist-credentials: false
       - name: Read the locked Guidelines revision
         id: guidelines
         working-directory: ${{ env.PRODUCT }}
         run: |
-          sha=$(jq -er '.commit | select(test("^[0-9a-f]{40}$"))' critx-guidelines.lock)
+          sha=$(jq -er '.commit | select(length == 40 and test("^[0-9a-f]{40}$"))' critx-guidelines.lock)
           echo "commit=$sha" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           repository: ${{ github.repository_owner }}/critx-guidelines
           ref: ${{ steps.guidelines.outputs.commit }}
           path: critx-guidelines
-          token: ${{ secrets.CRITX_SIBLING_READ_TOKEN || github.token }}
           persist-credentials: false
       - name: Check the locked guidelines and lints
         working-directory: ${{ env.PRODUCT }}
         run: |
-          cargo build --locked --manifest-path ../critx-workflow/Cargo.toml --config ../critx-workflow/ci/cargo-siblings.toml \
-            --bin critx-workflow --target-dir "$RUNNER_TEMP/workflow"
-          export PATH="$RUNNER_TEMP/workflow/debug:$PATH"
+          cargo install critx-workflow --version "=0.2.0" --locked --root "$RUNNER_TEMP/tools" --bin critx-workflow
+          export PATH="$RUNNER_TEMP/tools/bin:$PATH"
           critx-workflow guidelines update --from ../critx-guidelines --check
 
   # Job conditions are evaluated before matrix expansion, so each target has its own job.
   linux:
-    needs: providers
     timeout-minutes: 90
     if: >-
       github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
@@ -178,7 +124,11 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           echo "Server = https://archive.archlinux.org/repos/2026/11/08/\$repo/os/\$arch" > /etc/pacman.d/mirrorlist
-          pacman -Sy --noconfirm --needed git python
+          for attempt in {1..6}; do
+            if pacman --disable-download-timeout -Sy --noconfirm --needed git python; then break; fi
+            if (( attempt == 6 )); then exit 1; fi
+            sleep 15
+          done
           libc=$(getconf GNU_LIBC_VERSION)
           echo "::notice::$(uname -m) $libc"
           [[ $(uname -m) == x86_64 && $libc == 'glibc 2.44' ]] || { echo '::error::Expected x86_64 with glibc 2.44.'; exit 1; }
@@ -197,8 +147,6 @@ jobs:
           version=$(cmd //c ver | tr -d '\r')
           echo "::notice::$ImageOS $ImageVersion $RUNNER_ARCH $version"
           [[ $RUNNER_ARCH == X64 && $version =~ 10\.0\.26100\.[0-9]+ ]] || { echo '::error::Expected x64 Windows Server build 10.0.26100.'; exit 1; }
-      - *regen
-      - *foundation
       - *product
       - name: Install native Rust tools
         id: rust
@@ -230,33 +178,24 @@ jobs:
           test "$(rustup show active-toolchain | cut -d' ' -f1)" = "$channel-$TARGET"
           printf 'CARGO_HOME=%s\nRUSTUP_HOME=%s\n' "$CARGO_HOME" "$RUSTUP_HOME" >> "$GITHUB_ENV"
           echo "$CARGO_HOME/bin" >> "$GITHUB_PATH"
-      - name: Write the Cargo overlay
-        id: overlay
-        if: ${{ !cancelled() && steps.rust.outcome == 'success' }}
-        run: |
-          mkdir -p "$PRODUCT/.cargo"
-          cp "$PRODUCT/ci/cargo-siblings.toml" "$PRODUCT/.cargo/config.toml"
       - name: Check formatting
-        if: &overlay-ready ${{ !cancelled() && steps.overlay.outcome == 'success' }}
+        if: &rust-ready ${{ !cancelled() && steps.rust.outcome == 'success' }}
         working-directory: ${{ env.PRODUCT }}
         run: cargo fmt --all --check
       - name: Check workspace lints
-        if: *overlay-ready
+        if: *rust-ready
         working-directory: ${{ env.PRODUCT }}
         run: |
           cargo fetch --locked --target "$TARGET"
           python3 ci/lint-sites.py --target "$TARGET"
       - name: Check dependencies
-        if: ${{ !cancelled() && steps.overlay.outcome == 'success' && runner.os == 'Linux' }}
+        if: ${{ !cancelled() && steps.rust.outcome == 'success' && runner.os == 'Linux' }}
         working-directory: ${{ env.PRODUCT }}
         run: |
-          cargo install --locked cargo-deny --version 0.22.0
+          cargo install --locked cargo-deny --version "=0.22.0"
           cargo deny --locked check advisories bans licenses sources
       - name: Run Python checks
-        if: *overlay-ready
-        env:
-          CERT_REGEN_SHA: ${{ needs.providers.outputs.regen }}
-          CERT_FOUNDATION_SHA: ${{ needs.providers.outputs.foundation }}
+        if: *rust-ready
         working-directory: ${{ env.PRODUCT }}
         run: |
           python3 -B ci/test_check_trace.py
@@ -266,7 +205,7 @@ jobs:
           python3 ci/first-use.py
       # The job stays red if any suite fails, but that suite cannot skip the others.
       - name: cert-library
-        if: *overlay-ready
+        if: *rust-ready
         working-directory: ${{ env.PRODUCT }}
         env:
           CERT_FEATURES: ''
@@ -289,38 +228,38 @@ jobs:
             "$RUNNER_TEMP/target/$TARGET/debug/critx-cert$exe" capabilities
           fi
       - name: cert-cli
-        if: *overlay-ready
+        if: *rust-ready
         working-directory: ${{ env.PRODUCT }}
         env:
           CERT_FEATURES: cli
         run: *cert-suite
       - name: cert-mcp
-        if: *overlay-ready
+        if: *rust-ready
         working-directory: ${{ env.PRODUCT }}
         env:
           CERT_FEATURES: mcp
         run: *cert-suite
       - name: cert-combined
-        if: *overlay-ready
+        if: *rust-ready
         working-directory: ${{ env.PRODUCT }}
         env:
           CERT_FEATURES: cli,mcp,archive,review-graph
         run: *cert-suite
 
       - name: cert-db-snapshots
-        if: *overlay-ready
+        if: *rust-ready
         working-directory: ${{ env.PRODUCT }}
         env:
           CERT_FEATURES: db-snapshots
         run: *cert-suite
       - name: cert-transformation-receipts
-        if: *overlay-ready
+        if: *rust-ready
         working-directory: ${{ env.PRODUCT }}
         env:
           CERT_FEATURES: transformation-receipts
         run: *cert-suite
       - name: Examine test populations, assurance case, and worked examples with CERT
-        if: ${{ !cancelled() && steps.overlay.outcome == 'success' }}
+        if: *rust-ready
         working-directory: ${{ env.PRODUCT }}
         run: |
           exe=''
@@ -348,7 +287,6 @@ jobs:
           if-no-files-found: error
 
   macos:
-    needs: providers
     timeout-minutes: 90
     if: >-
       github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
@@ -369,7 +307,6 @@ jobs:
     steps: *suite-steps
 
   windows:
-    needs: providers
     timeout-minutes: 90
     if: >-
       github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main') ||

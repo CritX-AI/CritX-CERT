@@ -6,7 +6,6 @@ from pathlib import Path
 import runpy
 import sys
 import tempfile
-from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
@@ -14,35 +13,16 @@ first_use = runpy.run_path(str(Path(__file__).with_name('first-use.py')))
 
 
 class FirstUseTests(unittest.TestCase):
-    def test_candidate_check_requires_both_exact_commits_without_tags(self):
-        check = first_use["check_siblings"]
-        pins = {"CERT_REGEN_SHA": "a" * 40, "CERT_FOUNDATION_SHA": "b" * 40}
-        with tempfile.TemporaryDirectory() as directory:
-            workspace = Path(directory)
-            repo = workspace / "cert"
-            repo.mkdir()
-            for page in first_use["EXAMPLES"]:
-                dest = repo / page
-                dest.parent.mkdir(parents=True, exist_ok=True)
-                dest.write_bytes((first_use["ROOT"] / page).read_bytes())
-            for name in ("ReGen", "critx-foundation"):
-                sibling = workspace / name
-                sibling.mkdir()
-                (sibling / "Cargo.toml").touch()
-
-            def head(step, spawn, argv, **kwargs):
-                self.assertEqual(argv[3:], ["rev-parse", "HEAD"])
-                commit = "a" * 40 if Path(argv[2]).name == "ReGen" else "b" * 40
-                return SimpleNamespace(returncode=0, stdout=commit + "\n")
-
-            with patch.dict(check.__globals__, ROOT=repo, launch=head), patch.dict(os.environ, pins):
-                check()
-                os.environ["CERT_REGEN_SHA"] = "c" * 40
-                with self.assertRaisesRegex(ValueError, "expected HEAD"):
-                    check()
-                del os.environ["CERT_FOUNDATION_SHA"]
-                with self.assertRaisesRegex(ValueError, "both siblings"):
-                    check()
+    def test_both_guides_build_the_locked_cli_and_mcp_for_each_platform(self):
+        for platform in first_use["PLATFORMS"]:
+            with self.subTest(platform=platform):
+                builds = [(location, commands.splitlines()[0])
+                          for location, commands, _ in first_use["examples"](platform)
+                          if location.endswith(": Build and run")]
+                self.assertEqual(builds, [
+                    (f"{page}: Build and run", b'cargo build --locked --features "cli,mcp"')
+                    for page in first_use["EXAMPLES"]
+                ])
 
     def test_prepares_with_current_python_before_starting_cert(self):
         report = 'README.md: Find a test missing from a report'

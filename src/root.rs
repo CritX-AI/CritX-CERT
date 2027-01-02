@@ -84,7 +84,7 @@ impl Root {
     }
 }
 impl super::Source for Root {
-    fn read(&self, path: &str, max: u64) -> ExamResult<Option<Vec<u8>>> {
+    fn read_file(&self, path: &str, max: u64) -> ExamResult<Option<super::InputFile>> {
         use io::Read;
         let key = Key::parse(path)?;
         key.check_destination()?;
@@ -109,7 +109,14 @@ impl super::Source for Root {
         if buf.len() as u64 > max {
             return Err(Refusal::new(Code::Limit, Some(key), "/file"));
         }
-        Ok(Some(buf))
+        Ok(Some(super::InputFile {
+            bytes: buf,
+            #[cfg(all(unix, feature = "cli"))]
+            owner_executable: {
+                use std::os::unix::fs::PermissionsExt;
+                meta.permissions().mode() & 0o100 != 0
+            },
+        }))
     }
 }
 

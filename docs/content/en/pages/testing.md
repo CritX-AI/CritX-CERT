@@ -10,10 +10,10 @@ crumb = "Verification and formal bounds"
 assurance = ["critx-cert:G12", "critx-cert:G18", "critx-cert:G20", "assurance:DocCert"]
 +++
 
-A verification reader can accept a well-formed file and still miss an untested subject. Check that the examiner withholds credit for omitted members and that a repeated step cannot reuse a recorded file.
+A verification reader can accept a well-formed file and still miss an untested subject. Check that the examiner withholds credit for omitted members and that a repeated step cannot reuse a recorded file. Run `cargo fetch --locked` while connected to populate the cache for the offline tests.
 
 ```sh
-cargo --config ci/cargo-siblings.toml test --locked --offline --all-features --test verification --test tool_reports
+cargo test --locked --offline --all-features --test verification --test tool_reports
 ```
 
 The tests use synthetic originals and local test executables. They exercise the reader and comparison logic. A passing result supplies no new proof about a delivered C, C++ or Rust program.
@@ -31,16 +31,18 @@ The tests use synthetic originals and local test executables. They exercise the 
 | Can simulated samples or coverage probes conceal a target gap? | `AC-14-5` and `AC-14-6` in `tests/observations.rs` and `tests/parity.rs` | Tests exact decimal limits, missing or reordered observations, behavioral differences, deadlines, overhead and environment levels on synthetic recordings. |
 | Can an unterminated request grow without bound? | `AC-14-1` in `src/mcp/stdio.rs` and `tests/mcp.rs` | Checks newline reset and rejection above 8 MiB before request decoding. |
 
-The ADD harnesses check outcome precedence, chunk ranges, length and digest comparisons, and the copy of every byte in a crossing span for a four-byte stream. `tests/add_bundle.rs` checks reconstruction across 256 KiB chunks, reordered data, repeated chunks and citations ending at EOF. The separate Lean model proves the stated outcome rules without establishing mechanical agreement with Rust.
+The ADD harnesses check outcome precedence, chunk ranges, length and digest comparisons, and the copy of every byte in a crossing span for a four-byte stream. `tests/add_bundle.rs` checks reconstruction across 256 KiB chunks, reordered data, repeated chunks and citations ending at EOF.
+
+`tests/lean_agreement.rs` compares the Rust kernels with 518 results from Lean 4.33.0. The comparison covers all 48 admission inputs, 245 logical inputs and 225 ADD inputs. It bounds lists at four operands and stale counts at two, including an absent observation. The proof boundary starts after CERT groups required outcomes into gates and decodes operands and findings.
 
 ## Run the feature-matrix and trace checks
 
-1. From the CERT repository root with the [pinned Foundation and ReGen checkouts](/cert/getting-started/) in place, run the pure library suite first, then exercise each shipped feature slice (`cli`, `mcp`, `cli,mcp,archive,review-graph`, `db-snapshots`, and `transformation-receipts`). Expect exit `0` across every slice:
+1. From the [CERT checkout](/cert/getting-started/) root, run the pure library suite first, then exercise each shipped feature slice (`cli`, `mcp`, `cli,mcp,archive,review-graph`, `db-snapshots`, and `transformation-receipts`). Expect exit `0` across every slice:
 
 ```sh
-cargo --config ci/cargo-siblings.toml test --locked --no-default-features
-cargo --config ci/cargo-siblings.toml test --locked --no-default-features --features cli,mcp,archive,review-graph
-cargo --config ci/cargo-siblings.toml test --locked --all-features
+cargo test --locked --no-default-features
+cargo test --locked --no-default-features --features cli,mcp,archive,review-graph
+cargo test --locked --all-features
 ```
 
 2. Run the requirement-to-test traceability matcher and first-use command verifier. Expect exit `0` confirming every `AC-*` row in `docs/requirements.md` matches its `#[test]` annotations and every documented first-use block matches live CLI output:

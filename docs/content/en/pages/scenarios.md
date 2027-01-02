@@ -125,10 +125,10 @@ critx-cert verify run-1.json --input report-inputs/runs/inventory.json --reader 
 Analyze a saved review
 :::
 
-1. Materialize the disposable review package (`review-inputs`) using the [pinned sibling crates](/cert/getting-started/) and analyze `review.json` against independently selected `requirements.json`. Expect exit `1`: even though the edit-backed resolution checks out against before-and-after originals, two required review units are absent from the review:
+1. Materialize the disposable review package (`review-inputs`) from the [CERT checkout](/cert/getting-started/) and analyze `review.json` against independently selected `requirements.json`. Expect exit `1`: even though the edit-backed resolution checks out against before-and-after originals, two required review units are absent from the review:
 
 ```sh
-cargo --config ci/cargo-siblings.toml run --locked --no-default-features --example prepare -- review-inputs
+cargo run --locked --no-default-features --example prepare -- review-inputs
 critx-cert analyze review.json --input review-inputs/fix/inventory.json --requirements requirements.json --format text
 ```
 

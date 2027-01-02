@@ -1,6 +1,5 @@
-//! Metric expressions use `LogicalAccumulator` and `logical_not` on decoded
-//! operands. The separate admission predicate compiles only for tests and Kani;
-//! no CERT purpose calls it. Neither boundary models decoding or validation.
+//! Pure decisions over required examination outcomes, decoded logical operands
+//! and ADD bindings. The callers select and validate the inputs.
 
 use critx_wire::BodyStatus;
 use std::ops::Range;
@@ -43,10 +42,9 @@ pub(crate) const fn chunk_matches(declared: usize, actual: usize, digest_matches
     declared == actual && digest_matches
 }
 
-/// The operation requested by the caller.
+/// Purposes with mode-specific completion gates.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-#[cfg(any(test, kani))]
-pub enum Mode {
+pub(crate) enum Mode {
     /// Check digests and native structure, but do not apply a policy.
     Report,
     /// Check exact-byte digests only; semantic validation is explicitly skipped.
@@ -55,31 +53,25 @@ pub enum Mode {
     Assess,
 }
 
-/// Model admission for tests and proofs; no examination calls this predicate.
-///
-/// `integrity_ok` is exact selected-file digest coverage. `native_ok` is the
-/// conjunction of all selected artifact native outcomes. `policy_coverage_ok`
-/// and `criteria_ok` are assessment-only gates; callers pass `true` for them
-/// in report and audit modes. Audit deliberately admits on integrity alone,
-/// while report retains the native-structure gate and assess retains every
-/// gate.
-#[cfg(any(test, kani))]
-#[expect(
-    clippy::fn_params_excessive_bools,
-    reason = "J-TEST: the admission harnesses check each of the four independent admission gates."
-)]
+/// Assessment requires both coverage of selected subjects and passing criteria.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) struct PolicyGates {
+    pub(crate) coverage_ok: bool,
+    pub(crate) criteria_ok: bool,
+}
+
+/// Decide completion from the required outcomes for the selected mode.
 #[inline]
 pub(crate) const fn admit(
     mode: Mode,
     integrity_ok: bool,
     native_ok: bool,
-    policy_coverage_ok: bool,
-    criteria_ok: bool,
+    policy: PolicyGates,
 ) -> bool {
     match mode {
         Mode::Report => integrity_ok && native_ok,
         Mode::Audit => integrity_ok,
-        Mode::Assess => integrity_ok && native_ok && policy_coverage_ok && criteria_ok,
+        Mode::Assess => integrity_ok && native_ok && policy.coverage_ok && policy.criteria_ok,
     }
 }
 
@@ -138,7 +130,7 @@ pub(crate) fn logical_not(value: Result<bool, &'static str>) -> Result<bool, &'s
 
 #[cfg(kani)]
 mod kani_harnesses {
-    use super::{LogicalAccumulator, Mode, admit, logical_not};
+    use super::{LogicalAccumulator, Mode, PolicyGates, admit, logical_not};
 
     use super::{MAX_CHUNK_BYTES, chunk_matches, chunk_range, combine, reconcile};
     use critx_wire::BodyStatus::{BindingMismatch, Match, MissingBody};
@@ -237,8 +229,10 @@ mod kani_harnesses {
                 Mode::Report,
                 integrity_ok,
                 native_ok,
-                policy_coverage_ok,
-                criteria_ok
+                PolicyGates {
+                    coverage_ok: policy_coverage_ok,
+                    criteria_ok,
+                }
             ),
             integrity_ok && native_ok
         );
@@ -256,8 +250,10 @@ mod kani_harnesses {
                 Mode::Audit,
                 integrity_ok,
                 native_ok,
-                policy_coverage_ok,
-                criteria_ok
+                PolicyGates {
+                    coverage_ok: policy_coverage_ok,
+                    criteria_ok,
+                }
             ),
             integrity_ok
         );
@@ -275,8 +271,10 @@ mod kani_harnesses {
                 Mode::Assess,
                 integrity_ok,
                 native_ok,
-                policy_coverage_ok,
-                criteria_ok
+                PolicyGates {
+                    coverage_ok: policy_coverage_ok,
+                    criteria_ok,
+                }
             ),
             integrity_ok && native_ok && policy_coverage_ok && criteria_ok
         );
@@ -311,16 +309,20 @@ mod kani_harnesses {
 
 #[cfg(test)]
 mod tests {
-    use super::{LogicalAccumulator, Mode, admit, logical_not};
+    use super::{LogicalAccumulator, Mode, PolicyGates, admit, logical_not};
 
     #[test]
     fn admission_has_distinct_mode_boundaries() {
-        assert!(admit(Mode::Audit, true, false, false, false));
-        assert!(!admit(Mode::Report, true, false, true, true));
-        assert!(admit(Mode::Report, true, true, false, false));
-        assert!(!admit(Mode::Assess, true, true, false, true));
-        assert!(!admit(Mode::Assess, true, true, true, false));
-        assert!(admit(Mode::Assess, true, true, true, true));
+        let policy = |coverage_ok, criteria_ok| PolicyGates {
+            coverage_ok,
+            criteria_ok,
+        };
+        assert!(admit(Mode::Audit, true, false, policy(false, false)));
+        assert!(!admit(Mode::Report, true, false, policy(true, true)));
+        assert!(admit(Mode::Report, true, true, policy(false, false)));
+        assert!(!admit(Mode::Assess, true, true, policy(false, true)));
+        assert!(!admit(Mode::Assess, true, true, policy(true, false)));
+        assert!(admit(Mode::Assess, true, true, policy(true, true)));
     }
 
     #[test]

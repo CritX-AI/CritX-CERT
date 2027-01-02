@@ -78,8 +78,28 @@ pub struct Options {
 fn gsn_selector<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<String>, D::Error> {
     String::deserialize(d).map(Some)
 }
+// Local staging metadata stays with the bytes read from the same file handle.
+// Only the bytes enter the wire artifact set and inventory bindings.
+#[derive(Debug)]
+pub struct InputFile {
+    pub(crate) bytes: Vec<u8>,
+    #[cfg(all(unix, feature = "cli"))]
+    pub(crate) owner_executable: bool,
+}
+impl From<Vec<u8>> for InputFile {
+    fn from(bytes: Vec<u8>) -> Self {
+        Self {
+            bytes,
+            #[cfg(all(unix, feature = "cli"))]
+            owner_executable: false,
+        }
+    }
+}
 pub trait Source {
-    fn read(&self, path: &str, max: u64) -> ExamResult<Option<Vec<u8>>>;
+    fn read_file(&self, path: &str, max: u64) -> ExamResult<Option<InputFile>>;
+    fn read(&self, path: &str, max: u64) -> ExamResult<Option<Vec<u8>>> {
+        Ok(self.read_file(path, max)?.map(|file| file.bytes))
+    }
 }
 #[path = "root.rs"]
 mod root;
@@ -87,7 +107,7 @@ pub(crate) use root::Root;
 
 #[derive(Default)]
 pub(crate) struct Held {
-    bodies: BTreeMap<Key, Vec<u8>>,
+    bodies: BTreeMap<Key, InputFile>,
     pub(crate) entries: std::rc::Rc<BTreeMap<Key, Bytes>>,
     pub(crate) inventory: Option<RecordRef>,
 }
@@ -98,7 +118,7 @@ impl Held {
             .iter()
             .map(|(k, b)| SealedArtifact {
                 key: k.as_str(),
-                bytes: b,
+                bytes: &b.bytes,
             })
             .collect();
         if profiles {
@@ -115,11 +135,13 @@ impl Held {
         if let Some(b) = self.entries.get(&k) {
             return Ok(reference(b, id));
         }
-        let b = self
-            .bodies
-            .get(&k)
-            .ok_or_else(|| Refusal::new(Code::MissingArtifact, Some(k.clone()), "/file"))?;
-        Ok(reference(&Bytes::of(k, b), id))
+        let file = self.input(&k)?;
+        Ok(reference(&Bytes::of(k, &file.bytes), id))
+    }
+    pub(crate) fn input(&self, key: &Key) -> ExamResult<&InputFile> {
+        self.bodies
+            .get(key)
+            .ok_or_else(|| Refusal::new(Code::MissingArtifact, Some(key.clone()), "/file"))
     }
 }
 #[derive(Deserialize)]
@@ -255,7 +277,7 @@ fn split(p: &str) -> (&str, &str) {
     p.rsplit_once('/')
         .map_or(("", p), |(d, n)| (&p[..=d.len()], n))
 }
-// None selects a command-line locator. Artifact keys are only passed to Source::read.
+// None selects a command-line locator. Artifact keys are only passed to Source.
 fn load(
     src: Option<&dyn Source>,
     locator: &str,
@@ -308,15 +330,15 @@ fn load(
     };
     let key = Key::parse(name)?;
     let mut h = Held::default();
-    let mut read = |p: &str| -> ExamResult<Option<Vec<u8>>> {
-        let b = src.read(p, l.artifacts.max_file_bytes.min(*left))?;
-        *left -= b.as_ref().map_or(0, |b| b.len() as u64);
+    let mut read = |p: &str| -> ExamResult<Option<InputFile>> {
+        let b = src.read_file(p, l.artifacts.max_file_bytes.min(*left))?;
+        *left -= b.as_ref().map_or(0, |b| b.bytes.len() as u64);
         Ok(b)
     };
-    let bytes = read(&format!("{prefix}{name}"))?
+    let file = read(&format!("{prefix}{name}"))?
         .ok_or_else(|| Refusal::new(Code::MissingArtifact, Some(key.clone()), "/file"))?;
     let rr = reference(
-        &Bytes::of(key.clone(), &bytes),
+        &Bytes::of(key.clone(), &file.bytes),
         critx_wire::INVENTORY_FORMAT,
     );
     if let Some(text) = snapshot {
@@ -331,12 +353,12 @@ fn load(
             return Err(Refusal::new(Code::BindingMismatch, Some(pin.key), "/input"));
         }
     }
-    h.bodies.insert(key, bytes);
+    h.bodies.insert(key, file);
     if inventory {
         h.entries = cache.inventory(&rr, None, &h.set(l, true)?, l)?;
         for b in h.entries.values() {
-            if let Some(bytes) = read(&format!("{prefix}{}", b.key))? {
-                h.bodies.insert(b.key.clone(), bytes);
+            if let Some(file) = read(&format!("{prefix}{}", b.key))? {
+                h.bodies.insert(b.key.clone(), file);
             }
         }
         h.inventory = Some(rr);
@@ -385,7 +407,7 @@ pub(crate) fn declaration_files(
         *left = left
             .checked_sub(body.len() as u64)
             .ok_or_else(|| Refusal::new(Code::Limit, None, "/limits/artifacts/max_total_bytes"))?;
-        if files.bodies.insert(key, body).is_some() {
+        if files.bodies.insert(key, body.into()).is_some() {
             return Err(examine::invalid("/entry"));
         }
     }

@@ -59,12 +59,12 @@ impl<'de> Deserialize<'de> for ToolRequest {
 
 struct Supplied(BTreeMap<String, Vec<u8>>);
 impl Source for Supplied {
-    fn read(&self, k: &str, max: u64) -> ExamResult<Option<Vec<u8>>> {
+    fn read_file(&self, k: &str, max: u64) -> ExamResult<Option<frontend::InputFile>> {
         let b = self.0.get(k);
         if b.is_some_and(|b| b.len() as u64 > max) {
             return Err(Refusal::new(Code::Limit, Some(Key::parse(k)?), "/body"));
         }
-        Ok(b.cloned())
+        Ok(b.cloned().map(Into::into))
     }
 }
 #[must_use]

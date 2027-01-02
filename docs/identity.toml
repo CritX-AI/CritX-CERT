@@ -54,16 +54,16 @@ icon = "carbon-tools"
 pictogram = "carbon-pictogram-tools"
 
 [[nav_group]]
-id = "lookup"
-label = "Architecture and reference"
-icon = "carbon-book"
-pictogram = "carbon-pictogram-data"
+id = "system"
+label = "Architecture and assurance"
+icon = "carbon-code"
+pictogram = "carbon-pictogram-system"
 
 [[nav_group]]
-id = "contribute"
-label = "Examiner assurance"
-icon = "carbon-concept"
-pictogram = "carbon-pictogram-system"
+id = "lookup"
+label = "Reference and glossary"
+icon = "carbon-book"
+pictogram = "carbon-pictogram-data"
 
 [[nav]]
 id = "overview"
@@ -159,13 +159,25 @@ group = "features"
 id = "architecture"
 label = "Architecture and data flow"
 route = "architecture"
-group = "lookup"
+group = "system"
+
+[[nav]]
+id = "product-case"
+label = "CERT assurance case"
+route = "product-case"
+group = "system"
+
+[[nav]]
+id = "testing"
+label = "Verification and formal bounds"
+route = "testing"
+group = "system"
 
 [[nav]]
 id = "features"
 label = "Crate features and limits"
 route = "features"
-group = "lookup"
+group = "system"
 
 [[nav]]
 id = "reference"
@@ -190,15 +202,3 @@ id = "glossary"
 label = "Glossary"
 route = "glossary"
 group = "lookup"
-
-[[nav]]
-id = "product-case"
-label = "CERT assurance case"
-route = "product-case"
-group = "contribute"
-
-[[nav]]
-id = "testing"
-label = "Verification and formal bounds"
-route = "testing"
-group = "contribute"

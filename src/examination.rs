@@ -1,4 +1,5 @@
 //! Canonical result about supplied originals, not a decision or an authorization.
+use crate::kernels::{Mode, PolicyGates, admit};
 use crate::{Bytes, Code, ExamResult, Limits, RecordRef, Refusal};
 use critx_protocol::{Check, Context, Reader};
 use serde::{Deserialize, Serialize};
@@ -173,9 +174,33 @@ impl Examination {
     }
     #[must_use]
     pub fn complete(&self) -> bool {
-        self.obligations
+        let mut unmet = self
+            .obligations
             .iter()
-            .all(|r| !r.required || r.outcome == Outcome::Pass)
+            .filter(|row| row.required && row.outcome != Outcome::Pass);
+        let mode = match self.purpose {
+            Purpose::Audit => Mode::Audit,
+            Purpose::Report => Mode::Report,
+            Purpose::Assess => Mode::Assess,
+            _ => return unmet.next().is_none(),
+        };
+        let mut integrity_ok = true;
+        let mut native_ok = true;
+        let mut policy = PolicyGates {
+            coverage_ok: true,
+            criteria_ok: true,
+        };
+        // Every required row must affect an active gate, including unfamiliar
+        // criterion names in saved examinations and caller-defined policies.
+        for row in unmet {
+            match (mode, row.criterion.as_str()) {
+                (Mode::Audit, _) | (_, "bytes" | "subject") => integrity_ok = false,
+                (Mode::Report, _) | (_, "native" | "mapped-report") => native_ok = false,
+                (Mode::Assess, "policy-coverage") => policy.coverage_ok = false,
+                (Mode::Assess, _) => policy.criteria_ok = false,
+            }
+        }
+        admit(mode, integrity_ok, native_ok, policy)
     }
     fn validate_judged_rows(&self) -> ExamResult<()> {
         if !self.obligations.iter().any(|r| r.judged.is_some()) {
